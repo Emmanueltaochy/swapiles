@@ -59,12 +59,18 @@ class StripeConnectController extends Controller
         }
 
         $ua = (string) request()->userAgent();
+        // Dans l'appli, le formulaire intégré de Stripe ne peut pas ouvrir sa
+        // fenêtre de vérification : on passe par la page Stripe (navigateur).
+        $dansAppli = str_contains($ua, 'SwapilesApp') || str_contains($ua, '; wv)');
 
-        return view('account.wallet.activate', [
-            // Dans l'appli, le formulaire intégré de Stripe ne peut pas ouvrir sa
-            // fenêtre de vérification : on passe par la page Stripe (navigateur).
-            'dansAppli' => str_contains($ua, 'SwapilesApp') || str_contains($ua, '; wv)'),
-        ]);
+        // Lien Stripe préparé dès l'affichage : le bouton ouvre Stripe tout de
+        // suite, sans nouvel aller-retour (le lien vaut quelques minutes).
+        $lienStripe = null;
+        if ($dansAppli) {
+            $lienStripe = app(\App\Services\StripeConnectAccountService::class)->lienPageStripe($user->fresh());
+        }
+
+        return view('account.wallet.activate', ['dansAppli' => $dansAppli, 'lienStripe' => $lienStripe]);
     }
 
     /**
@@ -177,7 +183,9 @@ class StripeConnectController extends Controller
         if ($user->stripe_account_id) {
             // Compte déjà créé mais pas encore finalisé : on renseigne le profil
             // d'activité pour éviter que Stripe demande un « site web » au particulier.
-            if (! $user->stripe_payouts_enabled) {
+            // Une fois par semaine suffit : chaque appel à Stripe ralentit la page.
+            if (! $user->stripe_payouts_enabled
+                && \Illuminate\Support\Facades\Cache::add('stripe_profil_' . $user->id, 1, now()->addWeek())) {
                 try {
                     $stripe->accounts->update($user->stripe_account_id, [
                         'business_profile' => $accounts->sellerBusinessProfile($user),

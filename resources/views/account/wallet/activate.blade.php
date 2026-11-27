@@ -36,10 +36,28 @@
                 <div class="mt-6 rounded-2xl border border-teal-100 bg-teal-50 p-5">
                     <p class="font-semibold text-teal-900">La page sécurisée de Stripe va s’ouvrir dans le navigateur de votre téléphone.</p>
                     <p class="mt-1 text-sm text-teal-800">Remplissez-la (environ 3 minutes), puis revenez dans l’appli Swap’Îles : votre portefeuille s’activera tout seul.</p>
-                    <a href="{{ route('stripe.connect.onboarding') }}" class="mt-4 flex w-full items-center justify-center rounded-2xl bg-teal-600 px-5 py-3.5 font-extrabold text-white hover:bg-teal-700">
-                        Activer mon portefeuille sur Stripe →
+                    <a href="{{ $lienStripe ?: route('stripe.connect.onboarding') }}" data-lien-stripe data-secours="{{ route('stripe.connect.onboarding') }}"
+                       class="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-600 px-5 py-3.5 font-extrabold text-white hover:bg-teal-700">
+                        <span data-texte>Activer mon portefeuille sur Stripe →</span>
                     </a>
                 </div>
+                <script>
+                (function () {
+                    var a = document.querySelector('[data-lien-stripe]');
+                    if (!a) return;
+                    var debut = Date.now();
+                    a.addEventListener('click', function () {
+                        // Lien préparé trop ancien (plus de 4 min) : on en redemande un.
+                        if (Date.now() - debut > 4 * 60 * 1000) a.href = a.dataset.secours;
+                        a.querySelector('[data-texte]').textContent = 'Ouverture de Stripe…';
+                        a.style.opacity = '.75';
+                        setTimeout(function () {
+                            a.querySelector('[data-texte]').textContent = 'Activer mon portefeuille sur Stripe →';
+                            a.style.opacity = '';
+                        }, 8000);
+                    });
+                })();
+                </script>
             @else
             <div id="stripe-onboarding"
                  class="mt-6"

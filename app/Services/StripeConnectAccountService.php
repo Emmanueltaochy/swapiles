@@ -74,6 +74,28 @@ class StripeConnectAccountService
         return $account->id;
     }
 
+    /** Lien vers la page d'inscription Stripe (valable quelques minutes), ou null. */
+    public function lienPageStripe(User $user): ?string
+    {
+        if (! $user->stripe_account_id) {
+            return null;
+        }
+
+        try {
+            return $this->client()->accountLinks->create([
+                'account' => $user->stripe_account_id,
+                'refresh_url' => route('stripe.connect.refresh'),
+                'return_url' => route('stripe.connect.return'),
+                'type' => 'account_onboarding',
+            ])->url;
+        } catch (\Throwable $e) {
+            report($e);
+            self::noterEchec('lien_page_stripe', $e);
+
+            return null;
+        }
+    }
+
     /**
      * Garde la raison d'un échec Stripe (type, code, message sans e-mail ni
      * numéro) dans un carnet qui survit aux déploiements : visible dans le

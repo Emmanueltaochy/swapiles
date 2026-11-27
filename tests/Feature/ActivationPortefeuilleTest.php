@@ -83,9 +83,12 @@ class ActivationPortefeuilleTest extends TestCase
     {
         $lea = $this->membre();
         $lea->forceFill(['stripe_account_id' => 'acct_test', 'stripe_payouts_enabled' => true])->save();
+        $this->mock(StripeConnectAccountService::class, fn ($m) => $m->shouldReceive('lienPageStripe')->andReturn('https://connect.stripe.com/setup/e/lien-prepare'));
 
+        // Lien Stripe préparé à l'avance : le bouton l'ouvre sans attendre.
         $this->actingAs($lea)->get(route('stripe.connect.activate'), ['User-Agent' => 'Mozilla/5.0 (iPhone) AppleWebKit SwapilesApp'])
-            ->assertOk()->assertSee('navigateur de votre téléphone', false)->assertDontSee('onboarding-mount');
+            ->assertOk()->assertSee('navigateur de votre téléphone', false)->assertDontSee('onboarding-mount')
+            ->assertSee('https://connect.stripe.com/setup/e/lien-prepare', false);
         $this->actingAs($lea)->get(route('stripe.connect.activate'), ['User-Agent' => 'Mozilla/5.0 (Macintosh) Safari'])
             ->assertOk()->assertSee('onboarding-mount');
     }

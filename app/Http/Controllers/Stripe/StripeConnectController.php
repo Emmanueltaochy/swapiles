@@ -12,16 +12,25 @@ class StripeConnectController extends Controller
     {
         $user = Auth::user();
 
-        $stripe = new StripeClient(env('STRIPE_SECRET'));
+        try {
+            $stripe = new StripeClient(env('STRIPE_SECRET'));
+            $this->ensureStripeAccount($user, $stripe);
+            if (! $user->fresh()->stripe_account_id) {
+                return $this->echecActivation();
+            }
 
-        $this->ensureStripeAccount($user, $stripe);
+            $accountLink = $stripe->accountLinks->create([
+                'account' => $user->fresh()->stripe_account_id,
+                'refresh_url' => route('stripe.connect.refresh'),
+                'return_url' => route('stripe.connect.return'),
+                'type' => 'account_onboarding',
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            \App\Services\StripeConnectAccountService::noterEchec('lien_page_stripe', $e);
 
-        $accountLink = $stripe->accountLinks->create([
-            'account' => $user->stripe_account_id,
-            'refresh_url' => route('stripe.connect.refresh'),
-            'return_url' => route('stripe.connect.return'),
-            'type' => 'account_onboarding',
-        ]);
+            return $this->echecActivation();
+        }
 
         return redirect($accountLink->url);
     }
@@ -39,9 +48,14 @@ class StripeConnectController extends Controller
             $this->ensureStripeAccount($user, $stripe);
         } catch (\Throwable $e) {
             report($e);
+            \App\Services\StripeConnectAccountService::noterEchec('page_activation', $e);
 
-            return redirect()->route('account.wallet.index')
-                ->withErrors(['stripe' => "Impossible d'initialiser l'activation du portefeuille. Réessayez dans un instant."]);
+            return $this->echecActivation();
+        }
+
+        // Compte Stripe impossible à créer : on le dit, au lieu d'un chargement sans fin.
+        if (! $user->fresh()->stripe_account_id) {
+            return $this->echecActivation();
         }
 
         return view('account.wallet.activate');
@@ -59,8 +73,12 @@ class StripeConnectController extends Controller
             $stripe = new StripeClient(env('STRIPE_SECRET'));
             $this->ensureStripeAccount($user, $stripe);
 
+            if (! $user->fresh()->stripe_account_id) {
+                return response()->json(['error' => "Le compte de paiement n'a pas pu être créé."], 503);
+            }
+
             $session = $stripe->accountSessions->create([
-                'account' => $user->stripe_account_id,
+                'account' => $user->fresh()->stripe_account_id,
                 'components' => [
                     'account_onboarding' => ['enabled' => true],
                 ],
@@ -69,6 +87,7 @@ class StripeConnectController extends Controller
             return response()->json(['client_secret' => $session->client_secret]);
         } catch (\Throwable $e) {
             report($e);
+            \App\Services\StripeConnectAccountService::noterEchec('session_integree', $e);
 
             return response()->json(['error' => "Impossible de démarrer l'activation."], 500);
         }
@@ -107,6 +126,42 @@ class StripeConnectController extends Controller
             : 'Merci ! La vérification de votre portefeuille est en cours, cela peut prendre quelques minutes.';
 
         return redirect()->route('account.wallet.index')->with('status', $message);
+    }
+
+    /** Le formulaire intégré n'a pas pu s'afficher dans le navigateur (raison notée, sans donnée personnelle). */
+    public function diag(\Illuminate\Http\Request $request)
+    {
+        $ua = (string) $request->userAgent();
+        \App\Support\CarnetDiagnostic::ajouter('stripe-connect', [
+            'quand' => now()->format('Y-m-d H:i'),
+            'etape' => 'navigateur',
+            'type' => 'affichage',
+            'code' => null,
+            'statut_http' => null,
+            'message' => mb_substr(preg_replace('/[\w.+-]+@[\w-]+\.[\w.]+/u', '[e-mail]', (string) $request->input('raison', '')), 0, 200),
+            'support' => (str_contains($ua, 'SwapilesApp') || str_contains($ua, '; wv)') ? 'appli' : 'web')
+                . (str_contains($ua, 'iPhone') ? ' iPhone' : (str_contains($ua, 'Android') ? ' Android' : '')),
+        ]);
+
+        return response()->noContent();
+    }
+
+    /** Activation impossible : message clair, Emmanuel prévenu (une fois par heure). */
+    private function echecActivation()
+    {
+        if (\Illuminate\Support\Facades\Cache::add('stripe:echec-activation:alerte', 1, now()->addHour())) {
+            $dernier = \App\Support\CarnetDiagnostic::dernier('stripe-connect');
+            \App\Support\Agent\Alerte::envoyer(
+                '⚠️ Activation du portefeuille impossible (Stripe)',
+                "Un membre n'a pas pu activer son portefeuille.\n"
+                . ($dernier ? 'Raison donnée par Stripe : ' . ($dernier['code'] ?: $dernier['type']) . ' — ' . $dernier['message'] : 'Raison inconnue.'),
+                url('/admin'),
+                'stripe_activation'
+            );
+        }
+
+        return redirect()->route('account.wallet.index')
+            ->withErrors(['stripe' => "L’activation du portefeuille est momentanément indisponible. Notre équipe est prévenue et revient vers vous très vite. Vos annonces restent en ligne."]);
     }
 
     private function ensureStripeAccount($user, StripeClient $stripe): void

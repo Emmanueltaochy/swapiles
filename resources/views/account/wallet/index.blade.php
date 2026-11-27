@@ -22,6 +22,13 @@
             </div>
         </div>
 
+        @if(session('status'))
+            <div class="mt-6 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm font-semibold text-teal-900">{{ session('status') }}</div>
+        @endif
+        @if($errors->has('stripe'))
+            <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900" role="alert">⚠️ {{ $errors->first('stripe') }}</div>
+        @endif
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8">
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
                 <p class="text-sm text-gray-500">En attente</p>

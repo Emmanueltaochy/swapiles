@@ -36,6 +36,8 @@
                  data-pk="{{ env('STRIPE_KEY') }}"
                  data-session-url="{{ route('stripe.connect.account-session') }}"
                  data-return-url="{{ route('stripe.connect.activated') }}"
+                 data-fallback-url="{{ route('stripe.connect.onboarding') }}"
+                 data-diag-url="{{ route('stripe.connect.diag') }}"
                  data-csrf="{{ csrf_token() }}">
 
                 <div id="onboarding-loading" class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-5 text-gray-500">

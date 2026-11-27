@@ -64,6 +64,7 @@ class StripeConnectAccountService
             }
         } catch (\Throwable $e) {
             report($e);
+            self::noterEchec('creation_compte', $e);
 
             return null;
         }
@@ -71,6 +72,26 @@ class StripeConnectAccountService
         $user->update(['stripe_account_id' => $account->id]);
 
         return $account->id;
+    }
+
+    /**
+     * Garde la raison d'un échec Stripe (type, code, message sans e-mail ni
+     * numéro) dans un carnet qui survit aux déploiements : visible dans le
+     * diagnostic de déploiement, sans donnée personnelle.
+     */
+    public static function noterEchec(string $etape, \Throwable $e): void
+    {
+        $message = preg_replace(['/[\w.+-]+@[\w-]+\.[\w.]+/u', '/\b(acct|cus|pi|ch|tr|req|seti)_[A-Za-z0-9]+\b/', '/\d{4,}/'], ['[e-mail]', '$1_…', '…'], mb_substr($e->getMessage(), 0, 220));
+        $ua = (string) request()?->userAgent();
+        \App\Support\CarnetDiagnostic::ajouter('stripe-connect', [
+            'quand' => now()->format('Y-m-d H:i'),
+            'etape' => $etape,
+            'type' => class_basename($e),
+            'code' => method_exists($e, 'getStripeCode') ? $e->getStripeCode() : null,
+            'statut_http' => method_exists($e, 'getHttpStatus') ? $e->getHttpStatus() : null,
+            'message' => $message,
+            'support' => str_contains($ua, 'SwapilesApp') || str_contains($ua, '; wv)') ? 'appli' : 'web',
+        ]);
     }
 
     /**

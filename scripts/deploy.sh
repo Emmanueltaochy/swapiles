@@ -202,6 +202,9 @@ done || true
 echo "==> Lives et enregistrement des replays"
 timeout 60 php artisan live:diagnostic 2>&1 | sed 's/^/    /' || true
 
+echo "==> Portefeuilles Stripe : activation"
+timeout 60 php artisan stripe:activation-diagnostic 2>&1 | sed 's/^/    /' || true
+
 echo "==> Notifications push : doublons"
 timeout 60 php artisan push:doublons 2>&1 | sed 's/^/    /' || true
 echo "    workers de file actifs : $(pgrep -fc 'artisan queue:work' 2>/dev/null || echo 0)"

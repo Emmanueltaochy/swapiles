@@ -424,6 +424,8 @@ Route::middleware('auth')->group(function () {
         ->name('stripe.connect.account-session');
     Route::get('/portefeuille/active', [StripeConnectController::class, 'activated'])
         ->name('stripe.connect.activated');
+    Route::post('/portefeuille/diag', [StripeConnectController::class, 'diag'])
+        ->middleware('throttle:10,1')->name('stripe.connect.diag');
 });
 
 Route::get('/activity/recent', [PublicActivityController::class, 'recent'])->name('activity.recent');

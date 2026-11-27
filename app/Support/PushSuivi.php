@@ -69,6 +69,7 @@ class PushSuivi
         'referral_welcome' => 'Parrainage : bienvenue au filleul',
         'referral_reward' => 'Parrainage : récompense',
         'wallet_expiring' => 'Crédit qui expire bientôt',
+        'wallet_activation_reminder' => 'Relance : activer son portefeuille',
         'live_soon' => 'Live : commence bientôt',
         'live_started' => 'Live : c’est parti (inscrits)',
         'live_started_suivi' => 'Live : c’est parti (abonnés)',

@@ -50,6 +50,7 @@ class PushBroadcast extends Page
             'iosPret' => ApnsService::configured(),
             'androidPret' => FcmService::configured(),
             'interrompu' => $this->envoiInterrompu(),
+            'relancePortefeuille' => \App\Jobs\RelancePortefeuille::cibles()->count(),
         ];
     }
 
@@ -129,6 +130,29 @@ class PushBroadcast extends Page
     }
 
     /** Envoie le message saisi sur les appareils de l'administrateur, pour le voir avant tout le monde. */
+    /** Relance portefeuille : l'e-mail arrive chez l'admin, rien ne part chez les membres. */
+    public function apercuRelancePortefeuille(): void
+    {
+        \App\Jobs\RelancePortefeuille::envoyerA(auth()->user(), apercu: true);
+        FilamentNotification::make()->title('Aperçu envoyé sur ton e-mail 📧')->body('Rien n’est parti chez les membres.')->success()->send();
+    }
+
+    /** Relance portefeuille : lancée à la main, une seule fois (garde de 10 minutes contre le double appui). */
+    public function lancerRelancePortefeuille(): void
+    {
+        if (! \Illuminate\Support\Facades\Cache::add('relance_portefeuille:verrou', 1, now()->addMinutes(10))) {
+            FilamentNotification::make()->title('Déjà lancée')->body('La relance est en cours d’envoi.')->warning()->send();
+
+            return;
+        }
+
+        $n = \App\Jobs\RelancePortefeuille::lancer();
+        FilamentNotification::make()
+            ->title('Relance lancée 💳')
+            ->body("{$n} membre(s), par paquets de 15 toutes les minutes. Ceux qui ont fini entre-temps ne reçoivent rien.")
+            ->success()->send();
+    }
+
     public function apercu(): void
     {
         $state = $this->form->getState();

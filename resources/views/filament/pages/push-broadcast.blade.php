@@ -36,6 +36,24 @@
         </x-filament::section>
     @endif
 
+    @if($relancePortefeuille > 0)
+        <x-filament::section>
+            <x-slot name="heading">💳 Portefeuilles commencés mais pas finis ({{ $n($relancePortefeuille) }})</x-slot>
+            <p style="font-size:.9rem;">
+                Ces membres ont commencé à activer leur portefeuille sans finir (la page Stripe tournait sans fin dans l’appli).
+                La relance leur envoie une notification « {{ \App\Jobs\RelancePortefeuille::TITRE }} » et un e-mail,
+                selon leurs réglages. Ceux qui ont fini entre-temps sur Stripe ne reçoivent rien, et personne n’est relancé deux fois en 30 jours.
+            </p>
+            <div style="margin-top:.7rem;display:flex;flex-wrap:wrap;gap:.6rem;">
+                <x-filament::button color="gray" icon="heroicon-o-envelope" wire:click="apercuRelancePortefeuille">M’envoyer l’e-mail en aperçu</x-filament::button>
+                <x-filament::button color="primary" icon="heroicon-o-paper-airplane" wire:click="lancerRelancePortefeuille"
+                    wire:confirm="Relancer {{ $n($relancePortefeuille) }} membre(s) (notification + e-mail) ?">
+                    Lancer la relance ({{ $n($relancePortefeuille) }})
+                </x-filament::button>
+            </div>
+        </x-filament::section>
+    @endif
+
     {{-- Le formulaire --}}
     <x-filament::section>
         <x-slot name="heading">Nouvelle notification</x-slot>

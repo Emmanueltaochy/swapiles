@@ -79,6 +79,23 @@ class ActivationPortefeuilleTest extends TestCase
         $this->assertSame('appli iPhone', $c['support']);
     }
 
+    public function test_dans_l_appli_on_passe_par_la_page_stripe(): void
+    {
+        $lea = $this->membre();
+        $lea->forceFill(['stripe_account_id' => 'acct_test', 'stripe_payouts_enabled' => true])->save();
+
+        $this->actingAs($lea)->get(route('stripe.connect.activate'), ['User-Agent' => 'Mozilla/5.0 (iPhone) AppleWebKit SwapilesApp'])
+            ->assertOk()->assertSee('navigateur de votre téléphone', false)->assertDontSee('onboarding-mount');
+        $this->actingAs($lea)->get(route('stripe.connect.activate'), ['User-Agent' => 'Mozilla/5.0 (Macintosh) Safari'])
+            ->assertOk()->assertSee('onboarding-mount');
+    }
+
+    public function test_retour_de_stripe_dans_le_navigateur_sans_session(): void
+    {
+        $this->get(route('stripe.connect.return'))->assertOk()->assertSee('Retournez dans l’appli', false);
+        $this->get(route('stripe.connect.refresh'))->assertOk()->assertSee('a expiré', false);
+    }
+
     public function test_diagnostic_de_deploiement_sans_cle(): void
     {
         $this->artisan('stripe:activation-diagnostic')->assertSuccessful();

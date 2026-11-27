@@ -31,6 +31,16 @@
                 <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-600">⏱️ Environ 3 minutes</span>
             </div>
 
+            @if($dansAppli ?? false)
+                {{-- Appli : la page Stripe s'ouvre dans le navigateur du téléphone. --}}
+                <div class="mt-6 rounded-2xl border border-teal-100 bg-teal-50 p-5">
+                    <p class="font-semibold text-teal-900">La page sécurisée de Stripe va s’ouvrir dans le navigateur de votre téléphone.</p>
+                    <p class="mt-1 text-sm text-teal-800">Remplissez-la (environ 3 minutes), puis revenez dans l’appli Swap’Îles : votre portefeuille s’activera tout seul.</p>
+                    <a href="{{ route('stripe.connect.onboarding') }}" class="mt-4 flex w-full items-center justify-center rounded-2xl bg-teal-600 px-5 py-3.5 font-extrabold text-white hover:bg-teal-700">
+                        Activer mon portefeuille sur Stripe →
+                    </a>
+                </div>
+            @else
             <div id="stripe-onboarding"
                  class="mt-6"
                  data-pk="{{ env('STRIPE_KEY') }}"
@@ -48,6 +58,8 @@
                 <div id="onboarding-mount"></div>
             </div>
 
+            @endif
+
             <p class="mt-6 text-xs text-gray-400">
                 Swap'Îles ne stocke jamais votre IBAN ni vos documents d'identité : ils sont transmis de façon chiffrée à Stripe,
                 notre prestataire de paiement agréé.
@@ -60,6 +72,8 @@
         </div>
     </div>
 
-    @vite('resources/js/stripe-connect-onboarding.js')
+    @unless($dansAppli ?? false)
+        @vite('resources/js/stripe-connect-onboarding.js')
+    @endunless
 </section>
 @endsection

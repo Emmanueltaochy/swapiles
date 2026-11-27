@@ -32,6 +32,22 @@ class WalletController extends Controller
         $now = now();
         $monthly = SellerWallet::monthlyTotals($sales, (int) $now->year, (int) $now->month);
 
+        // Dossier rempli sur la page Stripe (souvent dans le navigateur du
+        // téléphone) : on relit l'état du compte, au plus une fois par minute.
+        if ($user->stripe_account_id && ! $user->stripe_payouts_enabled
+            && \Illuminate\Support\Facades\Cache::add('stripe_sync_' . $user->id, 1, now()->addMinute())) {
+            try {
+                $compte = (new \Stripe\StripeClient(env('STRIPE_SECRET')))->accounts->retrieve($user->stripe_account_id);
+                $user->update([
+                    'stripe_charges_enabled' => $compte->charges_enabled,
+                    'stripe_payouts_enabled' => $compte->payouts_enabled,
+                    'stripe_details_submitted' => $compte->details_submitted,
+                ]);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $stripeReady =
             $user->stripe_account_id
             && $user->stripe_charges_enabled

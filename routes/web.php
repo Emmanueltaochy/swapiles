@@ -406,16 +406,18 @@ Route::middleware('auth')->group(function () {
 });
 
 
+// Retour de la page Stripe : souvent ouverte dans le navigateur du téléphone
+// (depuis l'appli), où le membre n'est pas connecté.
+Route::get('/stripe/connect/refresh', [StripeConnectController::class, 'refresh'])
+    ->name('stripe.connect.refresh');
+Route::get('/stripe/connect/return', [StripeConnectController::class, 'returned'])
+    ->name('stripe.connect.return');
+
 Route::middleware('auth')->group(function () {
 
     Route::get('/stripe/connect', [StripeConnectController::class, 'onboarding'])
         ->name('stripe.connect.onboarding');
 
-    Route::get('/stripe/connect/refresh', [StripeConnectController::class, 'refresh'])
-        ->name('stripe.connect.refresh');
-
-    Route::get('/stripe/connect/return', [StripeConnectController::class, 'returned'])
-        ->name('stripe.connect.return');
 
     // Activation du portefeuille façon Vinted : onboarding Stripe intégré (embedded)
     Route::get('/portefeuille/activer', [StripeConnectController::class, 'activate'])

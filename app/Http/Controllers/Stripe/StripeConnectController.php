@@ -58,7 +58,13 @@ class StripeConnectController extends Controller
             return $this->echecActivation();
         }
 
-        return view('account.wallet.activate');
+        $ua = (string) request()->userAgent();
+
+        return view('account.wallet.activate', [
+            // Dans l'appli, le formulaire intégré de Stripe ne peut pas ouvrir sa
+            // fenêtre de vérification : on passe par la page Stripe (navigateur).
+            'dansAppli' => str_contains($ua, 'SwapilesApp') || str_contains($ua, '; wv)'),
+        ]);
     }
 
     /**
@@ -190,12 +196,22 @@ class StripeConnectController extends Controller
 
     public function refresh()
     {
+        if (! Auth::check()) {
+            return view('account.wallet.retour-stripe', ['expire' => true]);
+        }
+
         return redirect()->route('stripe.connect.onboarding');
     }
 
     public function returned()
     {
         $user = Auth::user();
+
+        // Page Stripe ouverte depuis l'appli, dans le navigateur du téléphone :
+        // on invite simplement à revenir dans l'appli (l'état s'y met à jour).
+        if (! $user) {
+            return view('account.wallet.retour-stripe', ['expire' => false]);
+        }
 
         if (!$user->stripe_account_id) {
             if (

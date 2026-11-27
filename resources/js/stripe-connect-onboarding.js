@@ -16,7 +16,7 @@ if (root) {
 
     // Jamais de chargement sans fin : en cas d'échec (ou si rien ne s'affiche
     // au bout de 20 s), on le dit et on propose la page sécurisée de Stripe.
-    const showError = (message) => {
+    const showError = (message, raison) => {
         if (affiche) return;
         affiche = true;
         if (loading) loading.style.display = 'none';
@@ -37,7 +37,7 @@ if (root) {
             mount.innerHTML = '';
             mount.appendChild(boite);
         }
-        signaler(message || 'delai');
+        signaler(raison || message || 'delai');
     };
 
     // Raison de l'échec gardée côté serveur (diagnostic, sans donnée personnelle).
@@ -87,7 +87,14 @@ if (root) {
         return clientSecret;
     };
 
-    try {
+    // Ancienne version de l'appli (non reconnue par le serveur) : le formulaire
+    // intégré ne peut pas ouvrir sa fenêtre Stripe. On propose la page Stripe.
+    const cap = window.Capacitor;
+    const dansAppli = cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform();
+
+    if (dansAppli) {
+        showError('', 'appli (ancienne version)');
+    } else try {
         const instance = loadConnectAndInitialize({
             publishableKey,
             fetchClientSecret,

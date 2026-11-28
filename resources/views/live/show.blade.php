@@ -1281,7 +1281,20 @@
     }
 
     function connecter(LK, acces) {
-        salle = new LK.Room({ adaptiveStream: true, dynacast: true });
+        // adaptiveStream choisit la qualité selon la taille de l'écran. Par défaut
+        // il compte en « points » et non en pixels réels : sur un téléphone
+        // (écran 3× plus fin), il prenait la version basse définition → image floue.
+        salle = new LK.Room({
+            adaptiveStream: { pixelDensity: 'screen' },
+            dynacast: true,
+            publishDefaults: {
+                // Vente en direct : on garde la netteté (les détails de l'article)
+                // plutôt que la fluidité quand le réseau faiblit.
+                videoEncoding: { maxBitrate: 2500000, maxFramerate: 30 },
+                videoSimulcastLayers: [LK.VideoPresets.h360, LK.VideoPresets.h540],
+                degradationPreference: 'maintain-resolution',
+            },
+        });
         window.swpLiveSalle = salle;
         salle.on(LK.RoomEvent.TrackSubscribed, function (piste) {
             if (piste.kind === 'video') afficherVideo(piste, false);

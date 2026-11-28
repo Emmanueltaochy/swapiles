@@ -121,4 +121,22 @@
             <p style="font-size:.9rem;opacity:.75;">Aucun membre n’est encore autorisé à faire des lives.</p>
         @endforelse
     </x-filament::section>
+    <x-filament::section>
+        <x-slot name="heading">💳 Acheteurs prêts : carte enregistrée ({{ $nbCartes }})</x-slot>
+        <x-slot name="description">Membres qui ont enregistré leur carte pour acheter et enchérir en un geste pendant les lives · {{ $nbCartes7j }} ces 7 derniers jours. La carte est gardée par Stripe : seul son type et ses 4 derniers chiffres sont connus.</x-slot>
+        @forelse($cartes as $c)
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap;padding:.55rem 0;border-bottom:1px solid rgba(148,163,184,.2);">
+                <div style="min-width:0;">
+                    <a href="{{ \App\Filament\Resources\Users\UserResource::getUrl('view', ['record' => $c->id]) }}" style="font-weight:800;color:rgb(13,148,136);">{{ $c->name }}</a>
+                    <div style="font-size:.78rem;opacity:.7;word-break:break-all;">{{ $c->email }} · {{ $c->territoire ?: 'île non renseignée' }}</div>
+                </div>
+                <div style="text-align:right;font-size:.8rem;">
+                    <div style="font-weight:700;">{{ $c->encheres_carte_libelle ?: 'Carte' }}</div>
+                    <div style="opacity:.6;">{{ $c->encheres_carte_at?->format('d/m/Y H:i') ?? '—' }}</div>
+                </div>
+            </div>
+        @empty
+            <p style="font-size:.9rem;opacity:.75;">Personne n’a encore enregistré sa carte.</p>
+        @endforelse
+    </x-filament::section>
 </x-filament-panels::page>

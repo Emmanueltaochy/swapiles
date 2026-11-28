@@ -75,6 +75,10 @@ class DemandesLives extends Page
                 ->map(fn (User $u) => ['u' => $u, 'p' => InteretLive::profil($u)]),
             'traitees' => User::whereIn('live_demande_statut', ['acceptee', 'refusee'])->orderByDesc('updated_at')->limit(20)->get(),
             'autorises' => User::where('live_autorise', true)->count(),
+            'cartes' => User::whereNotNull('encheres_carte_pm')->orderByDesc('encheres_carte_at')->limit(300)
+                ->get(['id', 'name', 'email', 'territoire', 'encheres_carte_libelle', 'encheres_carte_at']),
+            'nbCartes' => User::whereNotNull('encheres_carte_pm')->count(),
+            'nbCartes7j' => User::whereNotNull('encheres_carte_pm')->where('encheres_carte_at', '>=', now()->subDays(7))->count(),
             'vendeursLive' => User::where(fn ($q) => $q->where('live_autorise', true)->orWhereNotNull('vendeur_fondateur_at'))
                 ->orderByDesc('vendeur_fondateur_at')->orderBy('name')->limit(200)
                 ->get(['id', 'name', 'territoire', 'is_pro', 'pro_valide_at', 'pro_siret', 'vendeur_fondateur_at', 'pro_commission_offerte_jusqua']),

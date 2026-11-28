@@ -137,6 +137,7 @@ class User extends Authenticatable implements FilamentUser
         'is_banned' => 'boolean',
         'encheres_conditions_at' => 'datetime',
         'vendeur_fondateur_at' => 'datetime',
+        'encheres_carte_at' => 'datetime',
         'pro_commission_offerte_jusqua' => 'date',
         'encheres_impayees' => 'integer',
         'rating' => 'decimal:2',

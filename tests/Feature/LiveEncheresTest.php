@@ -271,6 +271,7 @@ class LiveEncheresTest extends TestCase
         $this->banque->carte = ['pm' => 'pm_kevin', 'libelle' => 'Visa ••4242'];
         $this->actingAs($kevin)->postJson(route('live.enchere.carte.confirmer'), ['setup_intent' => 'seti_1'])->assertOk()->assertJsonPath('carte', 'Visa ••4242');
         $this->assertSame('pm_kevin', $kevin->fresh()->encheres_carte_pm);
+        $this->assertNotNull($kevin->fresh()->encheres_carte_at, 'Date notée pour le suivi dans l’admin.');
         $this->assertNotNull($kevin->fresh()->encheres_conditions_at);
         $this->assertArrayNotHasKey('encheres_carte_pm', $kevin->fresh()->toArray(), 'L’identifiant de carte ne sort jamais.');
         $this->actingAs($kevin)->postJson(route('live.enchere.offre', [$this->live, $e]))->assertOk()->assertJsonPath('etat.moi_en_tete', true);

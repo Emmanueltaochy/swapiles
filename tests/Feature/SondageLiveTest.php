@@ -65,6 +65,12 @@ class SondageLiveTest extends TestCase
         $this->actingAs($lea)->get(route('account.dashboard'))->assertSee('en cours d’examen');
 
         $this->actingAs($admin)->get('/admin/demandes-lives')->assertOk()->assertSee('Lea')->assertSee('Vide-dressing enfant');
+
+        // Acheteurs prêts : ceux qui ont enregistré leur carte.
+        $lea = \App\Models\User::where('name', 'Lea')->first();
+        $lea->forceFill(['encheres_carte_pm' => 'pm_1', 'encheres_carte_libelle' => 'Visa ••4242', 'encheres_carte_at' => now()])->save();
+        $this->actingAs($admin)->get('/admin/demandes-lives')->assertOk()
+            ->assertSee('Acheteurs prêts : carte enregistrée (1)')->assertSee('Visa ••4242');
         Livewire::test(DemandesLives::class)->call('accepter', $lea->id);
 
         $lea->refresh();

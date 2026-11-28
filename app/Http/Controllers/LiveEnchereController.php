@@ -260,6 +260,7 @@ class LiveEnchereController extends Controller
         $user->forceFill([
             'encheres_carte_pm' => $carte['pm'],
             'encheres_carte_libelle' => $carte['libelle'],
+            'encheres_carte_at' => now(),
             // Enregistrer sa carte, c'est accepter la règle affichée juste au-dessus.
             'encheres_conditions_at' => $user->encheres_conditions_at ?? now(),
         ])->save();

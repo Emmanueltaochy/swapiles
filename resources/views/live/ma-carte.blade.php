@@ -16,7 +16,11 @@
         @if($u->encheres_carte_pm)
             <p class="text-lg font-extrabold text-gray-900">✅ Tu es prêt !</p>
             <p class="mt-1 text-gray-700">Carte enregistrée : <b>{{ $u->encheres_carte_libelle ?: 'carte bancaire' }}</b></p>
-            <p class="mt-1 text-sm text-gray-500">Tu peux la remplacer à tout moment ci-dessous.</p>
+            <p class="mt-1 text-sm text-gray-500">Tu peux la remplacer ci-dessous, ou la retirer.</p>
+            <form method="POST" action="{{ route('live.carte.retirer') }}" class="mt-2" onsubmit="return confirm('Retirer ta carte ? Tu ne pourras plus enchérir ni acheter en un geste avant d’en enregistrer une nouvelle.')">
+                @csrf
+                <button class="text-sm font-bold text-red-700 underline">Retirer ma carte</button>
+            </form>
         @endif
 
         <ul class="{{ $u->encheres_carte_pm ? 'mt-4 border-t border-gray-100 pt-4' : '' }} space-y-2 text-sm text-gray-700">
@@ -29,6 +33,7 @@
             <div data-element class="min-h-[120px]"><p class="py-8 text-center text-sm text-gray-500">Chargement du formulaire sécurisé…</p></div>
             <p data-erreur class="mt-2 hidden rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"></p>
             <p data-succes class="mt-2 hidden rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"></p>
+            <p class="mt-3 text-xs text-gray-500">En enregistrant ta carte, tu autorises Swap’Îles, via Stripe, à la débiter des enchères que tu remportes et des achats en un geste que tu confirmes, selon les <a href="{{ route('legal.cgv') }}#carte" class="font-semibold text-teal-700 underline">CGV (articles 9 et 10)</a>.</p>
             <button type="button" data-enregistrer disabled class="mt-4 w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98] disabled:opacity-60">
                 {{ $u->encheres_carte_pm ? 'Remplacer ma carte' : 'Enregistrer ma carte' }}
             </button>

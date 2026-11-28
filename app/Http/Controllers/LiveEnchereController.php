@@ -245,6 +245,19 @@ class LiveEnchereController extends Controller
         return response()->json(['ok' => false, 'code' => $code, 'message' => 'Le paiement est indisponible pour le moment. Réessaie dans un instant.'], 503);
     }
 
+    /** Le membre retire sa carte : elle est supprimée chez Stripe et ici. */
+    public function carteRetirer(Request $request, StripePaymentIntentService $stripe)
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+        if ($user->encheres_carte_pm) {
+            $stripe->detacherCarte($user->encheres_carte_pm);
+        }
+        $user->forceFill(['encheres_carte_pm' => null, 'encheres_carte_libelle' => null, 'encheres_carte_at' => null])->save();
+
+        return redirect()->route('live.carte')->with('status', 'Ta carte a été retirée.');
+    }
+
     /** La carte est enregistrée : on le vérifie chez Stripe, puis on la garde pour les enchères. */
     public function carteConfirmer(Request $request, StripePaymentIntentService $stripe)
     {

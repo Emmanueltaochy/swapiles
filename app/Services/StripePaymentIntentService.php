@@ -172,6 +172,20 @@ class StripePaymentIntentService
         ];
     }
 
+    /** Retire la carte enregistrée chez Stripe (ignoré si Stripe n'est pas configuré). */
+    public function detacherCarte(string $paymentMethodId): void
+    {
+        if (blank(env('STRIPE_SECRET'))) {
+            return;
+        }
+
+        try {
+            $this->client()->paymentMethods->detach($paymentMethodId);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     /**
      * Débite le gagnant d'une enchère avec sa carte enregistrée, sans qu'il
      * soit sur la page. Si la banque demande une validation (3D Secure) ou

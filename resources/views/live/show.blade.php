@@ -479,6 +479,7 @@
             <div data-carte-zone class="mt-4 hidden">
                 <p class="mb-2 text-sm font-extrabold">Ta carte bancaire <span class="font-semibold text-gray-500">· enregistrée de façon sécurisée par Stripe</span></p>
                 <div data-carte-element class="min-h-[120px]"><p class="py-8 text-center text-sm text-gray-500">Chargement du formulaire sécurisé…</p></div>
+                <p class="mt-2 text-[11px] text-gray-500">En enregistrant ta carte, tu autorises Swap’Îles, via Stripe, à la débiter des enchères que tu remportes et des achats en un geste que tu confirmes, selon les <a href="{{ route('legal.cgv') }}#carte" target="_blank" class="font-semibold text-teal-700 underline">CGV (articles 9 et 10)</a>.</p>
                 <p data-carte-erreur class="mt-2 hidden rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"></p>
             </div>
             <button type="button" data-regle-ok class="mt-5 w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98] disabled:opacity-60">J’ai compris, j’enchéris</button>

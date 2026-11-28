@@ -95,4 +95,23 @@ class LancementLiveTest extends TestCase
         $this->actingAs($vendeuse)->post(route('live.demarrer', $live));
         $this->assertSame('en_direct', $live->fresh()->statut);
     }
+
+    public function test_conditions_a_jour_et_retrait_de_la_carte(): void
+    {
+        $this->get(route('legal.cgv'))->assertOk()
+            ->assertSee('aucune commission')->assertSee('10 % du prix', false)
+            ->assertSee('courtage en ligne')->assertSee('Toute offre est ferme')
+            ->assertSee("autorise Swap'Îles, via Stripe, à la débiter", false)
+            ->assertDontSee('Commission : 10 %', false);
+        $this->get(route('legal.cgu'))->assertOk()
+            ->assertSee('Règlement des cadeaux gratuits en live')->assertSee("Gratuit et sans obligation d'achat", false);
+
+        $kevin = $this->membre('Kevin', ['encheres_carte_pm' => 'pm_1', 'encheres_carte_libelle' => 'Visa ••4242', 'encheres_carte_at' => now()]);
+        $this->actingAs($kevin)->get(route('live.carte'))->assertSee('Retirer ma carte')->assertSee('CGV (articles 9 et 10)');
+        $this->actingAs($kevin)->post(route('live.carte.retirer'))->assertRedirect(route('live.carte'));
+        $kevin->refresh();
+        $this->assertNull($kevin->encheres_carte_pm);
+        $this->assertNull($kevin->encheres_carte_libelle);
+        $this->assertSame('carte', \App\Support\LiveEncheres::refus($kevin, LiveSession::create(['user_id' => $this->membre('Lina')->id, 'titre' => 'Live', 'statut' => 'en_direct'])));
+    }
 }

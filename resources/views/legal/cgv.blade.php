@@ -3,43 +3,57 @@
 @section('title', 'Conditions générales de vente — Swap\'Îles')
 
 @section('content')
+@php
+    $e = fn ($v) => \App\Support\TableauDeBord::euros((float) $v);
+    $taux = fn ($v) => str_replace('.', ',', (string) round((float) $v * 100, 1)) . ' %';
+    $protection = $taux(config('pricing.protection_rate', 0.10));
+    $protectionMin = $e(config('pricing.protection_floor', 0.50));
+    $protectionMax = $e(config('pricing.protection_cap', 15));
+    $commissionPro = $taux(config('pricing.pro_commission_rate', 0.05));
+    $fraisRelais = $e(config('pricing.relay_fee', 3));
+@endphp
 <section class="bg-gray-50 min-h-screen py-10">
     <div class="max-w-3xl mx-auto px-4 sm:px-6">
         <div class="rounded-2xl border border-gray-100 bg-white p-6 sm:p-10 shadow-sm text-gray-700 leading-relaxed space-y-4">
             <h1 class="text-3xl font-extrabold text-gray-900">Conditions générales de vente (CGV)</h1>
-            <p class="text-sm text-gray-400">Dernière mise à jour : 22 juillet 2026</p>
+            <p class="text-sm text-gray-400">Dernière mise à jour : 28 novembre 2026</p>
 
-            <h2 class="text-xl font-bold text-gray-900 pt-4">1. Ventes entre particuliers</h2>
+            <h2 class="text-xl font-bold text-gray-900 pt-4">1. Ventes entre membres</h2>
             <p>
-                Les ventes réalisées sur Swap'Îles interviennent entre membres particuliers. Swap'Îles agit comme
-                intermédiaire technique et fournit un service de paiement sécurisé, mais n'est pas le vendeur des articles.
+                Les ventes réalisées sur Swap'Îles sont conclues directement entre le vendeur et l'acheteur, qu'ils soient
+                particuliers ou professionnels. Swap'Îles agit comme intermédiaire technique : elle met les membres en
+                relation et fournit un service de paiement sécurisé, mais n'est ni le vendeur ni le propriétaire des articles.
             </p>
 
             <h2 class="text-xl font-bold text-gray-900 pt-4">2. Paiement sécurisé</h2>
             <p>
-                Pour les achats par carte bancaire, le paiement est encaissé de manière sécurisée via Stripe et
-                <strong>conservé jusqu'à la confirmation de réception</strong> par l'acheteur. Le montant est ensuite
-                reversé au vendeur, déduction faite des frais de service.
+                Pour les achats par carte bancaire, le paiement est encaissé de manière sécurisée via notre prestataire
+                Stripe et <strong>conservé jusqu'à la confirmation de réception</strong> par l'acheteur. Le montant revenant
+                au vendeur lui est ensuite reversé sur son portefeuille Swap'Îles.
             </p>
 
-            <h2 class="text-xl font-bold text-gray-900 pt-4">3. Frais de service</h2>
-            <p>Swap'Îles prélève, sur chaque vente réglée en ligne, les frais de service suivants :</p>
+            <h2 class="text-xl font-bold text-gray-900 pt-4">3. Frais</h2>
             <ul class="list-disc pl-6 space-y-1">
-                <li><strong>Commission : 10 %</strong> du prix de vente, avec un <strong>minimum de 1 €</strong> pour les articles vendus à moins de 10 €.</li>
-                <li><strong>Frais de protection acheteur : 1 €</strong> par transaction.</li>
+                <li><strong>Entre particuliers : aucune commission</strong> n'est prélevée sur le vendeur, qui reçoit le prix de vente affiché.</li>
+                <li><strong>Protection acheteur</strong>, payée par l'acheteur sur les ventes entre particuliers : <strong>{{ $protection }} du prix</strong> de l'article, avec un minimum de {{ $protectionMin }} et un maximum de {{ $protectionMax }}.</li>
+                <li><strong>Vendeurs professionnels</strong> : une commission de <strong>{{ $commissionPro }}</strong> est retenue sur le prix de vente, sans frais de protection pour l'acheteur (voir les <a href="{{ route('legal.vendeurs-pro') }}" class="font-semibold text-teal-700">conditions vendeurs professionnels</a>). Une commission réduite ou offerte peut être accordée temporairement, par exemple aux « Vendeurs fondateurs » des lives ; elle est alors indiquée au vendeur.</li>
+                <li><strong>Point relais</strong> : {{ $fraisRelais }} payés par l'acheteur quand il choisit un point relais.</li>
+                <li><strong>Livraison</strong> : Colissimo au tarif réel, ou livraison par le vendeur au prix qu'il fixe (voir l'article 4).</li>
             </ul>
             <p>
-                Ces frais sont toujours affichés clairement <strong>avant la validation du paiement</strong>. Swap'Îles se
-                réserve le droit de faire évoluer ces frais (à la hausse comme à la baisse) à tout moment ; les frais
-                applicables sont ceux affichés au moment de la transaction.
+                Tous les frais sont affichés clairement <strong>avant la validation du paiement</strong>. Swap'Îles peut faire
+                évoluer ces frais ; les frais applicables sont ceux affichés au moment de la transaction.
             </p>
 
-            <h2 class="text-xl font-bold text-gray-900 pt-4">4. Livraison</h2>
-            <p>
-                La livraison est assurée via Colissimo (La Poste) ou par remise en main propre, selon l'option choisie.
-                Le vendeur s'engage à expédier dans les meilleurs délais après le paiement. Les frais de livraison sont
-                indiqués avant l'achat.
-            </p>
+            <h2 class="text-xl font-bold text-gray-900 pt-4">4. Livraison et remise</h2>
+            <p>Selon les options proposées par le vendeur, l'article est remis :</p>
+            <ul class="list-disc pl-6 space-y-1">
+                <li><strong>en main propre</strong>, au lieu indiqué dans l'annonce ou à un <strong>rendez-vous</strong> fixé par le vendeur (lieu et horaire) ;</li>
+                <li>dans un <strong>point relais</strong> partenaire choisi par l'acheteur, où il le retire avec son code ;</li>
+                <li>par <strong>Colissimo</strong> (La Poste) ;</li>
+                <li>par une <strong>livraison faite par le vendeur lui-même</strong>, gratuite ou au prix qu'il fixe. Pendant un live, ce prix n'est payé qu'une fois par acheteur et par live, même pour plusieurs articles.</li>
+            </ul>
+            <p>Le vendeur s'engage à remettre ou expédier l'article dans les meilleurs délais après le paiement.</p>
 
             <h2 class="text-xl font-bold text-gray-900 pt-4">5. Protection acheteur & réception</h2>
             <p>
@@ -54,7 +68,7 @@
                 <li>Si l'article n'est <strong>pas reçu</strong>, ou s'il est <strong>significativement non conforme</strong> à l'annonce (défaut majeur non signalé, contrefaçon, article différent), l'acheteur doit le signaler à Swap'Îles dans un délai de <strong>2 jours</strong> suivant la réception (ou la date de livraison estimée en cas de non-réception), <strong>avant de confirmer la réception</strong>.</li>
                 <li>Après examen du litige, Swap'Îles peut procéder au <strong>remboursement de l'acheteur tant que les fonds n'ont pas été versés au vendeur</strong>. Le retour de l'article au vendeur peut être demandé, aux frais de la partie responsable.</li>
                 <li>Une fois la réception confirmée par l'acheteur (ou après expiration du délai automatique), la transaction est finalisée et les fonds sont versés au vendeur.</li>
-                <li>Les transactions réalisées <strong>hors paiement en ligne</strong> (espèces, échange, remise en main propre) ne bénéficient pas de la protection paiement Swap'Îles.</li>
+                <li>Les transactions réalisées <strong>hors paiement en ligne</strong> (espèces, échange, remise en main propre sans paiement par Swap'Îles) ne bénéficient pas de la protection paiement Swap'Îles.</li>
             </ul>
 
             <h2 class="text-xl font-bold text-gray-900 pt-4">7. Droit de rétractation</h2>
@@ -62,10 +76,59 @@
                 Les ventes entre particuliers ne relèvent pas du droit de rétractation de 14 jours prévu par le Code de la
                 consommation, réservé aux achats conclus auprès de vendeurs <strong>professionnels</strong>. La protection
                 acheteur Swap'Îles décrite ci-dessus s'y substitue. Un vendeur agissant à titre professionnel demeure tenu
-                de respecter l'ensemble de ses obligations légales, dont le droit de rétractation.
+                de respecter l'ensemble de ses obligations légales, dont le droit de rétractation, y compris pour les ventes
+                conclues pendant un live ou par enchère.
             </p>
 
-            <h2 class="text-xl font-bold text-gray-900 pt-4">8. Contact</h2>
+            <h2 id="lives" class="text-xl font-bold text-gray-900 pt-4">8. Ventes en direct (lives)</h2>
+            <p>
+                Pendant un live, le vendeur présente ses articles en vidéo. Un article proposé <strong>à prix fixe</strong> peut
+                être acheté au prix affiché : il est alors réservé quelques minutes à l'acheteur le temps du paiement, puis
+                remis selon le mode de remise choisi par l'acheteur parmi ceux que le vendeur propose pour ce live.
+            </p>
+            <p>
+                <strong>Achat en un geste.</strong> Si l'acheteur a enregistré sa carte (article 10), il peut payer directement
+                depuis le live : le détail du prix (article, protection acheteur, frais de point relais ou de livraison) et le
+                total lui sont présentés, et le paiement n'a lieu que lorsqu'il le confirme.
+            </p>
+
+            <h2 id="encheres" class="text-xl font-bold text-gray-900 pt-4">9. Enchères en live</h2>
+            <p>
+                Swap'Îles fournit un service de <strong>courtage en ligne</strong> au sens de l'article L321-3 du Code de commerce :
+                la plateforme met en relation vendeur et enchérisseurs, <strong>n'adjuge aucun bien</strong> et ne réalise pas de
+                vente aux enchères publiques. La vente est conclue entre le vendeur et l'acheteur, lorsque le vendeur
+                <strong>accepte</strong> la meilleure offre.
+            </p>
+            <ul class="list-disc pl-6 space-y-1">
+                <li>Le vendeur fixe un prix de départ, un montant minimum entre deux offres et une durée. Une offre faite dans les dernières secondes peut prolonger le compte à rebours, sauf si le vendeur a choisi le mode « mort subite ».</li>
+                <li><strong>Toute offre est ferme</strong> : en enchérissant, le membre s'engage à acheter l'article au montant de son offre si elle est la meilleure et que le vendeur l'accepte. Une offre ne peut pas être retirée pendant l'enchère.</li>
+                <li>Les <strong>pré-enchères</strong>, placées avant le début de l'enchère, sont des offres fermes qui comptent dès son lancement ; tant que l'enchère n'a pas commencé, l'enchérisseur peut modifier la sienne.</li>
+                <li>À la fin du compte à rebours, le vendeur est libre d'<strong>accepter</strong> la meilleure offre ou de <strong>garder</strong> l'article.</li>
+                <li>Quand le vendeur accepte, la carte enregistrée du gagnant est <strong>débitée automatiquement</strong> du prix de l'offre, de la protection acheteur et, le cas échéant, des frais de point relais ou de livraison (article 10).</li>
+                <li>Si la banque refuse ou demande une vérification, rien n'est débité : le gagnant dispose de <strong>15 minutes</strong> pour payer lui-même. À défaut, la vente est annulée et l'article peut être proposé à la deuxième meilleure offre, à son propre montant.</li>
+                <li>Un membre qui remporte deux enchères sans les payer peut perdre la possibilité d'enchérir.</li>
+                <li>Les prix sont réels : les comptes à rebours et le nombre d'offres affichés correspondent aux offres effectivement reçues.</li>
+            </ul>
+
+            <h2 id="carte" class="text-xl font-bold text-gray-900 pt-4">10. Carte enregistrée et autorisation de débit</h2>
+            <p>
+                Pour enchérir et acheter en un geste pendant les lives, le membre enregistre une carte bancaire. La carte est
+                conservée par notre prestataire de paiement <strong>Stripe</strong> ; Swap'Îles ne connaît que son type et ses
+                quatre derniers chiffres. <strong>Aucun montant n'est débité lors de l'enregistrement.</strong>
+            </p>
+            <p>
+                En enregistrant sa carte, le membre <strong>autorise Swap'Îles, via Stripe, à la débiter</strong>, sans nouvelle
+                saisie de sa part : (a) du montant d'une enchère qu'il a remportée et que le vendeur a acceptée, et (b) du montant
+                d'un achat en un geste qu'il a confirmé, frais compris tels qu'affichés. Chaque débit fait l'objet d'une
+                notification et apparaît dans « Mes achats ».
+            </p>
+            <p>
+                Le membre peut <strong>retirer sa carte à tout moment</strong> depuis la page « Ma carte pour les lives » ;
+                il ne peut alors plus enchérir ni acheter en un geste jusqu'à l'enregistrement d'une nouvelle carte. Le retrait
+                n'annule pas un débit déjà dû au titre d'une enchère remportée.
+            </p>
+
+            <h2 class="text-xl font-bold text-gray-900 pt-4">11. Contact</h2>
             <p><a href="mailto:contact@swapiles.com" class="font-semibold text-teal-700">contact@swapiles.com</a></p>
 
         </div>

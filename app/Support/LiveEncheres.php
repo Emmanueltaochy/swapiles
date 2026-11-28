@@ -153,6 +153,10 @@ class LiveEncheres
             if ($e->statut !== 'en_cours' || $e->fin_at->isFuture()) {
                 return $e;
             }
+            // Une seule clôture, même si plusieurs écrans arrivent en même temps.
+            if (LiveEnchere::whereKey($e->id)->where('statut', 'en_cours')->update(['statut' => 'cloture']) === 0) {
+                return $e->fresh();
+            }
 
             $live = $e->live;
             if ($e->nb_offres === 0 || ! $e->meneur_id) {

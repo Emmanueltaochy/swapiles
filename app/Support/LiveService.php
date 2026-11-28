@@ -206,6 +206,7 @@ class LiveService
             'enchere' => $enchere,
             'pre_enchere' => $pre,
             'refus_enchere' => LiveEncheres::refus($user, $live),
+            'cadeau' => $cadeau = LiveCadeaux::etat($live, $user),
             'statut' => $commun['statut'],
             'articles' => $commun['articles'],
             'spectateurs' => $n,
@@ -214,7 +215,7 @@ class LiveService
             'epingle' => $epingle,
             // Beaucoup de monde : on interroge un peu moins souvent (le serveur tient la charge).
             // Enchère en cours : tout le monde suit le chrono à la seconde près.
-            'intervalle' => ($enchere['statut'] ?? null) === 'en_cours' ? 1000 : ($n < 60 ? 2500 : ($n < 250 ? 4000 : 6000)),
+            'intervalle' => ($enchere['statut'] ?? null) === 'en_cours' || ($cadeau['statut'] ?? null) === 'ouvert' ? 1000 : ($n < 60 ? 2500 : ($n < 250 ? 4000 : 6000)),
         ];
     }
 

@@ -63,6 +63,7 @@
          data-carte-preparer="{{ auth()->check() ? route('live.enchere.carte.preparer', [], false) : '' }}"
          data-carte-confirmer="{{ auth()->check() ? route('live.enchere.carte.confirmer', [], false) : '' }}"
          data-remise-url="{{ auth()->check() ? route('live.remise', $live, false) : '' }}"
+         data-cadeau-base="{{ url('/live/' . $live->id . '/cadeaux') }}"
          data-conditions-url="{{ auth()->check() ? route('live.enchere.conditions', [], false) : '' }}"
          data-connexion-url="{{ route('login') }}"
          data-moi="{{ auth()->user()?->name }}"
@@ -133,7 +134,7 @@
             <div class="flex items-center gap-2.5">
                 <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-600 text-base font-extrabold ring-2 ring-white/80">{{ mb_strtoupper(mb_substr($vendeurNom, 0, 1)) }}</span>
                 <div class="min-w-0 flex-1 leading-tight">
-                    <p class="truncate text-sm font-extrabold drop-shadow">{{ $vendeurNom }}</p>
+                    <p class="truncate text-sm font-extrabold drop-shadow">{{ $vendeurNom }}@if(\App\Support\VendeurFondateur::est($live->vendeur)) <span class="ml-0.5 rounded-full bg-amber-300 px-1.5 py-px text-[10px] font-extrabold text-amber-950" title="Vendeur fondateur">🌟 Fondateur</span>@endif</p>
                     <p class="truncate text-xs text-white/85 drop-shadow">{{ $live->titre }}</p>
                 </div>
                 <span data-pastille-statut class="shrink-0 rounded-md px-2 py-1 text-[11px] font-extrabold tracking-wide {{ $live->enDirect() ? 'bg-red-600 text-white' : 'bg-white/90 text-gray-800' }}">
@@ -203,6 +204,9 @@
                 </div>
             @endif
             <button type="button" data-partager class="grid h-12 w-12 place-items-center rounded-full bg-black/45 text-xl active:scale-90" aria-label="Partager le live"><svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor" aria-hidden="true"><path d="M13 5.5V2l9 8-9 8v-3.6c-5.6 0-9.4 1.7-12 5.6 1-5.6 4.3-11.2 12-14.5Z"/></svg></button>
+            @if($estVendeur && $live->enDirect() && $encheresOk)
+                <button type="button" data-ouvrir-cadeau class="grid h-12 w-12 place-items-center rounded-full bg-fuchsia-600/90 text-xl shadow-lg active:scale-90" aria-label="Offrir un cadeau">🎁</button>
+            @endif
             @php $nbArticles = $estVendeur ? $live->articles->count() : count($etatInitial['articles']); @endphp
             <button type="button" data-ouvrir-articles class="relative grid h-12 w-12 place-items-center rounded-full bg-black/45 text-xl transition active:scale-90" aria-label="Voir les articles du live">
                 🛍️
@@ -269,6 +273,22 @@
             </div>
 
             {{-- ENCHÈRE (meilleure offre en direct ; le vendeur valide la vente) --}}
+            {{-- CADEAU GRATUIT : participer d'un geste, tirage au sort à la fin --}}
+            <div data-cadeau class="mb-2 mr-16 hidden overflow-hidden rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-500 p-2.5 shadow-xl">
+                <div class="flex items-center gap-2.5">
+                    <span data-cadeau-visuel class="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/20 text-2xl">🎁</span>
+                    <div class="min-w-0 flex-1 leading-tight">
+                        <p class="text-[11px] font-extrabold uppercase tracking-wide text-white/85">🎁 Cadeau gratuit</p>
+                        <p data-cadeau-titre class="truncate text-sm font-extrabold"></p>
+                        <p data-cadeau-sous class="text-xs text-white/90"></p>
+                    </div>
+                    <span data-cadeau-chrono class="shrink-0 text-lg font-black tabular-nums"></span>
+                </div>
+                <button type="button" data-cadeau-participer class="mt-2 w-full rounded-full bg-white py-2.5 text-sm font-black text-fuchsia-700 active:scale-[.98] disabled:opacity-80">Participer gratuitement 🎁</button>
+                <a data-cadeau-contact href="#" class="mt-2 hidden w-full rounded-full bg-white py-2.5 text-center text-sm font-black text-fuchsia-700">✉️ Écrire au vendeur pour la remise</a>
+                <p class="mt-1.5 text-center text-[10px] text-white/80">Gratuit et sans obligation d’achat · tirage au sort parmi les participants</p>
+            </div>
+
             <div data-enchere class="mb-2 mr-16 hidden">
                 <div class="mb-1.5 flex items-center gap-2">
                     <span data-ench-tete class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/45 py-1 pl-1 pr-3 text-xs font-bold backdrop-blur">
@@ -403,6 +423,30 @@
             @endif
         </div>
     </div>
+
+    @if($estVendeur)
+        <div data-feuille-cadeau class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-label="Offrir un cadeau">
+            <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
+            <form data-cadeau-form class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white p-5 text-gray-900" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
+                <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
+                <p class="text-center text-lg font-extrabold">🎁 Offrir un cadeau</p>
+                <p class="mt-1 text-center text-sm text-gray-500">Les spectateurs participent d’un geste, un gagnant est tiré au hasard. Rien de mieux pour remplir ton live !</p>
+                <label for="cadeau-titre" class="mt-4 mb-1 block text-xs font-extrabold uppercase tracking-wide text-gray-600">🎀 Ce que tu offres</label>
+                <input id="cadeau-titre" name="titre" maxlength="120" required placeholder="ex. un bracelet, un t-shirt, un bon de 5 €…" class="w-full rounded-xl border border-gray-200 px-3 py-3 text-base">
+                <label data-cadeau-epingle class="mt-2 hidden items-center gap-2 text-sm"><input type="checkbox" name="avec_article" value="1" class="h-5 w-5 accent-fuchsia-600"> <span>C’est l’article à l’écran : <b data-cadeau-epingle-titre></b></span></label>
+                <p class="mt-4 mb-1 text-xs font-extrabold uppercase tracking-wide text-gray-600">⏱️ Durée de participation</p>
+                <div class="grid grid-cols-3 gap-2">
+                    @foreach(\App\Support\LiveCadeaux::DUREES as $d)
+                        <label class="cursor-pointer"><input type="radio" name="duree" value="{{ $d }}" @checked($d === 60) class="peer sr-only">
+                            <span class="block rounded-xl border-2 border-gray-200 py-2.5 text-center font-bold peer-checked:border-fuchsia-600 peer-checked:bg-fuchsia-50">{{ $d < 60 ? $d . ' s' : ($d / 60) . ' min' }}</span></label>
+                    @endforeach
+                </div>
+                <p data-cadeau-erreur class="mt-3 hidden rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"></p>
+                <button class="mt-4 w-full rounded-full bg-fuchsia-600 py-3.5 text-base font-extrabold text-white active:scale-[.98]">🎁 Lancer le tirage</button>
+                <p class="mt-2 text-center text-xs text-gray-500">Gratuit et sans obligation d’achat pour les participants : c’est la loi.</p>
+            </form>
+        </div>
+    @endif
 
     <div data-feuille-regle class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-label="Règle des enchères">
         <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
@@ -1117,6 +1161,73 @@
             : 'L’enchère n’a pas encore commencé';
     }
 
+    // --- CADEAUX GRATUITS -----------------------------------------------------
+    var blocCadeau = $e('[data-cadeau]'), cadeau = null, finCadeau = 0, cadeauFete = {};
+    var feuilleCadeau = $e('[data-feuille-cadeau]');
+    if (feuilleCadeau) feuilleCadeau.querySelectorAll('[data-fermer]').forEach(function (b) { b.addEventListener('click', function () { fermer(feuilleCadeau); }); });
+    var bCadeau = $e('[data-ouvrir-cadeau]'), epingleCourant = null;
+    if (bCadeau) bCadeau.addEventListener('click', function () {
+        var lig = $e('[data-cadeau-epingle]');
+        lig.classList.toggle('hidden', !epingleCourant); lig.classList.toggle('flex', !!epingleCourant);
+        if (epingleCourant) $e('[data-cadeau-epingle-titre]').textContent = epingleCourant.titre;
+        $e('[data-cadeau-erreur]').classList.add('hidden');
+        ouvrir(feuilleCadeau);
+    });
+    var formCadeau = $e('[data-cadeau-form]');
+    if (formCadeau) {
+        formCadeau.avec_article.addEventListener('change', function () {
+            if (formCadeau.avec_article.checked && epingleCourant && !formCadeau.titre.value) formCadeau.titre.value = epingleCourant.titre;
+        });
+        formCadeau.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var d = new FormData(formCadeau);
+            poster(racine.dataset.cadeauBase, {
+                titre: d.get('titre'), duree: parseInt(d.get('duree'), 10),
+                listing_id: d.get('avec_article') && epingleCourant ? epingleCourant.id : null,
+            }).then(function (r) { return r.json(); }).then(function (j) {
+                if (!j.ok) { var e = $e('[data-cadeau-erreur]'); e.textContent = j.message || 'Impossible de lancer le cadeau.'; e.classList.remove('hidden'); return; }
+                fermer(feuilleCadeau); formCadeau.reset(); setTimeout(rafraichir, 150);
+            });
+        });
+    }
+    var bParticiper = $e('[data-cadeau-participer]');
+    if (bParticiper) bParticiper.addEventListener('click', function () {
+        if (!cadeau) return;
+        if (!racine.dataset.moi) { location.href = racine.dataset.connexionUrl; return; }
+        bParticiper.disabled = true;
+        poster(racine.dataset.cadeauBase + '/' + cadeau.id + '/participer').then(function (r) { return r.json(); }).then(function (j) {
+            if (j.etat) afficherCadeau(j.etat);
+            bulle(j.message);
+            if (j.ok && navigator.vibrate) navigator.vibrate(15);
+        }).catch(function () { bulle('Pas de connexion, réessaie.'); })
+          .finally(function () { if (cadeau && cadeau.statut === 'ouvert' && !cadeau.moi_participe) bParticiper.disabled = false; });
+    });
+    function afficherCadeau(c) {
+        cadeau = c;
+        blocCadeau.classList.toggle('hidden', !c);
+        if (!c) return;
+        finCadeau = performance.now() + (c.fin_dans_ms || 0);
+        $e('[data-cadeau-titre]').textContent = c.titre;
+        var visuel = $e('[data-cadeau-visuel]');
+        visuel.innerHTML = c.photo ? '<img src="' + echapper(c.photo) + '" alt="" class="h-full w-full object-cover">' : '🎁';
+        var ouvert = c.statut === 'ouvert';
+        $e('[data-cadeau-sous]').textContent = ouvert
+            ? c.nb + ' participant' + (c.nb > 1 ? 's' : '') + (c.moi_participe ? ' · dont toi 🤞' : '')
+            : (c.statut === 'tire' ? '🎉 ' + (c.moi_gagnant ? 'Tu as gagné !' : c.gagnant + ' a gagné !') : 'Pas de participant cette fois');
+        bParticiper.classList.toggle('hidden', vendeur || !ouvert);
+        bParticiper.disabled = c.moi_participe;
+        bParticiper.textContent = c.moi_participe ? 'Tu participes 🤞' : 'Participer gratuitement 🎁';
+        var contact = $e('[data-cadeau-contact]');
+        contact.classList.toggle('hidden', !c.contact_url); contact.classList.toggle('block', !!c.contact_url);
+        if (c.contact_url) contact.href = c.contact_url;
+        if (c.moi_gagnant && !cadeauFete[c.id]) { cadeauFete[c.id] = true; confettis(); if (navigator.vibrate) navigator.vibrate([30, 60, 30]); }
+    }
+    setInterval(function () {
+        if (!cadeau || blocCadeau.classList.contains('hidden')) return;
+        var ch = $e('[data-cadeau-chrono]');
+        ch.textContent = cadeau.statut === 'ouvert' ? mmss(finCadeau - performance.now()) : '';
+    }, 250);
+
     // --- État du live (toutes les 2,5 s) -------------------------------------    // --- État du live (toutes les 2,5 s) -------------------------------------
     function rafraichir() {
         if (!actif || !document.body.contains(racine)) return;
@@ -1135,6 +1246,8 @@
                 majEpingle(etat.epingle);
                 refusEnchere = etat.refus_enchere || null;
                 afficherEnchere(etat.enchere);
+                epingleCourant = etat.epingle || null;
+                afficherCadeau(etat.cadeau || null);
                 majPre(etat.pre_enchere, etat.epingle);
                 majArticles(etat.articles);
             })

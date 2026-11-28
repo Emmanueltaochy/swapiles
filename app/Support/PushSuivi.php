@@ -71,6 +71,8 @@ class PushSuivi
         'wallet_expiring' => 'Crédit qui expire bientôt',
         'wallet_activation_reminder' => 'Relance : activer son portefeuille',
         'live_soon' => 'Live : commence bientôt',
+        'vendeur_fondateur' => 'Badge Vendeur fondateur',
+        'live_cadeau_gagne' => 'Live : cadeau gagné',
         'live_enchere_gagnee' => 'Live : enchère remportée',
         'live_started' => 'Live : c’est parti (inscrits)',
         'live_started_suivi' => 'Live : c’est parti (abonnés)',

@@ -84,4 +84,26 @@
             @endforeach
         </x-filament::section>
     @endif
+    <x-filament::section>
+        <x-slot name="heading">🌟 Vendeurs fondateurs</x-slot>
+        <x-slot name="description">Les membres autorisés à faire des lives. Le badge « Vendeur fondateur » s’affiche sur leur profil et pendant leurs lives ; pour un pro, il offre aussi 0 % de commission pendant {{ \App\Support\VendeurFondateur::MOIS_SANS_COMMISSION }} mois.</x-slot>
+        @forelse($vendeursLive as $v)
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;padding:.55rem 0;border-bottom:1px solid rgba(148,163,184,.2);">
+                <div style="min-width:0;">
+                    <a href="{{ route('profiles.show', $v) }}" target="_blank" style="font-weight:800;">{{ $v->name }}</a>
+                    <span style="font-size:.8rem;opacity:.7;"> · {{ $v->territoire ?: 'île non renseignée' }} · {{ \App\Support\ComptePro::estPro($v) ? 'Pro' : 'Particulier' }}</span>
+                    @if($v->vendeur_fondateur_at)
+                        <div style="font-size:.78rem;opacity:.75;">🌟 Fondateur depuis le {{ $v->vendeur_fondateur_at->format('d/m/Y') }}@if($v->pro_commission_offerte_jusqua) · 0 % de commission jusqu’au {{ $v->pro_commission_offerte_jusqua->format('d/m/Y') }}@endif</div>
+                    @endif
+                </div>
+                @if($v->vendeur_fondateur_at)
+                    <x-filament::button size="sm" color="gray" wire:click="fondateur({{ $v->id }})" wire:confirm="Retirer le badge Vendeur fondateur à {{ $v->name }} ?">Retirer le badge</x-filament::button>
+                @else
+                    <x-filament::button size="sm" color="warning" wire:click="fondateur({{ $v->id }})" wire:confirm="Donner le badge Vendeur fondateur à {{ $v->name }} ?">🌟 Fondateur</x-filament::button>
+                @endif
+            </div>
+        @empty
+            <p style="font-size:.9rem;opacity:.75;">Aucun membre n’est encore autorisé à faire des lives.</p>
+        @endforelse
+    </x-filament::section>
 </x-filament-panels::page>

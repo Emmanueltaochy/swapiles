@@ -40,6 +40,11 @@ class ComptePro
     /** Taux de commission Swap'Îles du pro (ex. 0.05 = 5 %). */
     public static function taux(User $pro): float
     {
+        // Vendeur fondateur : commission offerte jusqu'à la date indiquée (incluse).
+        if ($pro->pro_commission_offerte_jusqua && ! $pro->pro_commission_offerte_jusqua->endOfDay()->isPast()) {
+            return 0.0;
+        }
+
         $taux = $pro->pro_commission_taux !== null ? (float) $pro->pro_commission_taux : (float) config('pricing.pro_commission_rate', 0.05);
 
         return max(0.0, min(0.5, $taux));

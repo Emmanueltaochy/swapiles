@@ -181,6 +181,6 @@ class NavigationSpeedTest extends TestCase
         $html = $this->get('/')->assertOk()->getContent();
 
         $this->assertStringContainsString('id="swp-chargement"', $html);
-        $this->assertSame(4, substr_count($html, 'data-onglet '), 'Les quatre onglets du bas doivent réagir au toucher.');
+        $this->assertSame(4, substr_count($html, 'data-onglet="'), 'Les quatre onglets du bas doivent réagir au toucher.');
     }
 }

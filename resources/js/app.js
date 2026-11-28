@@ -127,6 +127,33 @@ document.addEventListener('touchmove', () => {
  * générique de la mise en page ne le voit plus. On acquitte donc le geste
  * ici, sur l'événement de Turbo.
  */
+/**
+ * Menu du bas : la bulle glisse tout de suite sous l'onglet touché, sans
+ * attendre la page suivante (comme les applis Instagram ou Facebook).
+ */
+function allerSurOnglet(lien) {
+    document.querySelectorAll('[data-onglet]').forEach((onglet) => {
+        onglet.classList.remove('text-teal-700');
+        onglet.classList.add('text-gray-500');
+        onglet.removeAttribute('aria-current');
+    });
+    lien.classList.remove('text-gray-500');
+    lien.classList.add('text-teal-700');
+    lien.setAttribute('aria-current', 'page');
+
+    const bulle = document.querySelector('[data-bulle]');
+    if (bulle) {
+        bulle.style.transform = 'translateX(' + (Number(lien.dataset.onglet) * 100) + '%)';
+        bulle.classList.remove('opacity-0');
+    }
+}
+
+// Liens d'onglet ouverts sans Turbo (rechargement complet) : même geste.
+document.addEventListener('click', (event) => {
+    const lien = event.target.closest && event.target.closest('[data-onglet]');
+    if (lien) allerSurOnglet(lien);
+});
+
 function barre(active) {
     const element = document.getElementById('swp-chargement');
     if (element) element.classList.toggle('actif', active);
@@ -137,12 +164,7 @@ document.addEventListener('turbo:click', (event) => {
 
     const lien = event.target;
     if (lien && lien.hasAttribute && lien.hasAttribute('data-onglet')) {
-        document.querySelectorAll('[data-onglet]').forEach((onglet) => {
-            onglet.classList.remove('text-teal-700');
-            onglet.classList.add('text-gray-500');
-        });
-        lien.classList.remove('text-gray-500');
-        lien.classList.add('text-teal-700');
+        allerSurOnglet(lien);
     }
 
     barre(true);

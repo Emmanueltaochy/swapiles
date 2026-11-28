@@ -917,6 +917,11 @@ document.addEventListener('turbo:load', function () {
 
     @include('partials.live-retour')
 
+    {{-- Mini-lecteur du live : un spectateur quitte la page d'un live en
+         direct, le live continue ici en petite fenêtre (resources/js/mini-live.js).
+         Gardé d'une page à l'autre par Turbo. --}}
+    <div id="swp-mini-live" data-mini-live data-turbo-permanent></div>
+
     @php
         // Onglet actif du menu du bas (la bulle se place dessous).
         $ongletActif = match (true) {

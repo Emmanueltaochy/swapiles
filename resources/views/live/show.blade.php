@@ -5,9 +5,16 @@
 @section('og_image', $live->articles->first()?->images->sortBy('order')->first()?->url ?? asset('images/logo.png'))
 
 @push('head')
-    {{-- Page chargée en entier (pas par Turbo) : le lecteur vidéo démarre
-         toujours, et la caméra/le micro sont autorisés pour cette page. --}}
-    <meta name="turbo-visit-control" content="reload">
+    @if(! $estVendeur && $live->enDirect() && request()->header('X-Swp-Mini-Live') === '1')
+        {{-- Retour depuis le mini-lecteur (resources/js/mini-live.js) : la page
+             est ouverte par Turbo pour reprendre la connexion vidéo telle
+             quelle. Jamais gardée en mémoire (elle serait périmée). --}}
+        <meta name="turbo-cache-control" content="no-cache">
+    @else
+        {{-- Page chargée en entier (pas par Turbo) : le lecteur vidéo démarre
+             toujours, et la caméra/le micro sont autorisés pour cette page. --}}
+        <meta name="turbo-visit-control" content="reload">
+    @endif
 @endpush
 
 @section('content')
@@ -68,7 +75,8 @@
          data-conditions-url="{{ auth()->check() ? route('live.enchere.conditions', [], false) : '' }}"
          data-connexion-url="{{ route('login') }}"
          data-moi="{{ auth()->user()?->name }}"
-         data-vendeur="{{ $estVendeur ? '1' : '0' }}">
+         data-vendeur="{{ $estVendeur ? '1' : '0' }}"
+         @if(! $estVendeur && $live->enDirect()) data-mini="1" data-mini-nom="{{ $vendeurNom }}" @endif>
 
     <div class="relative h-full w-full max-w-[480px] overflow-hidden bg-gray-900 lg:rounded-3xl lg:shadow-2xl">
 
@@ -142,7 +150,7 @@
                     {{ $live->enDirect() ? 'LIVE' : ($replay ? '▶ REPLAY' : \App\Models\LiveSession::STATUTS[$live->statut]) }}
                 </span>
                 <span class="shrink-0 rounded-md bg-black/40 px-2 py-1 text-[11px] font-bold">👁 <span data-spectateurs>{{ $etatInitial['spectateurs'] }}</span></span>
-                <a href="{{ route('live.index') }}" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black/40 text-lg font-bold" aria-label="Quitter le live">✕</a>
+                <a href="{{ route('live.index') }}" data-quitter-live class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black/40 text-lg font-bold" aria-label="Quitter le live">✕</a>
             </div>
 
             @unless(config('live.ouvert_a_tous'))
@@ -623,11 +631,21 @@
 
     // Page de live : rien ne défile derrière.
     document.documentElement.style.overflow = 'hidden';
+    var minuteries = [];
     function quitter() {
         actif = false;
+        minuteries.forEach(clearInterval);
         document.documentElement.style.overflow = '';
-        if (window.swpLiveSalle) { try { window.swpLiveSalle.disconnect(); } catch (e) {} window.swpLiveSalle = null; }
+        // Spectateur : la connexion continue dans le mini-lecteur
+        // (resources/js/mini-live.js), qui décide de la garder ou non.
+        var S = window.swpLiveEnCours;
+        if (S && !S.ferme && !window.swpMiniLive) S.fermer();
+        if (window.swpLiveSalle && !(S && S.salle === window.swpLiveSalle)) { try { window.swpLiveSalle.disconnect(); } catch (e) {} window.swpLiveSalle = null; }
     }
+    // « ✕ Quitter le live » : on quitte vraiment, pas de mini-lecteur.
+    racine.querySelectorAll('[data-quitter-live]').forEach(function (a) {
+        a.addEventListener('click', function () { if (window.swpLiveEnCours) window.swpLiveEnCours.quitte = true; });
+    });
     document.addEventListener('turbo:before-render', quitter, { once: true });
     window.addEventListener('pagehide', quitter, { once: true });
 
@@ -1160,7 +1178,7 @@
     }
 
     // Chrono local, recalé à chaque réponse du serveur.
-    setInterval(function () {
+    minuteries.push(setInterval(function () {
         if (!ench || !blocEnch || blocEnch.classList.contains('hidden')) return;
         var c = $e('[data-ench-chrono]');
         if (ench.statut === 'en_cours') {
@@ -1172,7 +1190,7 @@
             c.textContent = 'à payer · ' + mmss(ench.paiement_limite_ms);
             c.classList.remove('animate-pulse');
         } else { c.textContent = ench.statut === 'terminee' ? 'Terminé' : (ench.statut === 'payee' ? 'Vendu ✅' : ''); c.classList.remove('animate-pulse'); c.style.color = ''; c.style.transform = ''; }
-    }, 200);
+    }, 200));
 
     function majPre(p, epingle) {
         pre = p;
@@ -1307,11 +1325,11 @@
         if (c.contact_url) contact.href = c.contact_url;
         if (c.moi_gagnant && !cadeauFete[c.id]) { cadeauFete[c.id] = true; confettis(); if (navigator.vibrate) navigator.vibrate([30, 60, 30]); }
     }
-    setInterval(function () {
+    minuteries.push(setInterval(function () {
         if (!cadeau || blocCadeau.classList.contains('hidden')) return;
         var ch = $e('[data-cadeau-chrono]');
         ch.textContent = cadeau.statut === 'ouvert' ? mmss(finCadeau - performance.now()) : '';
-    }, 250);
+    }, 250));
 
     // --- État du live (toutes les 2,5 s) -------------------------------------    // --- État du live (toutes les 2,5 s) -------------------------------------
     function rafraichir() {
@@ -1428,10 +1446,14 @@
     var racine = document.querySelector('[data-live]');
     if (!racine) return;
     var video = racine.querySelector('[data-video]');
+    var classeVideo = video.className;
     var zone = racine.querySelector('[data-zone-video]');
     var boutonSon = racine.querySelector('[data-son]');
     var vendeur = racine.dataset.vendeur === '1';
     var salle = null;
+    // Spectateur : la connexion vit dans une « session » qui survit au
+    // changement de page (mini-lecteur, resources/js/mini-live.js).
+    var S = null;
 
     // Bibliothèque vidéo chargée par ce script lui-même : elle est prête
     // avant qu'on s'en serve, quelle que soit la façon d'ouvrir la page.
@@ -1458,19 +1480,26 @@
         zone.classList.remove('hidden');
     }
 
+    // Affichage en plein écran (le mini-lecteur a le sien).
+    var vuePage = {
+        message: message,
+        video: function () { video.classList.remove('hidden'); zone.classList.add('hidden'); },
+        son: function (bloque) { boutonSon.classList.toggle('hidden', !bloque); },
+    };
+    function vue() { return S ? S.vue : vuePage; }
+
     // Reprise de l'image après une interruption (appel, fenêtre système,
     // retour dans l'appli) : sans ça, l'image restait figée.
     window.swpReprendreVideo = function () {
         if (video.srcObject && video.paused) video.play().catch(function () {});
     };
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) window.swpReprendreVideo(); });
-    window.addEventListener('focus', window.swpReprendreVideo);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && window.swpReprendreVideo) window.swpReprendreVideo(); });
+    window.addEventListener('focus', function () { if (window.swpReprendreVideo) window.swpReprendreVideo(); });
 
     function afficherVideo(piste, miroir) {
         piste.attach(video);
-        video.classList.remove('hidden');
         video.style.transform = miroir ? 'scaleX(-1)' : '';
-        zone.classList.add('hidden');
+        vue().video();
     }
 
     function jeton() {
@@ -1493,43 +1522,98 @@
                 degradationPreference: 'maintain-resolution',
             },
         });
+        var maSalle = salle, maSession = S;
         window.swpLiveSalle = salle;
+        if (maSession) maSession.salle = salle;
+        // Session fermée entre-temps (autre page, ✕…) : on ne touche plus à rien.
+        function morte() { return maSession ? maSession.ferme : window.swpLiveSalle !== maSalle; }
         salle.on(LK.RoomEvent.TrackSubscribed, function (piste) {
+            if (morte()) return;
             if (piste.kind === 'video') afficherVideo(piste, false);
             if (piste.kind === 'audio') {
-                var el = piste.attach(); el.style.display = 'none'; document.body.appendChild(el);
+                // Le son vit dans le conteneur du mini-lecteur : il survit au changement de page.
+                var el = piste.attach(); el.style.display = 'none';
+                (maSession && window.swpMiniLive ? window.swpMiniLive.sons() : document.body).appendChild(el);
+                if (maSession) maSession.sons.push(el);
             }
         });
         salle.on(LK.RoomEvent.TrackUnsubscribed, function (piste) {
             piste.detach();
-            if (piste.kind === 'video' && !vendeur) message('Le vendeur a coupé sa caméra… elle revient sûrement 🙂', true);
+            if (morte()) return;
+            if (piste.kind === 'video' && !vendeur) vue().message('Le vendeur a coupé sa caméra… elle revient sûrement 🙂', true);
         });
         salle.on(LK.RoomEvent.AudioPlaybackStatusChanged, function () {
-            boutonSon.classList.toggle('hidden', salle.canPlaybackAudio);
+            if (!morte()) vue().son(!maSalle.canPlaybackAudio);
         });
-        salle.on(LK.RoomEvent.Reconnecting, function () { if (!vendeur) message('Connexion instable, on se reconnecte…', true); });
+        salle.on(LK.RoomEvent.Reconnecting, function () { if (!vendeur && !morte()) vue().message('Connexion instable, on se reconnecte…', true); });
+        salle.on(LK.RoomEvent.Reconnected, function () { if (!vendeur && !morte() && video.srcObject) vue().video(); });
         salle.on(LK.RoomEvent.Disconnected, function () {
-            if (window.swpLiveSalle === salle && !vendeur) message('Vidéo interrompue. Rechargez la page.', false);
+            if (vendeur || morte()) return;
+            if (maSession && maSession.etat === 'mini' && maSession.vue.coupure) maSession.vue.coupure();
+            else vue().message('Vidéo interrompue. Rechargez la page.', false);
         });
         return salle.connect(acces.url, acces.jeton).then(function () {
-            boutonSon.classList.toggle('hidden', salle.canPlaybackAudio);
-            if (!vendeur && !video.srcObject) message('Le vendeur prépare sa caméra…', true);
+            if (morte()) return;
+            vue().son(!salle.canPlaybackAudio);
+            if (!vendeur && !video.srcObject) vue().message('Le vendeur prépare sa caméra…', true);
         });
     }
 
     boutonSon.addEventListener('click', function () {
-        if (salle) salle.startAudio().then(function () { boutonSon.classList.add('hidden'); });
+        var s = S ? S.salle : salle;
+        if (s) s.startAudio().then(function () { boutonSon.classList.add('hidden'); });
     });
 
     if (!vendeur) {
+        var enCours = window.swpLiveEnCours;
+        if (enCours && !enCours.ferme && String(enCours.id) === racine.dataset.live) {
+            // Retour depuis le mini-lecteur : même connexion, même vidéo.
+            S = enCours;
+            if (window.swpMiniLive) window.swpMiniLive.rentrer(S);
+            video.replaceWith(S.video);
+            video = S.video;
+            video.className = classeVideo;
+            video.style.transform = '';
+            S.vue = vuePage; S.etat = 'plein'; S.quitte = false;
+            salle = S.salle;
+            if (video.srcObject) vuePage.video();
+            else vuePage.message('Connexion au direct…', true);
+            vuePage.son(!!(S.salle && S.salle.canPlaybackAudio === false));
+            if (video.srcObject) video.play().catch(function () {});
+            return;
+        }
+        if (enCours && !enCours.ferme) enCours.fermer();
+
+        S = {
+            id: racine.dataset.live,
+            url: location.pathname,
+            etatUrl: racine.dataset.etatUrl,
+            nom: racine.dataset.miniNom || '',
+            mini: racine.dataset.mini === '1',
+            salle: null, video: video, vue: vuePage, etat: 'plein',
+            quitte: false, ferme: false, sons: [],
+        };
+        var session = S;
+        S.fermer = function () {
+            if (session.ferme) return;
+            session.ferme = true;
+            if (window.swpLiveEnCours === session) window.swpLiveEnCours = null;
+            if (window.swpLiveSalle === session.salle) window.swpLiveSalle = null;
+            try { if (session.salle) session.salle.disconnect(); } catch (e) {}
+            session.sons.forEach(function (el) { el.remove(); });
+            if (window.swpMiniLive) window.swpMiniLive.fermer(session);
+        };
+        window.swpLiveEnCours = S;
+
         message('Connexion au direct…', true);
         Promise.all([chargerLiveKit(), jeton()]).then(function (r) {
+            if (session.ferme) return;
             var LK = r[0], acces = r[1];
             if (acces.statut === 503) { message('La vidéo arrive très bientôt 🎥', false); return; }
-            if (acces.statut === 403) { message('Vous ne pouvez plus regarder ce live.', false); return; }
+            if (acces.statut === 403) { message('Vous ne pouvez plus regarder ce live.', false); session.fermer(); return; }
             if (acces.statut !== 200) { message('Vidéo indisponible pour le moment.', false); return; }
             return connecter(LK, acces);
-        }).catch(function () { message('Impossible de lancer la vidéo. Vérifiez votre connexion puis rechargez la page.', false); });
+        }).catch(function () { if (!session.ferme) message('Impossible de lancer la vidéo. Vérifiez votre connexion puis rechargez la page.', false); });
         return;
     }
 

@@ -20,6 +20,7 @@
  *    complet, comme avant.
  */
 import * as Turbo from '@hotwired/turbo';
+import './mini-live';
 
 Turbo.config.forms.mode = 'optin';
 

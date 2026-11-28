@@ -21,10 +21,14 @@ class LiveSession extends Model
         'termine_at', 'article_epingle_id', 'spectateurs_max', 'coeurs', 'coupe_raison',
         'rappel_envoye_at', 'enregistrement_id', 'replay_chemin', 'replay_publie_at',
         'replay_supprime_at', 'replay_fichier_efface_at', 'enregistrement_debut_at',
+        'remise_rdv_lieu', 'remise_rdv_quand', 'remise_relais', 'remise_livraison', 'remise_livraison_prix', 'remise_livraison_zone',
     ];
 
     protected $casts = [
         'debut_prevu_at' => 'datetime',
+        'remise_relais' => 'boolean',
+        'remise_livraison' => 'boolean',
+        'remise_livraison_prix' => 'decimal:2',
         'demarre_at' => 'datetime',
         'termine_at' => 'datetime',
         'rappel_envoye_at' => 'datetime',

@@ -223,6 +223,8 @@ Route::prefix('live')->middleware(\App\Http\Middleware\LiveVisible::class)->name
         Route::post('/{live}/encheres/{enchere}/refuser', [\App\Http\Controllers\LiveEnchereController::class, 'refuser'])->name('enchere.refuser');
         Route::post('/{live}/encheres/{enchere}/offre', [\App\Http\Controllers\LiveEnchereController::class, 'encherir'])->middleware('throttle:60,1')->name('enchere.offre');
         Route::post('/{live}/articles/{listing}/pre-enchere', [\App\Http\Controllers\LiveEnchereController::class, 'preEncherir'])->middleware('throttle:20,1')->name('enchere.pre');
+        Route::post('/{live}/remise', [\App\Http\Controllers\LiveEnchereController::class, 'remise'])->middleware('throttle:20,1')->name('remise');
+        Route::post('/{live}/remise/reglages', [\App\Http\Controllers\LiveEnchereController::class, 'remiseReglages'])->name('remise.reglages');
         Route::post('/encheres/conditions', [\App\Http\Controllers\LiveEnchereController::class, 'conditions'])->name('enchere.conditions');
         Route::post('/encheres/carte/preparer', [\App\Http\Controllers\LiveEnchereController::class, 'cartePreparer'])->middleware('throttle:10,1')->name('enchere.carte.preparer');
         Route::post('/encheres/carte/confirmer', [\App\Http\Controllers\LiveEnchereController::class, 'carteConfirmer'])->middleware('throttle:10,1')->name('enchere.carte.confirmer');

@@ -60,6 +60,8 @@
             @endif
         </fieldset>
 
+        @include('live.partials.remise-reglages')
+
         <button class="w-full rounded-2xl bg-teal-700 px-6 py-4 font-extrabold text-white hover:bg-teal-800">Créer le live</button>
     </form>
 </section>

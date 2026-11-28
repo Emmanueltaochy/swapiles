@@ -79,6 +79,66 @@ class LiveEnchereController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Acheteur : comment il récupère ses articles gagnés dans ce live. */
+    public function remise(Request $request, LiveSession $live)
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+        abort_if($live->estVendeur($user), 403);
+        $data = $request->validate([
+            'mode' => ['required', 'string', 'in:rdv,relais,livraison'],
+            'relay_point_id' => ['nullable', 'integer'],
+            'nom' => ['nullable', 'string', 'max:120'],
+            'telephone' => ['nullable', 'string', 'max:40'],
+            'adresse' => ['nullable', 'string', 'max:255'],
+            'code_postal' => ['nullable', 'string', 'max:20'],
+            'ville' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        if ($erreur = \App\Support\LiveRemise::choisir($live, $user, $data)) {
+            return response()->json(['ok' => false, 'message' => $erreur], 422);
+        }
+
+        return response()->json(['ok' => true, 'choix' => \App\Support\LiveRemise::libelleChoix($live, \App\Support\LiveRemise::choix($live, $user))]);
+    }
+
+    /** Vendeur : modes de remise proposés pour ce live. */
+    public function remiseReglages(Request $request, LiveSession $live)
+    {
+        abort_unless($live->estVendeur($request->user()), 403);
+        $live->forceFill(self::reglagesRemise($request))->save();
+        \App\Support\LiveService::oublierEtat($live);
+
+        return back()->with('status', 'Remise des articles enregistrée ✅');
+    }
+
+    /** Lit et valide les réglages de remise (formulaire de création ou du live). */
+    public static function reglagesRemise(Request $request): array
+    {
+        $data = $request->validate([
+            'remise_rdv' => ['nullable', 'boolean'],
+            'remise_rdv_lieu' => ['nullable', 'required_if:remise_rdv,1', 'string', 'max:160'],
+            'remise_rdv_quand' => ['nullable', 'required_if:remise_rdv,1', 'string', 'max:120'],
+            'remise_relais' => ['nullable', 'boolean'],
+            'remise_livraison' => ['nullable', 'boolean'],
+            'remise_livraison_prix' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'remise_livraison_zone' => ['nullable', 'string', 'max:120'],
+        ], [
+            'remise_rdv_lieu.required_if' => 'Indiquez le lieu du rendez-vous.',
+            'remise_rdv_quand.required_if' => 'Indiquez le jour et l’heure du rendez-vous.',
+        ]);
+        $rdv = (bool) ($data['remise_rdv'] ?? false);
+
+        return [
+            'remise_rdv_lieu' => $rdv ? $data['remise_rdv_lieu'] : null,
+            'remise_rdv_quand' => $rdv ? $data['remise_rdv_quand'] : null,
+            'remise_relais' => (bool) ($data['remise_relais'] ?? false),
+            'remise_livraison' => (bool) ($data['remise_livraison'] ?? false),
+            'remise_livraison_prix' => round((float) ($data['remise_livraison_prix'] ?? 0), 2),
+            'remise_livraison_zone' => $data['remise_livraison_zone'] ?? null,
+        ];
+    }
+
     /** Prépare l'enregistrement de la carte (formulaire sécurisé Stripe, rien n'est débité). */
     public function cartePreparer(Request $request, StripePaymentIntentService $stripe)
     {

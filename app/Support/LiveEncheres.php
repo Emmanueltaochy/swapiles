@@ -56,6 +56,7 @@ class LiveEncheres
             $live->estVendeur($user) => 'vendeur',
             (int) $user->encheres_impayees >= self::IMPAYES_MAX => 'impayes',
             self::carteObligatoire() && blank($user->encheres_carte_pm) => 'carte',
+            LiveRemise::configuree($live) && ! LiveRemise::choix($live, $user) => 'remise',
             $user->encheres_conditions_at === null => 'conditions',
             default => null,
         };
@@ -68,6 +69,7 @@ class LiveEncheres
         'impayes' => 'Tu as gagné deux enchères sans payer : tu ne peux plus enchérir.',
         'conditions' => 'Accepte d’abord la règle des enchères.',
         'carte' => 'Enregistre d’abord ta carte pour enchérir.',
+        'remise' => 'Choisis d’abord comment récupérer tes articles.',
         'trop_bas' => 'Quelqu’un a déjà fait cette offre : propose un peu plus.',
         'trop_haut' => 'Cette offre est trop élevée d’un coup.',
         'deja_en_tete' => 'Tu es déjà en tête 🎉',
@@ -264,8 +266,16 @@ class LiveEncheres
 
             return null;
         }
-        // Le prix inclut la remise en main propre : sans elle, l'acheteur choisit sa livraison en payant.
-        if (! ($article->allows_hand_delivery ?? true)) {
+        // Remise choisie par l'acheteur pour ce live (rendez-vous, point relais, livraison).
+        $live = $e->live;
+        $remise = LiveRemise::configuree($live) ? LiveRemise::pourVente($live, $gagnant) : null;
+        if (LiveRemise::configuree($live) && ! $remise) {
+            $e->forceFill(['debit_echec' => 'pas_de_remise'])->save();
+
+            return null;
+        }
+        // Sans réglage du vendeur : remise en main propre au lieu de l'annonce.
+        if (! $remise && ! ($article->allows_hand_delivery ?? true)) {
             $e->forceFill(['debit_echec' => 'pas_main_propre'])->save();
 
             return null;
@@ -273,13 +283,18 @@ class LiveEncheres
 
         $vendeurPro = ComptePro::annonceDePro($article) ? $article->user : null;
         $itemEuros = round((int) $e->prix_gagnant / 100, 2);
+        $livraison = $remise['livraison'] ?? 0.0;
+        $relais = $remise['relais'] ?? 0.0;
         $pricing = $vendeurPro
-            ? OrderPricing::proFromEuros($itemEuros, 0.0, 0.0, ComptePro::taux($vendeurPro), false)
-            : OrderPricing::fromEuros($itemEuros);
+            ? OrderPricing::proFromEuros($itemEuros, $livraison, $relais, ComptePro::taux($vendeurPro), (bool) ($remise['au_vendeur'] ?? false))
+            : OrderPricing::fromEuros($itemEuros, $livraison, $relais);
+        if (! $vendeurPro && ($remise['au_vendeur'] ?? false)) {
+            $pricing = $pricing->livraisonAuVendeur();
+        }
         if (! $vendeurPro && ParrainageService::protectionOfferte($gagnant)) {
             $pricing = $pricing->sansProtection();
         }
-        $boutique = $vendeurPro && ComptePro::retraitBoutique($vendeurPro);
+        $boutique = ! $remise && $vendeurPro && ComptePro::retraitBoutique($vendeurPro);
 
         $transaction = Transaction::create([
             'listing_id' => $article->id,
@@ -293,15 +308,18 @@ class LiveEncheres
             'buyer_protection_fee' => $pricing->protectionEuros(),
             'protection_offerte' => $pricing->protectionOfferteEuros(),
             'credit_utilise' => 0,
-            'shipping_fee' => 0,
+            'shipping_fee' => $pricing->shippingEuros(),
+            'relay_fee' => $pricing->relayFeeEuros(),
+            'relay_merchant_fee' => $remise['relais_commercant'] ?? 0,
             'seller_amount' => $pricing->sellerEuros(),
             'currency' => 'EUR',
             'payment_method' => 'cb',
-            'delivery_method' => 'hand_delivery',
-            'hand_delivery_location' => $boutique ? $vendeurPro->pro_adresse : ($article->hand_delivery_location ?: $article->location_address),
             'shipping_status' => 'pending',
             'status' => 'pending',
-        ]);
+        ] + ($remise['champs'] ?? [
+            'delivery_method' => 'hand_delivery',
+            'hand_delivery_location' => $boutique ? $vendeurPro->pro_adresse : ($article->hand_delivery_location ?: $article->location_address),
+        ]));
 
         $resultat = app(StripePaymentIntentService::class)->debiterHorsSession(
             $pricing->aPayerCents(),
@@ -312,7 +330,7 @@ class LiveEncheres
                 'listing_id' => $article->id,
                 'seller_id' => $article->user_id,
                 'buyer_id' => $gagnant->id,
-                'delivery_method' => 'hand_delivery',
+                'delivery_method' => $transaction->delivery_method,
                 'live_enchere_id' => $e->id,
             ],
             $gagnant->email,

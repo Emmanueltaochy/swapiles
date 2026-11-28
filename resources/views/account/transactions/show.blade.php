@@ -181,7 +181,7 @@
                         @endif
                     @endif
                 @elseif($transaction->delivery_method === 'livraison_pro')
-                    <p class="text-sm text-gray-600">🚚 Livraison par la boutique</p>
+                    <p class="text-sm text-gray-600">🚚 Livraison par {{ $transaction->vendeur_pro ? 'la boutique' : 'le vendeur' }}</p>
                     @if($transaction->seller?->pro_livraison_delai)
                         <p class="mt-1 text-xs text-gray-500">Délai annoncé : {{ $transaction->seller->pro_livraison_delai }}</p>
                     @endif

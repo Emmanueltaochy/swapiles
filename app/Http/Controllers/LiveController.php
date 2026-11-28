@@ -56,7 +56,7 @@ class LiveController extends Controller
             'titre' => $data['titre'],
             'description' => $data['description'] ?? null,
             'debut_prevu_at' => $data['debut_prevu_at'] ?? null,
-        ]);
+        ] + \App\Http\Controllers\LiveEnchereController::reglagesRemise($request));
 
         foreach (array_values($data['articles']) as $i => $id) {
             $live->articles()->attach($id, ['ordre' => $i]);

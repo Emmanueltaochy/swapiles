@@ -15,6 +15,11 @@
     $etatInitial = \App\Support\LiveService::etat($live, auth()->user());
     $vendeurNom = $live->vendeur->name ?? 'Vendeur';
     $termine = $live->statut === 'termine';
+    // Remise des articles gagnés (rendez-vous, point relais, livraison du vendeur).
+    $remiseModes = \App\Support\LiveRemise::modes($live);
+    $remiseResume = \App\Support\LiveRemise::resume($live);
+    $remisePoints = isset($remiseModes['relais']) ? \App\Support\LiveRemise::pointsRelais($live) : collect();
+    $remiseChoix = \App\Support\LiveRemise::choix($live, auth()->user());
     // Replay : visible par le vendeur, et par tous une fois publié.
     $replay = $termine && $live->replayUrl() && ($estVendeur || $live->replayPublie()) ? $live->replayUrl() : null;
     // Lien partagé : « ?de= » permet de saluer l'arrivée de l'invité dans le chat.
@@ -55,6 +60,7 @@
          data-pre-base="{{ url('/live/' . $live->id . '/articles') }}"
          data-carte-preparer="{{ auth()->check() ? route('live.enchere.carte.preparer', [], false) : '' }}"
          data-carte-confirmer="{{ auth()->check() ? route('live.enchere.carte.confirmer', [], false) : '' }}"
+         data-remise-url="{{ auth()->check() ? route('live.remise', $live, false) : '' }}"
          data-conditions-url="{{ auth()->check() ? route('live.enchere.conditions', [], false) : '' }}"
          data-connexion-url="{{ route('login') }}"
          data-moi="{{ auth()->user()?->name }}"
@@ -228,6 +234,12 @@
                 </div>
             @endif
 
+            @if(! $termine && ($remiseResume || $estVendeur))
+                <button type="button" data-ouvrir-remise class="mb-2 flex max-w-[calc(100%-4rem)] items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-left text-xs font-bold text-white backdrop-blur">
+                    <span class="truncate" data-remise-pill>{{ $remiseResume ?: '⚙️ Régler la remise des articles' }}</span><span aria-hidden="true">›</span>
+                </button>
+            @endif
+
             <div data-epingle class="{{ $etatInitial['epingle'] ? '' : 'hidden' }} mb-2 mr-16 rounded-2xl bg-white p-2 text-gray-900 shadow-xl">
                 <div class="flex items-center gap-2.5">
                     <img data-epingle-photo src="{{ $etatInitial['epingle']['photo'] ?? '' }}" alt="" class="h-14 w-14 shrink-0 rounded-xl bg-gray-100 object-cover">
@@ -316,6 +328,80 @@
     </div>
 
     {{-- ENCHÈRES : règle à accepter une fois --}}
+    {{-- REMISE : choix de l'acheteur (ou infos), réglages du vendeur --}}
+    <div data-feuille-remise class="fixed inset-0 z-[86] hidden" role="dialog" aria-modal="true" aria-label="Remise des articles">
+        <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
+        <div class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-h-[88dvh] max-w-[480px] overflow-y-auto rounded-t-3xl bg-white p-5 text-gray-900" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
+            <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
+            @if($estVendeur)
+                <form method="POST" action="{{ route('live.remise.reglages', $live) }}" class="space-y-4">
+                    @csrf
+                    <p class="text-center text-lg font-extrabold">📦 Remise des articles gagnés</p>
+                    @include('live.partials.remise-reglages', ['live' => $live])
+                    <button class="w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98]">Enregistrer</button>
+                </form>
+            @else
+                <form data-remise-form class="space-y-3">
+                    <p class="text-center text-lg font-extrabold">📦 Comment récupérer tes articles ?</p>
+                    <p class="text-center text-sm text-gray-500">Choisis une fois pour tout le live. Tu paies tout en même temps que l’article.</p>
+                    @if($remiseModes === [])
+                        <p class="rounded-xl bg-gray-50 p-3 text-sm text-gray-700">Le vendeur n’a pas encore indiqué de mode de remise : ce sera une remise en main propre, à convenir avec lui.</p>
+                    @endif
+                    @isset($remiseModes['rdv'])
+                        <label class="flex cursor-pointer gap-3 rounded-2xl border-2 border-gray-200 p-3 has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50">
+                            <input type="radio" name="mode" value="rdv" @checked($remiseChoix?->mode === 'rdv') class="mt-1 h-5 w-5 accent-teal-600">
+                            <span><span class="block font-extrabold">🤝 Rendez-vous · gratuit</span>
+                                <span class="block text-sm text-gray-600">{{ $remiseModes['rdv']['quand'] }} — {{ $remiseModes['rdv']['lieu'] }}</span></span>
+                        </label>
+                    @endisset
+                    @isset($remiseModes['relais'])
+                        <div class="rounded-2xl border-2 border-gray-200 p-3">
+                            <label class="flex cursor-pointer gap-3">
+                                <input type="radio" name="mode" value="relais" @checked($remiseChoix?->mode === 'relais') class="mt-1 h-5 w-5 accent-teal-600">
+                                <span><span class="block font-extrabold">📦 Point relais · +{{ \App\Support\TableauDeBord::euros($remiseModes['relais']['frais']) }}</span>
+                                    <span class="block text-sm text-gray-600">Choisis le plus proche de chez toi :</span></span>
+                            </label>
+                            <ul class="mt-2 max-h-56 space-y-1.5 overflow-y-auto">
+                                @foreach($remisePoints as $p)
+                                    <li><label class="flex cursor-pointer gap-2 rounded-xl bg-white p-2 text-sm has-[:checked]:ring-2 has-[:checked]:ring-teal-600">
+                                        <input type="radio" name="relay_point_id" value="{{ $p->id }}" @checked((int) $remiseChoix?->relay_point_id === $p->id) class="mt-0.5 h-4 w-4 accent-teal-600">
+                                        <span><b>{{ $p->name }}</b> · {{ $p->city }}<span class="block text-xs text-gray-500">{{ $p->address }}{{ $p->opening_hours ? ' · ' . $p->opening_hours : '' }}</span></span>
+                                    </label></li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endisset
+                    @isset($remiseModes['livraison'])
+                        <div class="rounded-2xl border-2 border-gray-200 p-3">
+                            <label class="flex cursor-pointer gap-3">
+                                <input type="radio" name="mode" value="livraison" @checked($remiseChoix?->mode === 'livraison') class="mt-1 h-5 w-5 accent-teal-600">
+                                <span><span class="block font-extrabold">🚗 Livraison par le vendeur · {{ $remiseModes['livraison']['prix'] > 0 ? \App\Support\TableauDeBord::euros($remiseModes['livraison']['prix']) : 'offerte' }}</span>
+                                    <span class="block text-sm text-gray-600">{{ $remiseModes['livraison']['zone'] ? 'Zone : ' . $remiseModes['livraison']['zone'] . '. ' : '' }}Payée une seule fois pour tout le live.</span></span>
+                            </label>
+                            <div class="mt-2 grid gap-2">
+                                <input name="nom" value="{{ $remiseChoix->nom ?? auth()->user()?->name }}" placeholder="Nom complet" aria-label="Nom complet" autocomplete="name" class="rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
+                                <input name="telephone" value="{{ $remiseChoix->telephone ?? '' }}" placeholder="Téléphone" aria-label="Téléphone" type="tel" autocomplete="tel" class="rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
+                                <input name="adresse" value="{{ $remiseChoix->adresse ?? '' }}" placeholder="Adresse" aria-label="Adresse" autocomplete="street-address" class="rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
+                                <div class="grid grid-cols-[7rem_1fr] gap-2">
+                                    <input name="code_postal" value="{{ $remiseChoix->code_postal ?? '' }}" placeholder="Code postal" aria-label="Code postal" inputmode="numeric" autocomplete="postal-code" class="rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
+                                    <input name="ville" value="{{ $remiseChoix->ville ?? '' }}" placeholder="Ville" aria-label="Ville" autocomplete="address-level2" class="rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
+                                </div>
+                            </div>
+                        </div>
+                    @endisset
+                    <p data-remise-erreur class="hidden rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"></p>
+                    @if($remiseModes !== [])
+                        @auth
+                            <button class="w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98] disabled:opacity-60">Valider mon choix</button>
+                        @else
+                            <a href="{{ route('login') }}" class="block w-full rounded-full bg-teal-600 py-3.5 text-center text-base font-extrabold text-white">Me connecter pour enchérir</a>
+                        @endauth
+                    @endif
+                </form>
+            @endif
+        </div>
+    </div>
+
     <div data-feuille-regle class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-label="Règle des enchères">
         <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
         <div class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white p-5 text-gray-900" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
@@ -324,7 +410,7 @@
             <ul class="mt-3 space-y-2 text-sm text-gray-700">
                 <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, ta carte est <b>débitée automatiquement</b> (prix + protection acheteur).</li>
                 <li>💳 Rien n’est débité avant : si tu ne gagnes pas, tu ne paies rien.</li>
-                <li>🤝 Remise en main propre avec le vendeur, comme un achat normal.</li>
+                <li>📦 Tu récupères tes articles comme proposé par le vendeur : rendez-vous, point relais ou livraison.</li>
                 <li>⚠️ Deux enchères gagnées sans payer = plus d’enchères possibles.</li>
             </ul>
             <div data-carte-zone class="mt-4 hidden">
@@ -702,9 +788,10 @@
     var ench = null, fin = 0, pre = null, refus = null, refusEnchere = null, attenteRegle = null, dejaFete = {};
     var $e = function (sel) { return racine.querySelector(sel); };
     var feuilleRegle = $e('[data-feuille-regle]'), feuilleOffre = $e('[data-feuille-offre]'), feuilleLancer = $e('[data-feuille-lancer]'), gagne = $e('[data-gagne]');
+    var feuilleRemise = $e('[data-feuille-remise]');
     function ouvrir(f) { if (f) { f.classList.remove('hidden'); if (f === gagne) f.classList.add('flex'); } }
     function fermer(f) { if (f) { f.classList.add('hidden'); f.classList.remove('flex'); } }
-    [feuilleRegle, feuilleOffre, feuilleLancer, gagne].forEach(function (f) {
+    [feuilleRegle, feuilleOffre, feuilleLancer, gagne, feuilleRemise].forEach(function (f) {
         if (f) f.querySelectorAll('[data-fermer]').forEach(function (b) { b.addEventListener('click', function () { fermer(f); }); });
     });
     function euros(c) { return (c / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €'; }
@@ -713,6 +800,7 @@
     // Avant toute offre : connexion, puis la règle (une seule fois).
     function avecRegle(action) {
         if (refusEnchere === 'connexion') { location.href = racine.dataset.connexionUrl; return; }
+        if (refusEnchere === 'remise') { attenteRegle = action; ouvrir(feuilleRemise); return; }
         if (refusEnchere === 'conditions' || refusEnchere === 'carte') {
             attenteRegle = action; ouvrir(feuilleRegle);
             if (refusEnchere === 'carte') preparerCarte();
@@ -724,6 +812,35 @@
     function messageRefus(cle) {
         return { vendeur: 'Tu ne peux pas enchérir sur tes propres articles.', impayes: 'Tu as gagné deux enchères sans payer : tu ne peux plus enchérir.', interdit: 'Ton compte ne peut pas enchérir.' }[cle] || 'Offre impossible.';
     }
+    // Remise des articles : choix de l'acheteur pour ce live.
+    racine.querySelectorAll('[data-ouvrir-remise]').forEach(function (b) { b.addEventListener('click', function () { ouvrir(feuilleRemise); }); });
+    var formRemise = $e('[data-remise-form]');
+    if (formRemise) {
+        formRemise.querySelectorAll('[name=relay_point_id]').forEach(function (r) {
+            r.addEventListener('change', function () { var m = formRemise.querySelector('[name=mode][value=relais]'); if (m) m.checked = true; });
+        });
+        formRemise.querySelectorAll('[name=nom],[name=telephone],[name=adresse],[name=code_postal],[name=ville]').forEach(function (c) {
+            c.addEventListener('focus', function () { var m = formRemise.querySelector('[name=mode][value=livraison]'); if (m) m.checked = true; });
+        });
+        formRemise.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var erreur = $e('[data-remise-erreur]'), d = new FormData(formRemise), donnees = {};
+            d.forEach(function (v, k) { donnees[k] = v; });
+            var bouton = formRemise.querySelector('button:not([type=button])');
+            if (bouton) bouton.disabled = true;
+            poster(racine.dataset.remiseUrl, donnees).then(function (r) { return r.json(); }).then(function (j) {
+                if (!j.ok) { erreur.textContent = j.message || 'Choix impossible.'; erreur.classList.remove('hidden'); return; }
+                erreur.classList.add('hidden');
+                bulle('✅ ' + j.choix);
+                var pill = $e('[data-remise-pill]'); if (pill) pill.textContent = j.choix;
+                fermer(feuilleRemise);
+                if (refusEnchere === 'remise') refusEnchere = null;
+                if (attenteRegle) { var a = attenteRegle; attenteRegle = null; a(); }
+            }).catch(function () { erreur.textContent = 'Pas de connexion, réessaie.'; erreur.classList.remove('hidden'); })
+              .finally(function () { if (bouton) bouton.disabled = false; });
+        });
+    }
+
     var regleOk = $e('[data-regle-ok]');
     var stripeCarte = null, elementsCarte = null;
     function regleAcceptee() {
@@ -786,6 +903,9 @@
             .then(function (r) { return r.json(); })
             .then(function (j) {
                 if (j.etat) { afficherEnchere(j.etat); }
+                if (!j.ok && ['carte', 'remise', 'conditions'].indexOf(j.erreur) !== -1) {
+                    refusEnchere = j.erreur; avecRegle(function () { envoyerOffre(montant); }); return;
+                }
                 if (!j.ok) bulle(j.message || 'Offre impossible.');
                 else if (navigator.vibrate) navigator.vibrate(15);
                 fermer(feuilleOffre);
@@ -822,6 +942,9 @@
             poster(racine.dataset.preBase + '/' + pre.article_id + '/pre-enchere', { montant: v })
                 .then(function (r) { return r.json(); })
                 .then(function (j) {
+                    if (!j.ok && ['carte', 'remise', 'conditions'].indexOf(j.erreur) !== -1) {
+                        fermer(feuilleOffre); refusEnchere = j.erreur; avecRegle(function () { ouvrirOffre('pre'); }); return;
+                    }
                     if (!j.ok) { erreurOffre.textContent = j.message || 'Impossible.'; erreurOffre.classList.remove('hidden'); return; }
                     fermer(feuilleOffre); bulle('✅ Pré-enchère enregistrée : ' + euros(Math.round(v * 100)));
                 });

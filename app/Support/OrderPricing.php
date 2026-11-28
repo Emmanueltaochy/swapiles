@@ -81,6 +81,15 @@ class OrderPricing
         return new self($this->itemCents, $this->protectionCents, $this->shippingCents, $this->relayFeeCents, $this->protectionOfferteCents, $credit, $this->commissionCents, $this->livraisonVendeurCents);
     }
 
+    /**
+     * Livraison faite par le vendeur lui-même (particulier, live) : les frais
+     * de livraison lui reviennent en plus du prix de l'article.
+     */
+    public function livraisonAuVendeur(): self
+    {
+        return new self($this->itemCents, $this->protectionCents, $this->shippingCents, $this->relayFeeCents, $this->protectionOfferteCents, $this->creditCents, $this->commissionCents, $this->shippingCents);
+    }
+
     public function protectionOfferteCents(): int
     {
         return $this->protectionOfferteCents;

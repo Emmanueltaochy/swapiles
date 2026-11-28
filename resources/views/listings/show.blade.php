@@ -203,7 +203,7 @@
                             <button type="button"
                                     class="listing-thumb shrink-0 w-20 h-20 sm:w-24 sm:h-24 overflow-hidden rounded-xl border border-gray-200 bg-white transition hover:border-teal-500"
                                     data-src="{{ $image->url }}" aria-label="Voir la photo">
-                                <img loading="lazy" decoding="async" src="{{ $image->url }}" alt="{{ $listing->title }}" class="h-full w-full object-cover">
+                                <img loading="lazy" decoding="async" src="{{ \App\Support\Vignette::url($image->url) }}" alt="{{ $listing->title }}" class="h-full w-full object-cover">
                             </button>
                         @endforeach
                     </div>

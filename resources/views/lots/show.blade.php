@@ -31,7 +31,7 @@
                 <div class="flex items-center gap-3 border-b border-gray-100 p-3 last:border-b-0">
                     <a href="{{ route('listings.show', $article) }}" class="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gray-100">
                         @if($article->images->first())
-                            <img src="{{ $article->images->sortBy('order')->first()->url }}" alt="{{ $article->title }}" class="h-full w-full object-cover">
+                            <img src="{{ \App\Support\Vignette::url($article->images->sortBy('order')->first()->url) }}" alt="{{ $article->title }}" class="h-full w-full object-cover">
                         @else
                             <span class="grid h-full w-full place-items-center text-2xl text-gray-300">📦</span>
                         @endif

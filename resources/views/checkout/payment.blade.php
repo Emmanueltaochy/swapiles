@@ -33,7 +33,7 @@
                                     <div class="flex items-center gap-3">
                                         <div class="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-gray-100">
                                             @if($article->images->first())
-                                                <img src="{{ $article->images->sortBy('order')->first()->url }}" alt="{{ $article->title }}" class="h-full w-full object-cover">
+                                                <img src="{{ \App\Support\Vignette::url($article->images->sortBy('order')->first()->url) }}" alt="{{ $article->title }}" class="h-full w-full object-cover">
                                             @endif
                                         </div>
                                         <p class="min-w-0 flex-1 truncate text-sm text-gray-800">{{ $article->title }}</p>

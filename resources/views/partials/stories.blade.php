@@ -28,7 +28,7 @@
                             <span class="block h-full w-full rounded-full bg-white p-[2px]">
                                 <span class="grid h-full w-full place-items-center overflow-hidden rounded-full bg-gray-100 text-2xl">
                                     @if($story['image'])
-                                        <img src="{{ $story['image'] }}" alt="" class="h-full w-full object-cover" loading="lazy">
+                                        <img src="{{ \App\Support\Vignette::url($story['image']) }}" alt="" class="h-full w-full object-cover" loading="lazy">
                                     @else
                                         📦
                                     @endif

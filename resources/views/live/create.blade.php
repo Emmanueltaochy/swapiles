@@ -50,7 +50,7 @@
                                 @if($a->status === \App\Support\ExclusiviteLive::STATUT)
                                     <span class="absolute left-1.5 top-1.5 rounded-full bg-fuchsia-600 px-2 py-0.5 text-[10px] font-bold text-white shadow">🎬 Exclusivité</span>
                                 @endif
-                                <img src="{{ $a->images->sortBy('order')->first()?->url }}" alt="{{ $a->title }}" class="aspect-square w-full object-cover bg-gray-100">
+                                <img src="{{ \App\Support\Vignette::url($a->images->sortBy('order')->first()?->url) }}" alt="{{ $a->title }}" class="aspect-square w-full object-cover bg-gray-100">
                                 <span class="block truncate px-2 pt-1.5 text-xs font-semibold text-gray-800">{{ $a->title }}</span>
                                 <span class="block px-2 pb-2 text-xs text-gray-500">{{ \App\Support\TableauDeBord::euros((float) $a->price) }}</span>
                             </span>

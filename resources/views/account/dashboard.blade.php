@@ -342,7 +342,7 @@
                         <div class="flex flex-col rounded-2xl border border-gray-100 bg-white shadow-sm">
                             <a href="{{ route('listings.show', $listing) }}" class="relative block aspect-[3/4] overflow-hidden rounded-t-2xl bg-gray-100">
                                 @if($listing->images->first())
-                                    <img src="{{ $listing->images->first()->url }}" alt="{{ $listing->title }}"
+                                    <img src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" alt="{{ $listing->title }}"
                                          class="h-full w-full object-cover" loading="lazy" decoding="async">
                                 @else
                                     <div class="grid h-full w-full place-items-center text-3xl text-gray-300" aria-hidden="true">📦</div>

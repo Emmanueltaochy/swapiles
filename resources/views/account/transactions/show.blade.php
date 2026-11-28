@@ -33,7 +33,7 @@
                             <div class="flex items-center gap-3 p-3">
                                 <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-gray-100">
                                     @if($vente->listing?->images?->first())
-                                        <img src="{{ $vente->listing->images->first()->url }}" alt="" class="h-full w-full object-cover">
+                                        <img src="{{ \App\Support\Vignette::url($vente->listing->images->first()->url) }}" alt="" class="h-full w-full object-cover">
                                     @endif
                                 </div>
                                 <p class="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900">{{ $vente->listing->title ?? 'Annonce supprimée' }}</p>
@@ -50,7 +50,7 @@
             <div class="mt-6 flex gap-4">
                 <div class="w-24 h-24 rounded-2xl bg-gray-100 overflow-hidden shrink-0">
                     @if($transaction->listing?->images?->first())
-                        <img src="{{ $transaction->listing->images->first()->url }}" class="w-full h-full object-cover">
+                        <img src="{{ \App\Support\Vignette::url($transaction->listing->images->first()->url) }}" class="w-full h-full object-cover">
                     @endif
                 </div>
 

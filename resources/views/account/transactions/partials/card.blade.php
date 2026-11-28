@@ -37,7 +37,7 @@
         <div class="flex gap-3">
             <div class="w-16 h-16 rounded-2xl bg-gray-100 overflow-hidden shrink-0">
                 @if($transaction->listing?->images?->first())
-                    <img src="{{ $transaction->listing->images->first()->url }}" alt="{{ $transaction->listing->title }}" class="w-full h-full object-cover" loading="lazy">
+                    <img src="{{ \App\Support\Vignette::url($transaction->listing->images->first()->url) }}" alt="{{ $transaction->listing->title }}" class="w-full h-full object-cover" loading="lazy">
                 @else
                     <div class="w-full h-full flex items-center justify-center text-2xl text-gray-300">📦</div>
                 @endif

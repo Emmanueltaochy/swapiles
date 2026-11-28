@@ -826,7 +826,7 @@
                         <a href="{{ route('listings.show', $other) }}" class="group">
                             <div class="aspect-[4/5] overflow-hidden rounded-2xl bg-gray-100">
                                 @if($other->images->first())
-                                    <img loading="lazy" decoding="async" src="{{ $other->images->first()->url }}" alt="{{ $other->title }}" class="h-full w-full object-cover transition group-hover:scale-[1.03]">
+                                    <img loading="lazy" decoding="async" src="{{ \App\Support\Vignette::url($other->images->first()->url) }}" alt="{{ $other->title }}" class="h-full w-full object-cover transition group-hover:scale-[1.03]">
                                 @else
                                     <div class="grid h-full w-full place-items-center text-4xl text-gray-300" aria-hidden="true">📦</div>
                                 @endif
@@ -851,7 +851,7 @@
                         <a href="{{ route('listings.show', $similar) }}" class="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:shadow-md">
                             <div class="aspect-[4/5] overflow-hidden bg-gray-100">
                                 @if($similar->images->first())
-                                    <img loading="lazy" decoding="async" src="{{ $similar->images->first()->url }}" alt="{{ $similar->title }}" class="h-full w-full object-cover transition group-hover:scale-[1.03]">
+                                    <img loading="lazy" decoding="async" src="{{ \App\Support\Vignette::url($similar->images->first()->url) }}" alt="{{ $similar->title }}" class="h-full w-full object-cover transition group-hover:scale-[1.03]">
                                 @else
                                     <div class="grid h-full w-full place-items-center text-4xl text-gray-300" aria-hidden="true">📦</div>
                                 @endif

@@ -105,3 +105,6 @@ Schedule::call(fn () => \App\Support\Remontees::rotation())->hourlyAt(45)->name(
 
 // Conseil au vendeur : beaucoup de vues, pas d'acheteur après 14 jours.
 Schedule::call(fn () => \App\Support\ConseilsPrix::envoyer())->dailyAt('10:40')->name('annonces:conseils-prix')->withoutOverlapping();
+
+// Vignettes WebP des photos d'annonces (listes plus légères dans l'appli).
+Schedule::command('vignettes:generer --secondes=50')->everyFiveMinutes()->withoutOverlapping();

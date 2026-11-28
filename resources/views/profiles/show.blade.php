@@ -390,7 +390,7 @@
                     <a href="{{ route('listings.show', $listing) }}" class="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition hover:shadow-md">
                         <div class="relative aspect-[3/4] overflow-hidden bg-gray-100">
                             @if($listing->images->first())
-                                <img src="{{ $listing->images->first()->url }}" alt="{{ $listing->title }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+                                <img src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" alt="{{ $listing->title }}" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
                             @else
                                 <div class="grid h-full w-full place-items-center text-5xl text-gray-300" aria-hidden="true">📦</div>
                             @endif

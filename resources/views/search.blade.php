@@ -441,7 +441,7 @@
             <a href="{{ route('listings.show', $listing) }}" class="group block">
                 <div class="relative aspect-[4/5] overflow-hidden rounded-2xl bg-gray-100">
                     @if($listing->images->first())
-                        <img loading="lazy" decoding="async" src="{{ $listing->images->first()->url }}" alt="{{ $listing->title }}"
+                        <img loading="lazy" decoding="async" src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" alt="{{ $listing->title }}"
                              class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
                     @else
                         <div class="grid h-full w-full place-items-center text-5xl text-gray-300" aria-hidden="true">📦</div>

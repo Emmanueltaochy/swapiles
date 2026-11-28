@@ -63,7 +63,7 @@
 
         <a href="{{ $hasListing ? route('listings.show', $listing) : route('profiles.show', $user) }}" class="flex min-w-0 flex-1 items-center gap-3">
             @if($hasListing && $listing->images->first())
-                <img src="{{ $listing->images->first()->url }}" alt="{{ $listing->title }}" class="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-gray-100">
+                <img src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" alt="{{ $listing->title }}" class="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-gray-100">
             @else
                 <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-600 font-bold text-white">{{ $initiale }}</span>
             @endif

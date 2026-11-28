@@ -34,7 +34,7 @@
                 <a href="{{ $url }}" class="flex items-center gap-4 border-b border-gray-100 p-4 transition hover:bg-gray-50 {{ $isUnread ? 'bg-teal-50/60' : '' }}">
                     <div class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-gray-100">
                         @if($conversation->listing?->images?->first())
-                            <img src="{{ $conversation->listing->images->first()->url }}" alt="" class="h-full w-full object-cover">
+                            <img src="{{ \App\Support\Vignette::url($conversation->listing->images->first()->url) }}" alt="" class="h-full w-full object-cover">
                         @else
                             <span class="text-2xl" aria-hidden="true">💬</span>
                         @endif

@@ -45,7 +45,7 @@
                         <div class="flex gap-4">
                             <div class="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-gray-100">
                                 @if($listing->images->first())
-                                    <img src="{{ $listing->images->first()->url }}" alt="{{ $listing->title }}" class="h-full w-full object-cover">
+                                    <img src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" alt="{{ $listing->title }}" class="h-full w-full object-cover">
                                 @else
                                     <div class="grid h-full w-full place-items-center text-2xl text-gray-300" aria-hidden="true">📦</div>
                                 @endif

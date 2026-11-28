@@ -78,7 +78,7 @@
                     <div class="relative aspect-[4/5] bg-gray-100 rounded-2xl overflow-hidden">
 
                         @if($listing->images->first())
-                            <img src="{{ $listing->images->first()->url }}"
+                            <img src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}"
                                  alt="{{ $listing->title }}"
                                  class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
                         @else

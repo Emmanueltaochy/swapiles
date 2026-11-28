@@ -4,7 +4,7 @@
    class="group bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl transition">
     <div class="relative aspect-[4/5] bg-gray-100 overflow-hidden">
         @if($listing->images->first())
-            <img loading="lazy" decoding="async" src="{{ $listing->images->first()->url }}" alt="{{ $listing->title }}" class="w-full h-full object-cover group-hover:scale-[1.03] transition duration-300">
+            <img loading="lazy" decoding="async" src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" alt="{{ $listing->title }}" class="w-full h-full object-cover group-hover:scale-[1.03] transition duration-300">
         @else
             <div class="w-full h-full flex items-center justify-center text-gray-300 text-4xl">📦</div>
         @endif

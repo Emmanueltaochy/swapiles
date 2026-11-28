@@ -148,7 +148,7 @@
                     <div class="p-4 flex gap-4 wallet-sale-row" data-mode="{{ $mode }}">
                         <div class="w-16 h-16 rounded-2xl bg-gray-100 overflow-hidden shrink-0">
                             @if($sale->listing && $sale->listing->images->first())
-                                <img src="{{ $sale->listing->images->first()->url }}" class="w-full h-full object-cover">
+                                <img src="{{ \App\Support\Vignette::url($sale->listing->images->first()->url) }}" class="w-full h-full object-cover">
                             @else
                                 <div class="w-full h-full flex items-center justify-center text-gray-300 text-2xl">📦</div>
                             @endif

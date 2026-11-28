@@ -30,7 +30,7 @@
             <div class="mt-2 flex items-center gap-3">
                 <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-gray-100">
                     @if($listing->images->first())
-                        <img src="{{ $listing->images->first()->url }}" class="h-full w-full object-cover" alt="">
+                        <img src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" class="h-full w-full object-cover" alt="">
                     @else
                         <div class="grid h-full w-full place-items-center text-2xl text-gray-300">📦</div>
                     @endif
@@ -72,7 +72,7 @@
                                 <div class="rounded-xl border-2 border-gray-200 p-1.5 transition peer-checked:border-teal-500 peer-checked:ring-2 peer-checked:ring-teal-100">
                                     <div class="aspect-square overflow-hidden rounded-lg bg-gray-100">
                                         @if($ml->images->first())
-                                            <img src="{{ $ml->images->first()->url }}" class="h-full w-full object-cover" alt="">
+                                            <img src="{{ \App\Support\Vignette::url($ml->images->first()->url) }}" class="h-full w-full object-cover" alt="">
                                         @else
                                             <div class="grid h-full w-full place-items-center text-2xl text-gray-300">📦</div>
                                         @endif

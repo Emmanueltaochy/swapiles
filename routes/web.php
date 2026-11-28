@@ -195,9 +195,9 @@ Route::middleware('auth')->group(function () {
 // testeurs (LiveVisible), introuvable pour tous les autres.
 Route::prefix('live')->middleware(\App\Http\Middleware\LiveVisible::class)->name('live.')->group(function () {
     Route::get('/', [\App\Http\Controllers\LiveController::class, 'index'])->name('index');
-    Route::get('/{live}/etat', [\App\Http\Controllers\LiveController::class, 'etat'])->whereNumber('live')->middleware('throttle:120,1')->name('etat');
-    Route::post('/{live}/coeur', [\App\Http\Controllers\LiveController::class, 'coeur'])->whereNumber('live')->middleware('throttle:60,1')->name('coeur');
-    Route::get('/{live}/jeton', [\App\Http\Controllers\LiveController::class, 'jeton'])->whereNumber('live')->middleware('throttle:30,1')->name('jeton');
+    Route::get('/{live}/etat', [\App\Http\Controllers\LiveController::class, 'etat'])->whereNumber('live')->middleware('throttle:120,1,live-etat')->name('etat');
+    Route::post('/{live}/coeur', [\App\Http\Controllers\LiveController::class, 'coeur'])->whereNumber('live')->middleware('throttle:60,1,live-coeur')->name('coeur');
+    Route::get('/{live}/jeton', [\App\Http\Controllers\LiveController::class, 'jeton'])->whereNumber('live')->middleware('throttle:30,1,live-jeton')->name('jeton');
 
     Route::middleware('auth')->group(function () {
         // Lancer un live : seulement les membres autorisés (voir LiveAcces).
@@ -206,28 +206,28 @@ Route::prefix('live')->middleware(\App\Http\Middleware\LiveVisible::class)->name
         Route::post('/{live}/demarrer', [\App\Http\Controllers\LiveController::class, 'demarrer'])->name('demarrer');
         Route::post('/{live}/terminer', [\App\Http\Controllers\LiveController::class, 'terminer'])->name('terminer');
         Route::post('/{live}/epingler', [\App\Http\Controllers\LiveController::class, 'epingler'])->name('epingler');
-        Route::post('/{live}/messages', [\App\Http\Controllers\LiveController::class, 'envoyerMessage'])->middleware('throttle:20,1')->name('message');
+        Route::post('/{live}/messages', [\App\Http\Controllers\LiveController::class, 'envoyerMessage'])->middleware('throttle:20,1,live-message')->name('message');
         Route::post('/{live}/messages/{message}/masquer', [\App\Http\Controllers\LiveController::class, 'masquerMessage'])->name('masquer');
         Route::post('/{live}/messages/{message}/exclure', [\App\Http\Controllers\LiveController::class, 'exclure'])->name('exclure');
         Route::post('/{live}/acheter/{listing}', [\App\Http\Controllers\LiveController::class, 'acheter'])->name('acheter');
         Route::post('/{live}/articles/{listing}/visibilite', [\App\Http\Controllers\LiveController::class, 'visibilite'])->name('visibilite');
-        Route::post('/{live}/enregistrer', [\App\Http\Controllers\LiveController::class, 'enregistrer'])->middleware('throttle:10,1')->name('enregistrer');
+        Route::post('/{live}/enregistrer', [\App\Http\Controllers\LiveController::class, 'enregistrer'])->middleware('throttle:10,1,live-enregistrer')->name('enregistrer');
         Route::post('/{live}/replay', [\App\Http\Controllers\LiveController::class, 'publierReplay'])->name('replay');
         Route::post('/{live}/replay/supprimer', [\App\Http\Controllers\LiveController::class, 'supprimerReplay'])->name('replay.supprimer');
-        Route::post('/{live}/rappel', [\App\Http\Controllers\LiveController::class, 'rappel'])->middleware('throttle:30,1')->name('rappel');
+        Route::post('/{live}/rappel', [\App\Http\Controllers\LiveController::class, 'rappel'])->middleware('throttle:30,1,live-rappel')->name('rappel');
 
         // Enchères (courtage en ligne : le vendeur valide la meilleure offre).
         Route::post('/{live}/articles/{listing}/mode', [\App\Http\Controllers\LiveEnchereController::class, 'mode'])->name('enchere.mode');
         Route::post('/{live}/encheres', [\App\Http\Controllers\LiveEnchereController::class, 'lancer'])->name('enchere.lancer');
         Route::post('/{live}/encheres/{enchere}/accepter', [\App\Http\Controllers\LiveEnchereController::class, 'accepter'])->name('enchere.accepter');
         Route::post('/{live}/encheres/{enchere}/refuser', [\App\Http\Controllers\LiveEnchereController::class, 'refuser'])->name('enchere.refuser');
-        Route::post('/{live}/encheres/{enchere}/offre', [\App\Http\Controllers\LiveEnchereController::class, 'encherir'])->middleware('throttle:60,1')->name('enchere.offre');
-        Route::post('/{live}/articles/{listing}/pre-enchere', [\App\Http\Controllers\LiveEnchereController::class, 'preEncherir'])->middleware('throttle:20,1')->name('enchere.pre');
-        Route::post('/{live}/remise', [\App\Http\Controllers\LiveEnchereController::class, 'remise'])->middleware('throttle:20,1')->name('remise');
+        Route::post('/{live}/encheres/{enchere}/offre', [\App\Http\Controllers\LiveEnchereController::class, 'encherir'])->middleware('throttle:60,1,live-enchere-offre')->name('enchere.offre');
+        Route::post('/{live}/articles/{listing}/pre-enchere', [\App\Http\Controllers\LiveEnchereController::class, 'preEncherir'])->middleware('throttle:20,1,live-enchere-pre')->name('enchere.pre');
+        Route::post('/{live}/remise', [\App\Http\Controllers\LiveEnchereController::class, 'remise'])->middleware('throttle:20,1,live-remise')->name('remise');
         Route::post('/{live}/remise/reglages', [\App\Http\Controllers\LiveEnchereController::class, 'remiseReglages'])->name('remise.reglages');
         Route::post('/encheres/conditions', [\App\Http\Controllers\LiveEnchereController::class, 'conditions'])->name('enchere.conditions');
-        Route::post('/encheres/carte/preparer', [\App\Http\Controllers\LiveEnchereController::class, 'cartePreparer'])->middleware('throttle:10,1')->name('enchere.carte.preparer');
-        Route::post('/encheres/carte/confirmer', [\App\Http\Controllers\LiveEnchereController::class, 'carteConfirmer'])->middleware('throttle:10,1')->name('enchere.carte.confirmer');
+        Route::post('/encheres/carte/preparer', [\App\Http\Controllers\LiveEnchereController::class, 'cartePreparer'])->middleware('throttle:10,1,live-enchere-carte-preparer')->name('enchere.carte.preparer');
+        Route::post('/encheres/carte/confirmer', [\App\Http\Controllers\LiveEnchereController::class, 'carteConfirmer'])->middleware('throttle:10,1,live-enchere-carte-confirmer')->name('enchere.carte.confirmer');
     });
 
     Route::get('/{live}', [\App\Http\Controllers\LiveController::class, 'show'])->whereNumber('live')->name('show');

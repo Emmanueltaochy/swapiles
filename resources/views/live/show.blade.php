@@ -1290,8 +1290,8 @@
             publishDefaults: {
                 // Vente en direct : on garde la netteté (les détails de l'article)
                 // plutôt que la fluidité quand le réseau faiblit.
-                videoEncoding: { maxBitrate: 2500000, maxFramerate: 30 },
-                videoSimulcastLayers: [LK.VideoPresets.h360, LK.VideoPresets.h540],
+                videoEncoding: { maxBitrate: 4000000, maxFramerate: 30 },
+                videoSimulcastLayers: [LK.VideoPresets.h360, LK.VideoPresets.h720],
                 degradationPreference: 'maintain-resolution',
             },
         });
@@ -1351,7 +1351,7 @@
             if (acces.statut !== 200) throw new Error('Accès vidéo refusé.');
             return connecter(LK, acces);
         }).then(function () {
-            return LK.createLocalTracks({ audio: true, video: { facingMode: 'environment', resolution: LK.VideoPresets.h720.resolution } });
+            return LK.createLocalTracks({ audio: true, video: { facingMode: 'environment', resolution: LK.VideoPresets.h1080.resolution } });
         }).then(function (pistes) {
             pistes.forEach(function (p) {
                 salle.localParticipant.publishTrack(p);

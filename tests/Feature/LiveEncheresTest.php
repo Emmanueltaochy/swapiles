@@ -436,4 +436,17 @@ class LiveEncheresTest extends TestCase
         $this->actingAs($kevin)->postJson(route('live.enchere.carte.preparer'))
             ->assertStatus(503)->assertJsonPath('code', 'cles_absentes');
     }
+
+    public function test_le_suivi_du_live_ne_bloque_pas_la_carte_ni_les_offres(): void
+    {
+        $kevin = $this->membre('kevin3@ex.com', 'Kevin');
+        $e = $this->lancer();
+        // Le live se met à jour chaque seconde : 70 mises à jour en une minute.
+        for ($i = 0; $i < 70; $i++) {
+            $this->actingAs($kevin)->getJson(route('live.etat', $this->live))->assertOk();
+        }
+        // Chaque action a son propre compteur : ni la carte ni l'offre ne sont refusées (429).
+        $this->actingAs($kevin)->postJson(route('live.enchere.carte.preparer'))->assertStatus(503)->assertJsonPath('code', 'cles_absentes');
+        $this->actingAs($kevin)->postJson(route('live.enchere.offre', [$this->live, $e]))->assertOk();
+    }
 }

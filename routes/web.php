@@ -144,16 +144,18 @@ Route::view('/vendeurs-professionnels', 'legal.vendeurs-pro')->name('legal.vende
 Route::get('/confidentialite', [\App\Http\Controllers\LegalController::class, 'confidentialite'])->name('legal.privacy');
 Route::get('/faq', [\App\Http\Controllers\LegalController::class, 'faq'])->name('faq');
 Route::view('/comment-ca-marche', 'comment-ca-marche')->name('comment-ca-marche');
-// Présentation du live shopping aux professionnels : lien envoyé à la main,
-// absente des menus, du plan du site et de Google (noindex).
-Route::get('/pro/live-shopping', function () {
+// Vendre en live : présentation pour les particuliers ET les pros.
+// Hors du plan du site et de Google (noindex) tant que les lives sont en test.
+Route::get('/vendre-en-live', function () {
     $chiffres = \Illuminate\Support\Facades\Cache::remember('pro:live-shopping:chiffres', 600, fn () => [
         'membres' => \App\Models\User::count(),
         'annonces' => \App\Models\Listing::where('status', 'published')->count(),
     ]);
 
-    return view('pro.live-shopping', $chiffres);
-})->name('pro.live-shopping');
+    return view('live.vendre', $chiffres);
+})->name('live-shopping');
+// Ancienne adresse (liens déjà envoyés aux pros).
+Route::get('/pro/live-shopping', fn () => redirect()->route('live-shopping', status: 301))->name('pro.live-shopping');
 // Présentation aux collectivités et services de l'État (réemploi, pouvoir
 // d'achat) : lien envoyé à la main, hors menus, plan du site et Google.
 Route::get('/collectivites', function () {

@@ -166,10 +166,21 @@ class MessagerieDirectEtAcheteurTest extends TestCase
 
     public function test_page_pro_live_shopping_cachee_de_google(): void
     {
-        $this->get('/pro/live-shopping')->assertOk()
-            ->assertSee('Vendez en direct', false)
+        // Ancienne adresse des pros → nouvelle page pour tous.
+        $this->get('/pro/live-shopping')->assertRedirect('/vendre-en-live');
+        $this->get('/vendre-en-live')->assertOk()
+            ->assertSee('Vends en live.', false)
+            ->assertSee('Particuliers', false)
+            ->assertSee('Boutiques et pros', false)
+            ->assertSee('Créer mon compte et vendre en live', false)
             ->assertSee('noindex, nofollow', false);
-        $this->get('/sitemap.xml')->assertDontSee('live-shopping');
+        $this->get('/sitemap.xml')->assertDontSee('vendre-en-live');
+
+        // Membre autorisé : bouton direct vers la création du live ; sinon, demande d'accès.
+        $lea = $this->membre('Lea');
+        $this->actingAs($lea)->get('/vendre-en-live')->assertSee('Je veux vendre en live', false);
+        $lea->forceFill(['live_autorise' => true])->save();
+        $this->actingAs($lea->fresh())->get('/vendre-en-live')->assertSee('Lancer mon live', false);
     }
 
     public function test_page_collectivites(): void

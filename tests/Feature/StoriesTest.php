@@ -129,7 +129,10 @@ class StoriesTest extends TestCase
 
         $this->withCookie('territoire', 'reunion')->get('/')->assertOk()
             ->assertSee('Nouveautés des dressings')
-            ->assertSee('data-story-rond="' . $lea->id . '"', false);
+            ->assertSee('data-story-rond="' . $lea->id . '"', false)
+            // Visionneuse : scène glissable (dressing suivant / précédent) et préchargement.
+            ->assertSee('data-story-scene', false)
+            ->assertSee('data-story-url="' . route('stories.show', $lea) . '"', false);
 
         DB::table('listings')->update(['created_at' => now()->subDays(8)]);
         $this->get('/')->assertOk()->assertDontSee('Nouveautés des dressings');

@@ -331,12 +331,12 @@
         function suivant() {
             if (!etat || !etat.data) return;
             if (etat.index < etat.data.articles.length - 1) { etat.index++; afficher(); }
-            else changerDressing(1, 0);
+            else if (changerDressing(1, 0)) glisserDepuis(1);
         }
         function precedent() {
             if (!etat || !etat.data) return;
             if (etat.index > 0) { etat.index--; afficher(); }
-            else if (etat.indexRond > 0) changerDressing(-1, -1);
+            else if (etat.indexRond > 0 && changerDressing(-1, -1)) glisserDepuis(-1);
             else afficher(); // tout premier article : on le relance
         }
         /** pas = +1 (dressing suivant) / -1 (précédent). */
@@ -361,6 +361,14 @@
         // ---- Gestes tactiles (iPhone / Android / appli) -------------------
 
         var geste = null, dernierToucher = 0;
+
+        /** Changement de personne au tap (ou en fin de story) : l'écran bascule comme au glissé. */
+        function glisserDepuis(pas) {
+            var largeur = vue().clientWidth || window.innerWidth;
+            poser('translate3d(' + (pas * largeur) + 'px,0,0)', '', false);
+            scene().getBoundingClientRect();
+            poser('translate3d(0,0,0)', '', true);
+        }
 
         function poser(transform, opacite, animer) {
             var s = scene();

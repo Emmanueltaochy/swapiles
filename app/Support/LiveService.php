@@ -78,14 +78,12 @@ class LiveService
 
     /** Après une action du vendeur ou un message : tout le monde voit le changement au prochain passage. */
     /**
-     * Prix que l'acheteur paie vraiment : prix + protection acheteur. Affiché
-     * en grand pendant le live pour qu'il n'y ait aucune surprise au paiement.
+     * Prix que l'acheteur paie en live : le prix annoncé, sans frais ajoutés
+     * (les frais Swap'Îles sont retenus sur le vendeur, voir OrderPricing::live).
      */
     public static function prixClient(float $prix): string
     {
-        $cents = OrderPricing::eurosToCents($prix);
-
-        return TableauDeBord::euros(($cents + OrderPricing::protectionFor($cents)) / 100);
+        return TableauDeBord::euros($prix);
     }
 
     public static function oublierEtat(LiveSession|int $live): void

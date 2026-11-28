@@ -250,7 +250,7 @@ class LiveEncheres
             'type' => 'live_enchere_gagnee',
             'title' => '🏆 Tu as remporté l’enchère !',
             'message' => '« ' . $article->title . ' » pour ' . $prix . ' : ajouté à ton panier du live (' . TableauDeBord::euros((float) $transaction->amount)
-                . ' avec la protection acheteur). Tout ton panier est payé en une fois avec ta carte ' . ($e->gagnant->encheres_carte_libelle ?: 'enregistrée') . ' à la fin du live.',
+                . ', sans frais en plus). Tout ton panier est payé en une fois avec ta carte ' . ($e->gagnant->encheres_carte_libelle ?: 'enregistrée') . ' à la fin du live.',
             'url' => route('account.transactions.show', $transaction, absolute: false),
         ] : [
             'user_id' => $e->gagnant_id,
@@ -262,8 +262,8 @@ class LiveEncheres
     }
 
     /**
-     * Met l'article dans le panier du live du gagnant (prix gagnant +
-     * protection acheteur), débité avec sa carte à la fin du live. Renvoie la
+     * Met l'article dans le panier du live du gagnant (prix gagnant, sans
+     * frais ajoutés), débité avec sa carte à la fin du live. Renvoie la
      * vente, ou null (pas de carte ou pas de remise : il paie lui-même).
      */
     public static function debiterGagnant(LiveEnchere $e, User $gagnant, Listing $article): ?Transaction
@@ -475,8 +475,6 @@ class LiveEncheres
             'prix_texte' => self::euros($e->prix_actuel),
             'minimum' => $e->offreMinimale(),
             'minimum_texte' => self::euros($e->offreMinimale()),
-            // Ce que l'acheteur paiera vraiment pour cette offre (protection acheteur comprise).
-            'minimum_client_texte' => self::euros($e->offreMinimale() + OrderPricing::protectionFor($e->offreMinimale())),
             'pas' => $e->pas,
             'nb_offres' => $e->nb_offres,
             'fin_dans_ms' => $e->statut === 'en_cours' ? max(0, (int) round(now()->diffInMilliseconds($e->fin_at, false))) : 0,

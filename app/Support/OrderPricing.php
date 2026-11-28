@@ -55,6 +55,33 @@ class OrderPricing
         return new self($itemCents, self::protectionFor($itemCents), $shippingCents, $relayFeeCents, 0, 0, $commission, $livraisonAuVendeur ? $shippingCents : 0);
     }
 
+    /**
+     * Vente pendant un LIVE (particulier ou pro) : prix annoncé = prix payé.
+     *   protection acheteur = comprise (aucun frais ajouté pour l'acheteur)
+     *   frais Swap'Îles = round(prix × taux, au centime, HALF_UP) + fixe, retenus
+     *                     sur la part du vendeur, jamais plus que le prix
+     *   total = prix + livraison (+ frais de point relais)
+     *   vendeur = prix − frais (+ livraison s'il livre lui-même)
+     */
+    public static function live(int $itemCents, int $shippingCents, int $relayFeeCents, bool $livraisonAuVendeur, ?float $taux = null, ?int $fixeCents = null): self
+    {
+        $itemCents = max(0, $itemCents);
+        $shippingCents = max(0, $shippingCents);
+        $relayFeeCents = max(0, $relayFeeCents);
+        $taux = max(0.0, min(1.0, $taux ?? (float) config('pricing.live_commission_rate', 0.10)));
+        $fixeCents = max(0, $fixeCents ?? self::eurosToCents((float) config('pricing.live_commission_fixe', 0.30)));
+
+        $frais = self::eurosToCents(round(($itemCents / 100) * $taux, 2, PHP_ROUND_HALF_UP)) + $fixeCents;
+        $frais = max(0, min($itemCents, $frais));
+
+        return new self($itemCents, 0, $shippingCents, $relayFeeCents, 0, 0, $frais, $livraisonAuVendeur ? $shippingCents : 0);
+    }
+
+    public static function liveFromEuros(float $itemEuros, float $shippingEuros, float $relayFeeEuros, bool $livraisonAuVendeur): self
+    {
+        return self::live(self::eurosToCents($itemEuros), self::eurosToCents($shippingEuros), self::eurosToCents($relayFeeEuros), $livraisonAuVendeur);
+    }
+
     public static function proFromEuros(float $itemEuros, float $shippingEuros, float $relayFeeEuros, float $taux, bool $livraisonAuVendeur): self
     {
         return self::pro(self::eurosToCents($itemEuros), self::eurosToCents($shippingEuros), self::eurosToCents($relayFeeEuros), $taux, $livraisonAuVendeur);

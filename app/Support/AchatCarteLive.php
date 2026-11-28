@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\DB;
  * achat en un geste. Chaque vente va dans le PANIER DU LIVE de l'acheteur,
  * débité en une seule fois à la fin du live.
  *
- * Montant = prix + protection acheteur (+ point relais ou livraison du vendeur
- * selon la remise choisie), calculé par OrderPricing comme un achat normal.
+ * Montant = prix annoncé (+ point relais ou livraison du vendeur selon la
+ * remise choisie). Les frais Swap'Îles (protection comprise) sont retenus sur
+ * le vendeur : voir OrderPricing::live.
  */
 class AchatCarteLive
 {
@@ -44,15 +45,8 @@ class AchatCarteLive
         $itemEuros = round($itemCents / 100, 2);
         $livraison = $remise['livraison'] ?? 0.0;
         $relais = $remise['relais'] ?? 0.0;
-        $pricing = $vendeurPro
-            ? OrderPricing::proFromEuros($itemEuros, $livraison, $relais, ComptePro::taux($vendeurPro), (bool) ($remise['au_vendeur'] ?? false))
-            : OrderPricing::fromEuros($itemEuros, $livraison, $relais);
-        if (! $vendeurPro && ($remise['au_vendeur'] ?? false)) {
-            $pricing = $pricing->livraisonAuVendeur();
-        }
-        if (ParrainageService::protectionOfferte($acheteur)) {
-            $pricing = $pricing->sansProtection();
-        }
+        // En live : prix annoncé = prix payé ; frais retenus sur le vendeur.
+        $pricing = OrderPricing::liveFromEuros($itemEuros, $livraison, $relais, (bool) ($remise['au_vendeur'] ?? false));
 
         return ['ok' => true, 'raison' => null, 'pricing' => $pricing, 'remise' => $remise, 'pro' => $vendeurPro];
     }
@@ -335,10 +329,7 @@ class AchatCarteLive
             return ['ok' => false, 'raison' => $p['raison']];
         }
         $pr = $p['pricing'];
-        $lignes = [['Prix', TableauDeBord::euros($pr->itemEuros())]];
-        if ($pr->protectionEuros() > 0) {
-            $lignes[] = ['Protection acheteur', TableauDeBord::euros($pr->protectionEuros())];
-        }
+        $lignes = [['Prix', TableauDeBord::euros($pr->itemEuros())], ['Protection acheteur 🛡️', 'incluse']];
         if ($pr->relayFeeEuros() > 0) {
             $lignes[] = ['Point relais', TableauDeBord::euros($pr->relayFeeEuros())];
         }

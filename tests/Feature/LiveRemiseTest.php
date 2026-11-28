@@ -116,7 +116,7 @@ class LiveRemiseTest extends TestCase
         $this->assertNull(LiveEncheres::refus($kevin, $this->live));
     }
 
-    public function test_rendez_vous_prix_plus_protection(): void
+    public function test_rendez_vous_prix_annonce_frais_au_vendeur(): void
     {
         $this->live->forceFill(['remise_rdv_lieu' => 'Parking du port', 'remise_rdv_quand' => 'Samedi 10h-12h'])->save();
         $kevin = $this->acheteur();
@@ -124,10 +124,10 @@ class LiveRemiseTest extends TestCase
 
         $t = $this->gagner($this->article('Sac'), $kevin, 2000);
         $this->finDuLive();
-        $this->assertSame([2200], $this->banque->debits, '20 € + 2 € de protection.');
+        $this->assertSame([2000], $this->banque->debits, 'L’acheteur paie 20 €, le prix annoncé.');
         $this->assertSame('hand_delivery', $t->delivery_method);
         $this->assertSame('Parking du port — Samedi 10h-12h', $t->hand_delivery_location);
-        $this->assertEquals(20.00, (float) $t->seller_amount);
+        $this->assertEquals(17.70, (float) $t->seller_amount);
     }
 
     public function test_point_relais_avec_frais_et_liste_visible(): void
@@ -146,8 +146,8 @@ class LiveRemiseTest extends TestCase
         $t = $this->gagner($this->article('Sac'), $kevin, 2000);
         $t2 = $this->gagner($this->article('Robe'), $kevin, 1000);
         $this->finDuLive();
-        // Un seul débit : 20 € + 2 € de protection + 3 € de point relais, puis 10 € + 1 € (relais déjà payé).
-        $this->assertSame([3600], $this->banque->debits);
+        // Un seul débit : 20 € + 3 € de point relais, puis 10 € (relais déjà payé).
+        $this->assertSame([3300], $this->banque->debits);
         $this->assertEquals(0.00, (float) $t2->relay_fee, 'Point relais compté une fois par live.');
         $this->assertSame($t->relay_pickup_code, $t2->relay_pickup_code, 'Un seul code de retrait pour tout le colis.');
         $this->assertSame('relay', $t->delivery_method);
@@ -156,7 +156,7 @@ class LiveRemiseTest extends TestCase
         $this->assertSame(6, strlen((string) $t->relay_pickup_code));
         $this->assertEquals(3.00, (float) $t->relay_fee);
         $this->assertEquals(1.00, (float) $t->relay_merchant_fee);
-        $this->assertEquals(20.00, (float) $t->seller_amount, 'La vendeuse touche le prix de l’article.');
+        $this->assertEquals(17.70, (float) $t->seller_amount, 'La vendeuse touche 20 € − (2 € + 0,30 €).');
     }
 
     public function test_livraison_payante_une_seule_fois_par_live(): void
@@ -172,8 +172,8 @@ class LiveRemiseTest extends TestCase
 
         $this->assertSame([], $this->banque->debits, 'Rien pendant le live.');
         $this->finDuLive();
-        // UN débit : 1er article 20 + 2 + 5 € de livraison ; 2e : 10 + 1 €, livraison déjà comptée.
-        $this->assertSame([3800], $this->banque->debits);
+        // UN débit : 1er article 20 + 5 € de livraison ; 2e : 10 €, livraison déjà comptée.
+        $this->assertSame([3500], $this->banque->debits);
         [$t1, $t2] = [$t1->fresh(), $t2->fresh()];
         $this->assertSame('paid', $t2->status);
         $this->assertNotNull($t1->lot_id, 'Les deux articles forment une seule commande.');
@@ -182,9 +182,9 @@ class LiveRemiseTest extends TestCase
         $this->assertSame('livraison_pro', $t1->delivery_method);
         $this->assertSame('3 chemin des Letchis', $t1->shipping_address_line1);
         $this->assertEquals(5.00, (float) $t1->shipping_fee);
-        $this->assertEquals(25.00, (float) $t1->seller_amount, 'La livraison revient à la vendeuse qui livre.');
+        $this->assertEquals(22.70, (float) $t1->seller_amount, 'La livraison revient à la vendeuse qui livre.');
         $this->assertEquals(0.00, (float) $t2->shipping_fee);
-        $this->assertEquals(10.00, (float) $t2->seller_amount);
+        $this->assertEquals(8.70, (float) $t2->seller_amount);
     }
 
     public function test_livraison_offerte(): void
@@ -196,7 +196,7 @@ class LiveRemiseTest extends TestCase
 
         $t = $this->gagner($this->article('Sac'), $kevin, 2000);
         $this->finDuLive();
-        $this->assertSame([2200], $this->banque->debits);
+        $this->assertSame([2000], $this->banque->debits);
         $this->assertEquals(0.00, (float) $t->shipping_fee);
         $this->assertStringContainsString('Livraison offerte', LiveRemise::resume($this->live));
     }
@@ -288,12 +288,12 @@ class LiveRemiseTest extends TestCase
         $this->actingAs($kevin)->postJson(route('live.achat.devis', [$this->live, $robe]))->assertOk()->assertJsonPath('raison', 'remise');
         LiveRemise::choisir($this->live, $kevin, ['mode' => 'rdv']);
 
-        // Détail : 30 € + 3 € de protection = 33 €.
+        // Détail : prix annoncé 30 €, protection incluse, rien de plus.
         $this->actingAs($kevin)->postJson(route('live.achat.devis', [$this->live, $robe]))->assertOk()
-            ->assertJsonPath('total_texte', '33,00 €')->assertJsonPath('carte', 'Visa ••4242');
+            ->assertJsonPath('total_texte', '30,00 €')->assertJsonPath('carte', 'Visa ••4242');
 
         $this->actingAs($kevin)->postJson(route('live.achat.carte', [$this->live, $robe]))->assertOk()->assertJsonPath('ok', true)
-            ->assertJsonPath('message', '✅ À toi ! Panier du live : 1 article · 33,00 €. Payé en une fois à la fin du live.');
+            ->assertJsonPath('message', '✅ À toi ! Panier du live : 1 article · 30,00 €. Payé en une fois à la fin du live.');
         $this->actingAs($kevin)->postJson(route('live.achat.carte', [$this->live, $robe]))->assertStatus(409)
             ->assertJsonPath('message', 'Il est déjà dans ton panier du live 🧺');
         $this->assertSame(1, Transaction::where('listing_id', $robe->id)->count(), 'Jamais deux fois le même article.');
@@ -303,18 +303,22 @@ class LiveRemiseTest extends TestCase
         $jupe = $this->article('Jupe');
         $this->live->articles()->updateExistingPivot($jupe->id, ['mode' => 'fixe']);
         $this->actingAs($kevin)->postJson(route('live.achat.devis', [$this->live, $jupe]))->assertOk()
-            ->assertJsonPath('panier_texte', 'Déjà dans ton panier du live : 1 article · 33,00 €');
+            ->assertJsonPath('panier_texte', 'Déjà dans ton panier du live : 1 article · 30,00 €');
         $this->actingAs($kevin)->postJson(route('live.achat.carte', [$this->live, $jupe]))->assertOk();
         $this->actingAs($this->acheteur('Lina'))->postJson(route('live.achat.carte', [$this->live, $robe]))->assertStatus(409);
 
         $this->actingAs($this->vendeuse)->post(route('live.terminer', $this->live));
-        $this->assertSame([6600], $this->banque->debits, 'Deux articles à 30 € + 3 € : un seul débit de 66 €.');
+        $this->assertSame([6000], $this->banque->debits, 'Deux articles à 30 € : un seul débit de 60 €.');
         $this->assertSame('paid', Transaction::where('listing_id', $jupe->id)->sole()->status);
         $t = Transaction::where('listing_id', $robe->id)->sole();
         $this->assertSame('paid', $t->status);
         $this->assertSame('live', $t->origine);
-        $this->assertEquals(30.00, (float) $t->seller_amount);
+        $this->assertEquals(26.70, (float) $t->seller_amount);
         $this->assertSame('sold', $robe->fresh()->status);
+        $this->actingAs($this->vendeuse)->get(route('account.transactions.show', $t))->assertOk()
+            ->assertSee('Frais Swap’Îles (live)', false)->assertSee('26,70 €', false);
+        $this->actingAs($kevin)->get(route('account.transactions.show', $t))->assertOk()
+            ->assertSee('incluse 🛡️', false)->assertDontSee('Frais Swap’Îles', false);
 
         // Déjà vendu : refusé.
         $this->actingAs($this->acheteur('Sarah'))->postJson(route('live.achat.carte', [$this->live, $robe]))->assertStatus(409);
@@ -345,6 +349,31 @@ class LiveRemiseTest extends TestCase
         $this->assertTrue(\App\Support\LiveService::reservePourUnAutre($robe, $this->acheteur('Zoe')));
         $notif = \App\Models\Notification::where('user_id', $kevin->id)->where('type', 'live_panier_echec')->sole();
         $this->assertSame(route('checkout.show', $robe, absolute: false), $notif->url);
+        // Il paie lui-même dans les 15 minutes : toujours le prix annoncé, frais live retenus sur la vendeuse.
+        $page = new class extends \App\Services\StripePaymentIntentService
+        {
+            public int $montant = -1;
+
+            public function create(int $amountCents, array $metadata, array $options = [], string $currency = 'eur'): object
+            {
+                $this->montant = $amountCents;
+
+                return (object) ['id' => 'pi_page', 'client_secret' => 'cs_test'];
+            }
+
+            public function resolveCustomerId(User $buyer): ?string
+            {
+                return 'cus_' . $buyer->id;
+            }
+        };
+        $this->app->instance(\App\Services\StripePaymentIntentService::class, $page);
+        $this->actingAs($kevin)->post(route('checkout.start', $robe), ['delivery_method' => 'hand_delivery'])->assertOk();
+        $this->assertSame(3000, $page->montant, 'Prix annoncé 30 €, sans protection ajoutée.');
+        $secours = Transaction::where('listing_id', $robe->id)->where('status', 'pending')->sole();
+        $this->assertSame('live', $secours->origine);
+        $this->assertEquals(26.70, (float) $secours->seller_amount);
+        $this->assertEquals(3.30, (float) $secours->commission);
+
         Carbon::setTestNow(now()->addMinutes(16));
         $this->assertFalse(\App\Support\LiveService::reservePourUnAutre($robe, \App\Models\User::where('email', 'zoe@ex.com')->first()), 'Après 15 minutes, l’article est de nouveau libre.');
 
@@ -363,9 +392,9 @@ class LiveRemiseTest extends TestCase
         $robe = $this->article('Robe');
         $this->live->articles()->updateExistingPivot($robe->id, ['mode' => 'fixe']);
 
-        // Prix montés en grand pendant le live : protection comprise.
+        // Prix montrés pendant le live : le prix annoncé, sans frais.
         $etat = \App\Support\LiveService::etat($this->live->fresh(), $kevin);
-        $this->assertSame('33,00 €', collect($etat['articles'])->firstWhere('id', $robe->id)['prix_client']);
+        $this->assertSame('30,00 €', collect($etat['articles'])->firstWhere('id', $robe->id)['prix_client']);
         $this->assertSame('30,00 €', collect($etat['articles'])->firstWhere('id', $robe->id)['prix']);
 
         $this->actingAs($kevin)->postJson(route('live.achat.carte', [$this->live, $robe]))->assertOk();
@@ -377,12 +406,12 @@ class LiveRemiseTest extends TestCase
         // Live jamais clôturé : débité au plus tard 2 heures après le premier achat.
         Carbon::setTestNow(now()->addHours(2)->addMinute());
         $this->assertSame(1, \App\Support\AchatCarteLive::payerPaniersEnAttente());
-        $this->assertSame([3300], $this->banque->debits);
+        $this->assertSame([3000], $this->banque->debits);
 
         // Un second passage (ou la fin du live) ne débite jamais deux fois.
         \App\Support\AchatCarteLive::payerFinDeLive($this->live);
         \App\Support\AchatCarteLive::payerPaniersEnAttente();
-        $this->assertSame([3300], $this->banque->debits);
+        $this->assertSame([3000], $this->banque->debits);
         $this->assertSame('paye', Transaction::sole()->panier_live);
 
         // Article du panier payé entre-temps par la page de paiement : retiré du débit.
@@ -392,19 +421,19 @@ class LiveRemiseTest extends TestCase
         Transaction::create(['listing_id' => $jupe->id, 'seller_id' => $this->vendeuse->id, 'buyer_id' => $kevin->id,
             'amount' => 33, 'currency' => 'EUR', 'status' => 'paid', 'payment_method' => 'cb', 'shipping_status' => 'pending']);
         \App\Support\AchatCarteLive::payerFinDeLive($this->live);
-        $this->assertSame([3300], $this->banque->debits, 'Pas de second débit pour un article déjà payé.');
+        $this->assertSame([3000], $this->banque->debits, 'Pas de second débit pour un article déjà payé.');
         $this->assertSame(0, \App\Support\AchatCarteLive::panier($this->live, $kevin)->count());
     }
 
-    public function test_enchere_bouton_montre_le_prix_protection_incluse(): void
+    public function test_enchere_on_encherit_sur_le_prix_paye(): void
     {
         $kevin = $this->acheteur();
         $this->live->forceFill(['remise_rdv_lieu' => 'Parking du port', 'remise_rdv_quand' => 'Samedi 10h'])->save();
         LiveRemise::choisir($this->live, $kevin, ['mode' => 'rdv']);
-        $e = LiveEncheres::lancer($this->live, $this->article('Sac'), 300, 100, 30, false);
+        LiveEncheres::lancer($this->live, $this->article('Sac'), 300, 100, 30, false);
 
         $etat = LiveEncheres::etat($this->live, $kevin);
-        $this->assertSame('3,00 €', $etat['minimum_texte']);
-        $this->assertSame('3,50 €', $etat['minimum_client_texte'], '3 € + protection minimale 0,50 €.');
+        $this->assertSame('3,00 €', $etat['minimum_texte'], 'Le chiffre annoncé est celui que l’acheteur paiera.');
+        $this->assertArrayNotHasKey('minimum_client_texte', $etat);
     }
 }

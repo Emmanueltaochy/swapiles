@@ -253,7 +253,7 @@
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-xs font-extrabold text-red-600">📌 En ce moment</p>
                         <p data-epingle-titre class="truncate text-sm font-bold">{{ $etatInitial['epingle']['titre'] ?? '' }}</p>
-                        <p data-epingle-prix class="text-base font-extrabold">{{ $estVendeur ? ($etatInitial['epingle']['prix'] ?? '') : ($etatInitial['epingle']['prix_client'] ?? '') }}@unless($estVendeur)<span class="block text-[11px] font-bold leading-none text-teal-700">🛡️ protection incluse</span>@endunless</p>
+                        <p data-epingle-prix class="text-base font-extrabold">{{ $estVendeur ? ($etatInitial['epingle']['prix'] ?? '') : ($etatInitial['epingle']['prix_client'] ?? '') }}@unless($estVendeur)<span class="block text-[11px] font-bold leading-none text-teal-700">🛡️ sans frais en plus</span>@endunless</p>
                     </div>
                     @unless($estVendeur)
                         <form method="POST" data-acheter-form action="{{ $etatInitial['epingle'] ? route('live.acheter', [$live, $etatInitial['epingle']['id']]) : '#' }}">
@@ -310,7 +310,7 @@
                 </div>
                 <div class="mt-2 flex gap-2">
                     <button type="button" data-ench-offre class="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-teal-400 px-4 text-base font-black text-teal-950 shadow-lg shadow-teal-900/40 active:scale-[.97] disabled:bg-white/25 disabled:text-white disabled:shadow-none">
-                        <span class="flex flex-col leading-tight"><span data-ench-offre-texte>Enchérir</span><span data-ench-offre-total class="hidden whitespace-nowrap text-[11px] font-bold opacity-80"></span></span><span aria-hidden="true" class="tracking-[-3px]">››</span>
+                        <span data-ench-offre-texte>Enchérir</span><span aria-hidden="true" class="tracking-[-3px]">››</span>
                     </button>
                     <button type="button" data-ench-perso class="shrink-0 rounded-full border-2 border-white/60 bg-black/25 px-4 text-sm font-extrabold active:scale-95">Mon offre</button>
                     <a data-ench-payer href="#" class="hidden min-h-[48px] flex-1 items-center justify-center rounded-full bg-teal-400 px-4 text-base font-black text-teal-950 shadow-lg">Payer</a>
@@ -472,7 +472,7 @@
             <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
             <p class="text-center text-lg font-extrabold">🔨 Avant ta première offre</p>
             <ul class="mt-3 space-y-2 text-sm text-gray-700">
-                <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, l’article va dans ton <b>panier du live</b> (prix + protection acheteur, affichée sur le bouton).</li>
+                <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, l’article va dans ton <b>panier du live</b>, au prix de ton offre : <b>aucun frais en plus</b>, la protection acheteur est comprise.</li>
                 <li>💳 Ta carte est débitée <b>une seule fois, à la fin du live</b>, pour tout ton panier. Si tu ne gagnes rien, tu ne paies rien.</li>
                 <li>📦 Tu récupères tes articles comme proposé par le vendeur : rendez-vous, point relais ou livraison.</li>
                 <li>⚠️ Deux enchères gagnées sans payer = plus d’enchères possibles.</li>
@@ -781,7 +781,7 @@
         racine.querySelector('[data-epingle-titre]').textContent = e.titre;
         var pe = racine.querySelector('[data-epingle-prix]');
         if (racine.dataset.vendeur === '1' || !e.prix_client) pe.textContent = e.prix;
-        else pe.innerHTML = echapper(e.prix_client) + '<span class="block text-[11px] font-bold leading-none text-teal-700">🛡️ protection incluse</span>';
+        else pe.innerHTML = echapper(e.prix_client) + '<span class="block text-[11px] font-bold leading-none text-teal-700">🛡️ sans frais en plus</span>';
         var info = racine.querySelector('[data-epingle-info]');
         var bouton = racine.querySelector('[data-acheter]');
         var formAchat = racine.querySelector('[data-acheter-form]');
@@ -841,7 +841,7 @@
             else if (enDirect && a.achetable) action = '<form method="POST" action="' + racine.dataset.acheterBase + '/' + a.id + '" class="shrink-0"><input type="hidden" name="_token" value="' + jetonCsrf + '"><button class="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-extrabold text-white active:scale-95">Acheter</button></form>';
             else action = '<a href="' + echapper(a.lien) + '" class="shrink-0 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-700">Voir</a>';
             return '<li class="flex items-center gap-3 py-2.5"><img src="' + echapper(a.photo || '') + '" alt="" class="h-16 w-16 shrink-0 rounded-xl bg-gray-100 object-cover">'
-                + '<div class="min-w-0 flex-1"><p class="truncate text-sm font-bold">' + echapper(a.titre) + '</p><p class="text-sm font-extrabold">' + (racine.dataset.vendeur === '1' || !a.prix_client ? echapper(a.prix) : echapper(a.prix_client) + ' <span class="text-[11px] font-bold text-teal-700">protection incluse</span>') + '</p></div>' + action + '</li>';
+                + '<div class="min-w-0 flex-1"><p class="truncate text-sm font-bold">' + echapper(a.titre) + '</p><p class="text-sm font-extrabold">' + (racine.dataset.vendeur === '1' || !a.prix_client ? echapper(a.prix) : echapper(a.prix_client) + ' <span class="text-[11px] font-bold text-teal-700">🛡️ sans frais</span>') + '</p></div>' + action + '</li>';
         }).join('');
         racine.querySelector('[data-articles-vide]').classList.toggle('hidden', articles.length > 0);
         nbArticles.textContent = articles.length;
@@ -1134,8 +1134,6 @@
             bO.classList.toggle('hidden', vendeur || !!lien);
             bO.disabled = !enCours || e.moi_en_tete;
             $e('[data-ench-offre-texte]').textContent = !enCours ? (e.statut === 'terminee' ? 'Le vendeur valide la vente…' : 'Vendu') : (e.moi_en_tete ? 'Tu es en tête ✓' : 'Enchérir ' + e.minimum_texte);
-            var tot = $e('[data-ench-offre-total]');
-            if (tot) { var montrer = enCours && !e.moi_en_tete && e.minimum_client_texte; tot.textContent = montrer ? e.minimum_client_texte + ' tout compris 🛡️' : ''; tot.classList.toggle('hidden', !montrer); }
         }
         if (bP) bP.classList.toggle('hidden', vendeur || !enCours);
         if (payer) {
@@ -1150,7 +1148,7 @@
             dejaFete[e.id] = true;
             var titre = (e.article ? e.article.titre : 'L’article') + ' pour ' + e.prix_gagnant_texte;
             $e('[data-gagne-texte]').textContent = e.au_panier
-                ? titre + '. 🧺 Ajouté à ton panier du live : ' + (e.debite_texte || '') + ' (protection acheteur incluse), payés en une fois avec ta carte ' + (e.carte || '') + ' à la fin du live.'
+                ? titre + '. 🧺 Ajouté à ton panier du live : ' + (e.debite_texte || '') + ' (protection acheteur comprise), payés en une fois avec ta carte ' + (e.carte || '') + ' à la fin du live.'
                 : e.paye
                 ? titre + '. ✅ ' + (e.debite_texte || '') + ' payés avec ta carte ' + (e.carte || '') + ' (protection acheteur incluse). Organise la remise avec le vendeur.'
                 : titre + '. Ta carte n’a pas pu être débitée : paie dans les 15 minutes pour le garder.';

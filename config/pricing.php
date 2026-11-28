@@ -48,5 +48,16 @@ return [
     | en boutique, ou au plus tard N jours après l'envoi.
     */
     'pro_commission_rate' => (float) env('PRICING_PRO_COMMISSION_RATE', 0.05),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Ventes en live (voir OrderPricing::live)
+    |--------------------------------------------------------------------------
+    | Prix annoncé = prix payé par l'acheteur (+ livraison ou point relais).
+    | Frais Swap'Îles retenus sur le vendeur, particulier ou pro :
+    | taux × prix + fixe par article (la protection acheteur est comprise).
+    */
+    'live_commission_rate' => (float) env('PRICING_LIVE_COMMISSION_RATE', 0.10),
+    'live_commission_fixe' => (float) env('PRICING_LIVE_COMMISSION_FIXE', 0.30),
     'pro_versement_auto_jours' => (int) env('PRO_VERSEMENT_AUTO_JOURS', 7),
 ];

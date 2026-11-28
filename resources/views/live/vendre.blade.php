@@ -11,6 +11,9 @@
     $peutDemander = \App\Support\InteretLive::peutDemander($membre);
     $enAttente = $membre?->live_demande_statut === 'en_attente';
     $tauxPro = round((float) config('pricing.pro_commission_rate', 0.05) * 100, 1);
+    // Frais en live, retenus sur le vendeur (l'acheteur paie le prix annoncé).
+    $fraisLive = str_replace('.', ',', round((float) config('pricing.live_commission_rate', 0.10) * 100, 1)) . ' % + '
+        . \App\Support\TableauDeBord::euros((float) config('pricing.live_commission_fixe', 0.30));
     $protection = round((float) config('pricing.protection_rate', 0.10) * 100);
     $protectionMax = \App\Support\TableauDeBord::euros((float) config('pricing.protection_cap', 15));
 @endphp
@@ -59,7 +62,7 @@
                 <a href="{{ route('live.index') }}" class="w-full rounded-2xl border border-white/30 px-7 py-4 text-center font-bold text-white hover:bg-white/10 sm:w-auto sm:whitespace-nowrap">📅 Voir les prochains lives</a>
             </div>
             @include('live.partials.compte-a-rebours', ['classe' => 'mt-8'])
-            <p class="mt-4 text-sm text-teal-100/80">Particuliers : 0 € de commission · Pros : {{ str_replace('.', ',', $tauxPro) }} % seulement sur les ventes</p>
+            <p class="mt-4 text-sm text-teal-100/80">Lancer un live est gratuit · {{ $fraisLive }} par article vendu · aucun frais pour l’acheteur</p>
         </div>
 
         {{-- Téléphone : un live avec une enchère en cours --}}
@@ -132,7 +135,7 @@
                 <h3 class="mt-3 text-xl font-extrabold text-gray-900">Particuliers</h3>
                 <p class="mt-1 text-sm text-gray-600">Vide ton dressing, la chambre des enfants ou ton garage en une soirée, au lieu d’attendre des semaines qu’une annonce parte.</p>
                 <ul class="mt-4 space-y-2 text-sm text-gray-700">
-                    <li>✅ <b>0 € de commission</b> : tu touches le prix de vente</li>
+                    <li>✅ <b>Le prix que tu annonces est le prix payé</b> : aucun frais pour l’acheteur</li>
                     <li>✅ Les enchères font monter les prix des pièces recherchées</li>
                     <li>✅ Un rendez-vous unique pour remettre tous les articles</li>
                 </ul>
@@ -142,7 +145,7 @@
                 <h3 class="mt-3 text-xl font-extrabold text-gray-900">Boutiques et pros</h3>
                 <p class="mt-1 text-sm text-gray-600">Ta boutique ouverte à toute l’île, le soir, depuis ton comptoir. Nouveautés, fins de série, ventes privées : tes clients te voient et achètent en direct.</p>
                 <ul class="mt-4 space-y-2 text-sm text-gray-700">
-                    <li>✅ <b>{{ str_replace('.', ',', $tauxPro) }} %</b> sur les ventes, rien d’autre</li>
+                    <li>✅ <b>{{ $fraisLive }}</b> par article vendu en live, aucun frais pour tes clients</li>
                     <li>✅ Retrait dans ta boutique ou livraison par toi</li>
                     <li>✅ Le replay continue de vendre après le direct</li>
                 </ul>
@@ -243,7 +246,7 @@
         <h2 class="text-center text-2xl font-black text-gray-900 sm:text-4xl">Questions fréquentes</h2>
         <div class="mt-8 divide-y divide-gray-100 rounded-3xl border border-gray-100">
             @foreach([
-                ['Combien ça coûte ?', 'Lancer un live est gratuit. Entre particuliers, Swap’Îles ne prend aucune commission : l’acheteur paie une protection acheteur (' . $protection . ' % du prix, ' . $protectionMax . ' maximum). Pour les pros, l’acheteur paie la même protection et une commission de ' . str_replace('.', ',', $tauxPro) . ' % est retenue sur les ventes.'],
+                ['Combien ça coûte ?', 'Lancer un live est gratuit. Pendant le live, l’acheteur paie exactement le prix annoncé, sans frais (la protection acheteur est comprise). Swap’Îles retient ' . $fraisLive . ' par article vendu sur ce que tu reçois, que tu sois particulier ou pro. Exemple : article vendu 10 €, tu reçois ' . \App\Support\TableauDeBord::euros(\App\Support\OrderPricing::live(1000, 0, 0, false)->sellerEuros()) . '.'],
                 ['De quoi ai-je besoin ?', 'De ton téléphone et d’une bonne connexion (wifi ou 4G). Tout se passe dans l’appli ou sur le site Swap’Îles.'],
                 ['Quand suis-je payé ?', 'Chaque acheteur paie tous ses articles en une seule fois à la fin du live, avec sa carte enregistrée. L’argent t’est versé sur ton portefeuille Swap’Îles une fois l’article remis, comme pour une vente classique.'],
                 ['Et si le gagnant d’une enchère ne paie pas ?', 'Sa carte est enregistrée avant sa première offre et débitée à la fin du live pour tout ce qu’il a gagné. Si sa banque refuse, il a 15 minutes pour payer ; sinon l’article est proposé à la 2e meilleure offre.'],

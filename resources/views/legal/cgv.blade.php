@@ -11,6 +11,7 @@
     $protectionMax = $e(config('pricing.protection_cap', 15));
     $commissionPro = $taux(config('pricing.pro_commission_rate', 0.05));
     $fraisRelais = $e(config('pricing.relay_fee', 3));
+    $fraisLive = $taux(config('pricing.live_commission_rate', 0.10)) . ' du prix + ' . $e(config('pricing.live_commission_fixe', 0.30));
 @endphp
 <section class="bg-gray-50 min-h-screen py-10">
     <div class="max-w-3xl mx-auto px-4 sm:px-6">
@@ -37,6 +38,7 @@
                 <li><strong>Entre particuliers : aucune commission</strong> n'est prélevée sur le vendeur, qui reçoit le prix de vente affiché.</li>
                 <li><strong>Protection acheteur</strong>, payée par l'acheteur sur chaque article payé en ligne : <strong>{{ $protection }} du prix</strong> de l'article, avec un minimum de {{ $protectionMin }} et un maximum de {{ $protectionMax }}.</li>
                 <li><strong>Vendeurs professionnels</strong> : une commission de <strong>{{ $commissionPro }}</strong> est retenue sur le prix de vente ; l'acheteur paie la protection acheteur comme pour tout achat (voir les <a href="{{ route('legal.vendeurs-pro') }}" class="font-semibold text-teal-700">conditions vendeurs professionnels</a>). Une commission réduite ou offerte peut être accordée temporairement, par exemple aux « Vendeurs fondateurs » des lives ; elle est alors indiquée au vendeur.</li>
+                <li><strong>Ventes en live</strong> (achats et enchères) : l'acheteur paie le <strong>prix annoncé, sans frais ajoutés</strong> ; la protection acheteur est comprise. Le vendeur, particulier ou professionnel, paie des frais de service de <strong>{{ $fraisLive }} par article vendu</strong>, retenus sur le montant qui lui est versé. Ces frais remplacent, pour les ventes en live, la protection acheteur et la commission professionnelle.</li>
                 <li><strong>Point relais</strong> : {{ $fraisRelais }} payés par l'acheteur quand il choisit un point relais.</li>
                 <li><strong>Livraison</strong> : Colissimo au tarif réel, ou livraison par le vendeur au prix qu'il fixe (voir l'article 4).</li>
             </ul>
@@ -87,13 +89,13 @@
                 remis selon le mode de remise choisi par l'acheteur parmi ceux que le vendeur propose pour ce live.
             </p>
             <p>
-                Pendant le live, le prix affiché à l'acheteur <strong>comprend la protection acheteur</strong> ; les frais de point
-                relais ou de livraison éventuels sont indiqués avant la confirmation.
+                Pendant le live, l'acheteur paie <strong>le prix annoncé par le vendeur</strong>, protection acheteur comprise, sans
+                frais ajoutés (article 3) ; seuls les frais de point relais ou de livraison éventuels s'ajoutent, et ils sont
+                indiqués avant la confirmation.
             </p>
             <p>
                 <strong>Achat en un geste et panier du live.</strong> Si l'acheteur a enregistré sa carte (article 10), il peut
-                acheter directement depuis le live : le détail du prix (article, protection acheteur, frais de point relais ou
-                de livraison) et le total lui sont présentés, et l'article n'est ajouté à son <strong>panier du live</strong> que
+                acheter directement depuis le live : le détail du prix (article, frais de point relais ou de livraison) et le total lui sont présentés, et l'article n'est ajouté à son <strong>panier du live</strong> que
                 lorsqu'il le confirme. L'achat est alors ferme. Tous les articles du panier (achats et enchères remportées) sont
                 payés <strong>en une seule fois à la fin du live</strong>, ou au plus tard deux heures après le premier achat.
                 Les frais de livraison par le vendeur et de point relais ne sont comptés qu'une fois par live.
@@ -111,7 +113,7 @@
                 <li><strong>Toute offre est ferme</strong> : en enchérissant, le membre s'engage à acheter l'article au montant de son offre si elle est la meilleure et que le vendeur l'accepte. Une offre ne peut pas être retirée pendant l'enchère.</li>
                 <li>Les <strong>pré-enchères</strong>, placées avant le début de l'enchère, sont des offres fermes qui comptent dès son lancement ; tant que l'enchère n'a pas commencé, l'enchérisseur peut modifier la sienne.</li>
                 <li>À la fin du compte à rebours, le vendeur est libre d'<strong>accepter</strong> la meilleure offre ou de <strong>garder</strong> l'article.</li>
-                <li>Quand le vendeur accepte, l'article est ajouté au <strong>panier du live</strong> du gagnant : prix de l'offre, protection acheteur et, le cas échéant, frais de point relais ou de livraison. Le panier est <strong>débité automatiquement</strong> sur sa carte enregistrée à la fin du live (article 8 et article 10).</li>
+                <li>Quand le vendeur accepte, l'article est ajouté au <strong>panier du live</strong> du gagnant, au prix de son offre (protection acheteur comprise), plus, le cas échéant, les frais de point relais ou de livraison. Le panier est <strong>débité automatiquement</strong> sur sa carte enregistrée à la fin du live (article 8 et article 10).</li>
                 <li>Si la banque refuse ou demande une vérification, rien n'est débité : le gagnant dispose de <strong>15 minutes</strong> pour payer lui-même chaque article. À défaut, la vente est annulée et l'article peut être proposé à la deuxième meilleure offre, à son propre montant.</li>
                 <li>Un membre qui remporte deux enchères sans les payer peut perdre la possibilité d'enchérir.</li>
                 <li>Les prix sont réels : les comptes à rebours et le nombre d'offres affichés correspondent aux offres effectivement reçues.</li>

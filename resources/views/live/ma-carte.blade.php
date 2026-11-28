@@ -24,7 +24,7 @@
         @endif
 
         <ul class="{{ $u->encheres_carte_pm ? 'mt-4 border-t border-gray-100 pt-4' : '' }} space-y-2 text-sm text-gray-700">
-            <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, l’article va dans ton <b>panier du live</b> (prix + protection acheteur).</li>
+            <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, l’article va dans ton <b>panier du live</b>, au prix de ton offre : aucun frais en plus.</li>
             <li>🧺 Tes achats et enchères gagnées sont <b>payés en une seule fois</b>, à la fin du live.</li>
             <li>💳 <b>Rien n’est débité maintenant</b> : tu ne paies que ce que tu achètes ou gagnes.</li>
             <li>🔒 Ta carte est gardée par <b>Stripe</b>, notre prestataire de paiement : Swap’Îles ne voit jamais son numéro.</li>

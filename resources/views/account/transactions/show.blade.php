@@ -118,35 +118,31 @@
                         <span class="font-extrabold">{{ number_format($totalPaye, 2, ',', ' ') }} €</span>
                     </div>
 
-                    @if($transaction->vendeur_pro)
-                        {{-- Vente d'un professionnel : la commission ne concerne que le pro. --}}
-                        <div class="flex justify-between">
-                            <span class="text-gray-500">Protection acheteur</span>
-                            <span class="font-extrabold text-teal-700">{{ number_format($totalProtection, 2, ',', ' ') }} €</span>
-                        </div>
-                        @if(auth()->id() === $transaction->seller_id)
-                            @php $totalCommission = $lotVentes ? (float) $lotVentes->sum(fn ($v) => (float) $v->commission) : (float) ($transaction->commission ?? 0); @endphp
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Commission Swap’Îles</span>
-                                <span class="font-extrabold">− {{ number_format($totalCommission, 2, ',', ' ') }} €</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Vous recevez</span>
-                                <span class="font-extrabold text-teal-700">{{ number_format($totalVendeur, 2, ',', ' ') }} €</span>
-                            </div>
-                        @else
-                            <p class="text-xs text-gray-500">🏬 Vendu par un professionnel. <a href="{{ route('transactions.bon-de-commande', $transaction) }}" class="font-semibold text-teal-700 underline">Bon de commande</a></p>
-                        @endif
-                    @else
+                    @php
+                        $venteLive = in_array($transaction->origine, ['live', 'enchere'], true) && $totalProtection <= 0;
+                        $totalCommission = $lotVentes ? (float) $lotVentes->sum(fn ($v) => (float) $v->commission) : (float) ($transaction->commission ?? 0);
+                    @endphp
                     <div class="flex justify-between">
                         <span class="text-gray-500">Protection acheteur</span>
-                        <span class="font-extrabold text-teal-700">{{ number_format($totalProtection, 2, ',', ' ') }} €</span>
+                        <span class="font-extrabold text-teal-700">{{ $venteLive ? 'incluse 🛡️' : number_format($totalProtection, 2, ',', ' ') . ' €' }}</span>
                     </div>
-
-                    <div class="flex justify-between">
-                        <span class="text-gray-500">Montant vendeur estimé</span>
-                        <span class="font-extrabold">{{ number_format($totalVendeur, 2, ',', ' ') }} €</span>
-                    </div>
+                    @if(auth()->id() === $transaction->seller_id && $totalCommission > 0)
+                        {{-- Frais retenus sur le vendeur (pro, ou vente en live) : visibles par lui seul. --}}
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">{{ $venteLive ? 'Frais Swap’Îles (live)' : 'Commission Swap’Îles' }}</span>
+                            <span class="font-extrabold">− {{ number_format($totalCommission, 2, ',', ' ') }} €</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Vous recevez</span>
+                            <span class="font-extrabold text-teal-700">{{ number_format($totalVendeur, 2, ',', ' ') }} €</span>
+                        </div>
+                    @elseif($transaction->vendeur_pro && auth()->id() !== $transaction->seller_id)
+                        <p class="text-xs text-gray-500">🏬 Vendu par un professionnel. <a href="{{ route('transactions.bon-de-commande', $transaction) }}" class="font-semibold text-teal-700 underline">Bon de commande</a></p>
+                    @else
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Montant vendeur estimé</span>
+                            <span class="font-extrabold">{{ number_format($totalVendeur, 2, ',', ' ') }} €</span>
+                        </div>
                     @endif
                 </div>
             </div>

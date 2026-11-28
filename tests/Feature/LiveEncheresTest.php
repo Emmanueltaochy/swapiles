@@ -332,17 +332,17 @@ class LiveEncheresTest extends TestCase
         $this->assertStringContainsString('ajouté à ton panier du live', $notif->message);
         $etat = LiveEncheres::etat($this->live, $sarah);
         $this->assertTrue($etat['au_panier']);
-        $this->assertSame('26,40 €', $etat['debite_texte']);
+        $this->assertSame('24,00 €', $etat['debite_texte']);
         $this->assertTrue(LiveService::reservePourUnAutre($this->baskets, $kevin), 'Réservé à Sarah jusqu’au paiement.');
         \Illuminate\Support\Facades\Artisan::call('swapiles:cleanup-pending');
         Carbon::setTestNow(now()->addMinutes(90));
         $this->assertSame('pending', \App\Models\Transaction::sole()->status, 'Le nettoyage ne touche pas au panier du live.');
 
-        // Fin du live : montant débité = prix gagnant 24 € + protection acheteur (10 %) = 26,40 €.
+        // Fin du live : la gagnante paie le prix annoncé, 24 €, sans frais ajoutés.
         AchatCarteLive::payerFinDeLive($this->live);
         $this->assertCount(1, $this->banque->debits);
         $debit = $this->banque->debits[0];
-        $this->assertSame(2640, $debit['amountCents']);
+        $this->assertSame(2400, $debit['amountCents']);
         $this->assertSame('cus_' . $sarah->id, $debit['customerId']);
         $this->assertSame('pm_' . $sarah->id, $debit['paymentMethodId']);
 
@@ -354,9 +354,9 @@ class LiveEncheresTest extends TestCase
         $this->assertSame($this->vendeuse->id, $t->seller_id);
         $this->assertSame('hand_delivery', $t->delivery_method);
         $this->assertSame('pi_auto', $t->stripe_payment_intent_id);
-        $this->assertEquals(26.40, (float) $t->amount);
-        $this->assertEquals(2.40, (float) $t->buyer_protection_fee);
-        $this->assertEquals(24.00, (float) $t->seller_amount, 'La vendeuse touche le prix gagnant.');
+        $this->assertEquals(24.00, (float) $t->amount);
+        $this->assertEquals(0.0, (float) $t->buyer_protection_fee); $this->assertEquals(2.70, (float) $t->commission, 'Frais live : 10 % + 0,30 €, payés par la vendeuse.');
+        $this->assertEquals(21.30, (float) $t->seller_amount, 'La vendeuse touche 24 € − 2,70 €.');
         $this->assertSame($debit['metadata']['transaction_id'], $t->id);
         $this->assertSame('sold', $this->baskets->fresh()->status);
         $this->assertFalse(LiveService::reservePourUnAutre($this->baskets, $kevin), 'Plus de réservation : c’est vendu.');
@@ -365,7 +365,7 @@ class LiveEncheresTest extends TestCase
         $etat = LiveEncheres::etat($this->live, $sarah);
         $this->assertTrue($etat['paye']);
         $this->assertFalse($etat['au_panier']);
-        $this->assertSame('26,40 €', $etat['debite_texte'], 'Le gagnant voit le montant réellement débité.');
+        $this->assertSame('24,00 €', $etat['debite_texte'], 'Le gagnant voit le montant réellement débité.');
         $this->assertNull($etat['payer_url']);
         $this->assertStringContainsString('/' . $t->id, (string) $etat['commande_url']);
         $this->assertFalse(LiveEncheres::etat($this->live, $kevin)['paye']);
@@ -426,8 +426,8 @@ class LiveEncheresTest extends TestCase
         $e->refresh();
         $this->assertSame('payee', $e->statut);
         $this->assertSame($kevin->id, $e->gagnant_id);
-        // 18 € + protection 1,80 € = 19,80 €.
-        $this->assertSame(1980, end($this->banque->debits)['amountCents']);
+        // Prix annoncé : 18 €, rien de plus.
+        $this->assertSame(1800, end($this->banque->debits)['amountCents']);
         $this->assertSame('paid', \App\Models\Transaction::findOrFail($e->transaction_id)->status);
     }
 

@@ -245,13 +245,18 @@ class CheckoutController extends Controller
             $relayMerchantFeeEuros = min($relayFeeEuros, max(0.0, (float) config('pricing.relay_merchant_fee', 1.00)));
         }
 
-        $pricing = $vendeurPro
-            ? OrderPricing::proFromEuros($itemAmount, $shippingEuros, $relayFeeEuros, \App\Support\ComptePro::taux($vendeurPro), $deliveryMethod === 'livraison_pro')
-            : OrderPricing::fromEuros($itemAmount, $shippingEuros, $relayFeeEuros);
         $buyer = Auth::user();
+        // Achat réservé pendant un live (paiement de secours) : prix annoncé = prix payé.
+        $depuisLive = \App\Support\OrigineVente::pour($listing, $buyer)['origine'] !== 'normale';
+        $calculer = fn () => match (true) {
+            $depuisLive => OrderPricing::liveFromEuros($itemAmount, $shippingEuros, $relayFeeEuros, $deliveryMethod === 'livraison_pro'),
+            (bool) $vendeurPro => OrderPricing::proFromEuros($itemAmount, $shippingEuros, $relayFeeEuros, \App\Support\ComptePro::taux($vendeurPro), $deliveryMethod === 'livraison_pro'),
+            default => OrderPricing::fromEuros($itemAmount, $shippingEuros, $relayFeeEuros),
+        };
+        $pricing = $calculer();
 
         // Parrainage : 1er achat d'un filleul → protection acheteur offerte.
-        if (\App\Support\ParrainageService::protectionOfferte($buyer)) {
+        if (! $depuisLive && \App\Support\ParrainageService::protectionOfferte($buyer)) {
             $pricing = $pricing->sansProtection();
         }
 
@@ -337,9 +342,7 @@ class CheckoutController extends Controller
             $utilise = \App\Support\Portefeuille::utiliser($buyer, $pricing->creditCents(), $transaction);
             if ($utilise !== $pricing->creditCents()) {
                 // Le solde a bougé entre-temps : on recalcule avec ce qui a été pris.
-                $pricing = $vendeurPro
-                    ? OrderPricing::proFromEuros($itemAmount, $shippingEuros, $relayFeeEuros, \App\Support\ComptePro::taux($vendeurPro), $deliveryMethod === 'livraison_pro')
-                    : OrderPricing::fromEuros($itemAmount, $shippingEuros, $relayFeeEuros);
+                $pricing = $calculer();
                 if ($transaction->protection_offerte > 0) {
                     $pricing = $pricing->sansProtection();
                 }

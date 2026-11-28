@@ -13,6 +13,10 @@ return [
     // E-mails de testeurs (séparés par des virgules), en plus des admins.
     'testeurs' => array_filter(array_map('trim', explode(',', (string) env('LIVE_TESTEURS', '')))),
 
+    // Enchères : carte enregistrée avant la 1re offre, débitée automatiquement
+    // quand le vendeur accepte la meilleure offre.
+    'encheres_carte' => (bool) env('LIVE_ENCHERES_CARTE', true),
+
     // Minutes pendant lesquelles un article reste réservé à l'acheteur du live.
     'reservation_minutes' => (int) env('LIVE_RESERVATION_MINUTES', 5),
 

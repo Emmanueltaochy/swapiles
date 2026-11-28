@@ -14,7 +14,7 @@ class LiveEnchere extends Model
     protected $fillable = [
         'live_session_id', 'listing_id', 'statut', 'prix_depart', 'pas', 'prix_actuel', 'meneur_id',
         'nb_offres', 'mort_subite', 'duree_secondes', 'fin_at', 'prix_annonce_origine', 'gagnant_id',
-        'prix_gagnant', 'rang_gagnant', 'accepte_at', 'paiement_limite_at',
+        'prix_gagnant', 'rang_gagnant', 'accepte_at', 'paiement_limite_at', 'transaction_id', 'debit_echec',
     ];
 
     protected $casts = [

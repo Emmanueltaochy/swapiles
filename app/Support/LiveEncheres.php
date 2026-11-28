@@ -7,6 +7,8 @@ use App\Models\LiveEnchere;
 use App\Models\LiveOffre;
 use App\Models\LiveSession;
 use App\Models\Notification;
+use App\Models\Transaction;
+use App\Services\StripePaymentIntentService;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -15,8 +17,10 @@ use Illuminate\Support\Facades\DB;
  *
  * « Courtage en ligne » (art. L321-3 du Code de commerce) : Swap'Îles ne
  * prononce pas d'adjudication. Le compte à rebours désigne la MEILLEURE
- * OFFRE ; c'est le vendeur qui accepte la vente. L'acheteur paie ensuite
- * comme un achat normal (réservation de 15 minutes). Montants en centimes.
+ * OFFRE ; c'est le vendeur qui accepte la vente. Le gagnant a enregistré sa
+ * carte avant d'enchérir : elle est débitée dès l'acceptation (prix + protection
+ * acheteur, remise en main propre). Si la banque refuse ou demande une
+ * validation, il paie lui-même dans les 15 minutes. Montants en centimes.
  */
 class LiveEncheres
 {
@@ -51,6 +55,7 @@ class LiveEncheres
             $user->is_banned => 'interdit',
             $live->estVendeur($user) => 'vendeur',
             (int) $user->encheres_impayees >= self::IMPAYES_MAX => 'impayes',
+            self::carteObligatoire() && blank($user->encheres_carte_pm) => 'carte',
             $user->encheres_conditions_at === null => 'conditions',
             default => null,
         };
@@ -62,6 +67,7 @@ class LiveEncheres
         'vendeur' => 'Tu ne peux pas enchérir sur tes propres articles.',
         'impayes' => 'Tu as gagné deux enchères sans payer : tu ne peux plus enchérir.',
         'conditions' => 'Accepte d’abord la règle des enchères.',
+        'carte' => 'Enregistre d’abord ta carte pour enchérir.',
         'trop_bas' => 'Quelqu’un a déjà fait cette offre : propose un peu plus.',
         'trop_haut' => 'Cette offre est trop élevée d’un coup.',
         'deja_en_tete' => 'Tu es déjà en tête 🎉',
@@ -69,6 +75,12 @@ class LiveEncheres
         'pas_enchere' => 'Cet article n’est pas en vente aux enchères.',
         'deja_lancee' => 'L’enchère de cet article a déjà eu lieu.',
     ];
+
+    /** Carte enregistrée obligatoire avant d'enchérir (débit automatique du gagnant). */
+    public static function carteObligatoire(): bool
+    {
+        return (bool) config('live.encheres_carte', true);
+    }
 
     // --- Vendeur -------------------------------------------------------------------
 
@@ -156,14 +168,19 @@ class LiveEncheres
         $enchere = self::cloturerSiFini($enchere);
         abort_unless($enchere->statut === 'terminee' && $enchere->gagnant_id, 409, 'Rien à accepter.');
 
-        return DB::transaction(function () use ($enchere) {
+        $e = DB::transaction(function () use ($enchere) {
             $e = LiveEnchere::whereKey($enchere->id)->lockForUpdate()->first();
             abort_unless($e->statut === 'terminee', 409);
             self::reserverPourGagnant($e, (int) $e->gagnant_id, (int) $e->prix_gagnant);
             LiveService::message($e->live, null, '🏆 Vendu à ' . ($e->gagnant->name ?? 'un membre') . ' pour ' . self::euros((int) $e->prix_gagnant) . ' !', 'vente', $e->listing_id);
 
-            return $e->fresh();
+            return $e;
         });
+
+        // Hors du verrou : appel à la banque.
+        self::conclure($e);
+
+        return $e->fresh();
     }
 
     public static function refuser(LiveEnchere $enchere): LiveEnchere
@@ -200,15 +217,131 @@ class LiveEncheres
             'prix_gagnant' => $prix,
             'accepte_at' => now(),
             'paiement_limite_at' => $limite,
+            'debit_echec' => null,
         ])->save();
+    }
 
-        Notification::create([
-            'user_id' => $userId,
+    /**
+     * Après l'acceptation : débit automatique de la carte du gagnant, puis
+     * notification (payé, ou « paie dans les 15 minutes » si la banque a dit non).
+     */
+    private static function conclure(LiveEnchere $e): void
+    {
+        $e = $e->fresh(['gagnant', 'article']);
+        $article = $e->article;
+        if (! $article || ! $e->gagnant) {
+            return;
+        }
+
+        $transaction = self::debiterGagnant($e, $e->gagnant, $article);
+        $prix = self::euros((int) $e->prix_gagnant);
+
+        Notification::create($transaction ? [
+            'user_id' => $e->gagnant_id,
             'type' => 'live_enchere_gagnee',
             'title' => '🏆 Tu as remporté l’enchère !',
-            'message' => '« ' . $article->title . ' » pour ' . self::euros($prix) . '. Paie dans les ' . self::MINUTES_PAIEMENT . ' minutes pour le garder.',
+            'message' => '« ' . $article->title . ' » pour ' . $prix . ' : payé avec ta carte ' . ($e->gagnant->encheres_carte_libelle ?: 'enregistrée')
+                . ' (' . TableauDeBord::euros((float) $transaction->amount) . ' avec la protection acheteur). Organise la remise avec le vendeur.',
+            'url' => route('account.transactions.show', $transaction, absolute: false),
+        ] : [
+            'user_id' => $e->gagnant_id,
+            'type' => 'live_enchere_gagnee',
+            'title' => '🏆 Tu as remporté l’enchère !',
+            'message' => '« ' . $article->title . ' » pour ' . $prix . '. Paie dans les ' . self::MINUTES_PAIEMENT . ' minutes pour le garder.',
             'url' => route('checkout.show', $article, absolute: false),
         ]);
+    }
+
+    /**
+     * Débite la carte enregistrée du gagnant : prix gagnant + protection
+     * acheteur (comme un achat normal), remise en main propre. Renvoie la
+     * vente payée, ou null (rien n'a été débité).
+     */
+    public static function debiterGagnant(LiveEnchere $e, User $gagnant, Listing $article): ?Transaction
+    {
+        if (! self::carteObligatoire() || blank($gagnant->encheres_carte_pm) || blank($gagnant->stripe_customer_id)) {
+            $e->forceFill(['debit_echec' => 'pas_de_carte'])->save();
+
+            return null;
+        }
+        // Le prix inclut la remise en main propre : sans elle, l'acheteur choisit sa livraison en payant.
+        if (! ($article->allows_hand_delivery ?? true)) {
+            $e->forceFill(['debit_echec' => 'pas_main_propre'])->save();
+
+            return null;
+        }
+
+        $vendeurPro = ComptePro::annonceDePro($article) ? $article->user : null;
+        $itemEuros = round((int) $e->prix_gagnant / 100, 2);
+        $pricing = $vendeurPro
+            ? OrderPricing::proFromEuros($itemEuros, 0.0, 0.0, ComptePro::taux($vendeurPro), false)
+            : OrderPricing::fromEuros($itemEuros);
+        if (! $vendeurPro && ParrainageService::protectionOfferte($gagnant)) {
+            $pricing = $pricing->sansProtection();
+        }
+        $boutique = $vendeurPro && ComptePro::retraitBoutique($vendeurPro);
+
+        $transaction = Transaction::create([
+            'listing_id' => $article->id,
+            'seller_id' => $article->user_id,
+            'buyer_id' => $gagnant->id,
+            'amount' => $pricing->aPayerEuros(),
+            'commission' => $pricing->commissionEuros(),
+            'platform_commission' => $pricing->commissionEuros(),
+            'vendeur_pro' => $vendeurPro !== null,
+            'code_retrait' => $boutique ? ComptePro::codeRetrait() : null,
+            'buyer_protection_fee' => $pricing->protectionEuros(),
+            'protection_offerte' => $pricing->protectionOfferteEuros(),
+            'credit_utilise' => 0,
+            'shipping_fee' => 0,
+            'seller_amount' => $pricing->sellerEuros(),
+            'currency' => 'EUR',
+            'payment_method' => 'cb',
+            'delivery_method' => 'hand_delivery',
+            'hand_delivery_location' => $boutique ? $vendeurPro->pro_adresse : ($article->hand_delivery_location ?: $article->location_address),
+            'shipping_status' => 'pending',
+            'status' => 'pending',
+        ]);
+
+        $resultat = app(StripePaymentIntentService::class)->debiterHorsSession(
+            $pricing->aPayerCents(),
+            $gagnant->stripe_customer_id,
+            $gagnant->encheres_carte_pm,
+            [
+                'transaction_id' => $transaction->id,
+                'listing_id' => $article->id,
+                'seller_id' => $article->user_id,
+                'buyer_id' => $gagnant->id,
+                'delivery_method' => 'hand_delivery',
+                'live_enchere_id' => $e->id,
+            ],
+            $gagnant->email,
+        );
+
+        if (! $resultat['ok']) {
+            $transaction->update(['status' => 'cancelled']);
+            $e->forceFill(['debit_echec' => mb_substr((string) $resultat['raison'], 0, 60)])->save();
+
+            return null;
+        }
+
+        $transaction->update(['stripe_payment_intent_id' => $resultat['pi']]);
+        TransactionPayment::marquerPaye(collect([$transaction->fresh()]));
+        DB::table('live_reservations')->where('listing_id', $article->id)->where('expire_at', '>', now())->update(['expire_at' => now()]);
+        $e->forceFill(['statut' => 'payee', 'transaction_id' => $transaction->id, 'debit_echec' => null])->save();
+
+        try {
+            AdminEvent::notify(
+                'Nouvelle vente validée (enchère live)',
+                'Vente de ' . TableauDeBord::euros((float) $transaction->amount) . ' : ' . $article->title,
+                route('account.transactions.show', $transaction),
+                'sale_completed'
+            );
+        } catch (\Throwable $ex) {
+            report($ex);
+        }
+
+        return $transaction->fresh();
     }
 
     // --- Spectateurs ---------------------------------------------------------------
@@ -328,7 +461,7 @@ class LiveEncheres
                 continue;
             }
 
-            DB::transaction(function () use ($e, $article) {
+            $deuxiemeChance = DB::transaction(function () use ($e, $article) {
                 User::whereKey($e->gagnant_id)->increment('encheres_impayees');
 
                 $suivant = $e->rang_gagnant < 2 ? LiveOffre::query()
@@ -341,13 +474,20 @@ class LiveEncheres
                 if ($suivant) {
                     $e->forceFill(['rang_gagnant' => 2])->save();
                     self::reserverPourGagnant($e, (int) $suivant->user_id, (int) $suivant->montant);
-                } else {
-                    $e->forceFill(['statut' => 'impayee'])->save();
-                    if ($e->prix_annonce_origine !== null) {
-                        $article->forceFill(['price' => $e->prix_annonce_origine])->saveQuietly();
-                    }
+
+                    return true;
                 }
+
+                $e->forceFill(['statut' => 'impayee'])->save();
+                if ($e->prix_annonce_origine !== null) {
+                    $article->forceFill(['price' => $e->prix_annonce_origine])->saveQuietly();
+                }
+
+                return false;
             });
+            if ($deuxiemeChance) {
+                self::conclure($e);
+            }
             $n++;
         }
 
@@ -405,6 +545,12 @@ class LiveEncheres
             'prix_gagnant_texte' => $e->prix_gagnant ? self::euros((int) $e->prix_gagnant) : null,
             'payer_url' => $moi && (int) $e->gagnant_id === (int) $moi && $e->statut === 'acceptee' && $article
                 ? route('checkout.show', $article, absolute: false) : null,
+            'paye' => (bool) ($moi && (int) $e->gagnant_id === (int) $moi && $e->statut === 'payee' && $e->transaction_id),
+            'commande_url' => $moi && (int) $e->gagnant_id === (int) $moi && $e->transaction_id
+                ? route('account.transactions.show', $e->transaction_id, absolute: false) : null,
+            'carte' => $moi && (int) $e->gagnant_id === (int) $moi ? $user->encheres_carte_libelle : null,
+            'debite_texte' => $moi && (int) $e->gagnant_id === (int) $moi && $e->transaction_id
+                ? TableauDeBord::euros((float) Transaction::whereKey($e->transaction_id)->value('amount')) : null,
             'paiement_limite_ms' => $e->paiement_limite_at ? max(0, (int) round(now()->diffInMilliseconds($e->paiement_limite_at, false))) : null,
         ];
     }

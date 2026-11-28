@@ -53,6 +53,8 @@
          data-coeurs-initial="{{ (int) $live->coeurs }}"
          data-enchere-base="{{ url('/live/' . $live->id . '/encheres') }}"
          data-pre-base="{{ url('/live/' . $live->id . '/articles') }}"
+         data-carte-preparer="{{ auth()->check() ? route('live.enchere.carte.preparer', [], false) : '' }}"
+         data-carte-confirmer="{{ auth()->check() ? route('live.enchere.carte.confirmer', [], false) : '' }}"
          data-conditions-url="{{ auth()->check() ? route('live.enchere.conditions', [], false) : '' }}"
          data-connexion-url="{{ route('login') }}"
          data-moi="{{ auth()->user()?->name }}"
@@ -320,11 +322,17 @@
             <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
             <p class="text-center text-lg font-extrabold">🔨 Avant ta première offre</p>
             <ul class="mt-3 space-y-2 text-sm text-gray-700">
-                <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, tu paies dans les <b>{{ \App\Support\LiveEncheres::MINUTES_PAIEMENT }} minutes</b>.</li>
-                <li>💳 Rien n’est débité avant : tu paies seulement si tu gagnes, par carte, avec la protection acheteur.</li>
+                <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, ta carte est <b>débitée automatiquement</b> (prix + protection acheteur).</li>
+                <li>💳 Rien n’est débité avant : si tu ne gagnes pas, tu ne paies rien.</li>
+                <li>🤝 Remise en main propre avec le vendeur, comme un achat normal.</li>
                 <li>⚠️ Deux enchères gagnées sans payer = plus d’enchères possibles.</li>
             </ul>
-            <button type="button" data-regle-ok class="mt-5 w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98]">J’ai compris, j’enchéris</button>
+            <div data-carte-zone class="mt-4 hidden">
+                <p class="mb-2 text-sm font-extrabold">Ta carte bancaire <span class="font-semibold text-gray-500">· enregistrée de façon sécurisée par Stripe</span></p>
+                <div data-carte-element class="min-h-[120px]"><p class="py-8 text-center text-sm text-gray-500">Chargement du formulaire sécurisé…</p></div>
+                <p data-carte-erreur class="mt-2 hidden rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"></p>
+            </div>
+            <button type="button" data-regle-ok class="mt-5 w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98] disabled:opacity-60">J’ai compris, j’enchéris</button>
         </div>
     </div>
 
@@ -705,7 +713,11 @@
     // Avant toute offre : connexion, puis la règle (une seule fois).
     function avecRegle(action) {
         if (refusEnchere === 'connexion') { location.href = racine.dataset.connexionUrl; return; }
-        if (refusEnchere === 'conditions') { attenteRegle = action; ouvrir(feuilleRegle); return; }
+        if (refusEnchere === 'conditions' || refusEnchere === 'carte') {
+            attenteRegle = action; ouvrir(feuilleRegle);
+            if (refusEnchere === 'carte') preparerCarte();
+            return;
+        }
         if (refusEnchere) { bulle(messageRefus(refusEnchere)); return; }
         action();
     }
@@ -713,11 +725,57 @@
         return { vendeur: 'Tu ne peux pas enchérir sur tes propres articles.', impayes: 'Tu as gagné deux enchères sans payer : tu ne peux plus enchérir.', interdit: 'Ton compte ne peut pas enchérir.' }[cle] || 'Offre impossible.';
     }
     var regleOk = $e('[data-regle-ok]');
-    if (regleOk) regleOk.addEventListener('click', function () {
-        poster(racine.dataset.conditionsUrl).then(function () {
-            refusEnchere = null; fermer(feuilleRegle);
-            if (attenteRegle) { var a = attenteRegle; attenteRegle = null; a(); }
+    var stripeCarte = null, elementsCarte = null;
+    function regleAcceptee() {
+        refusEnchere = null; fermer(feuilleRegle);
+        if (attenteRegle) { var a = attenteRegle; attenteRegle = null; a(); }
+    }
+    function erreurCarte(t) { var el = $e('[data-carte-erreur]'); el.textContent = t; el.classList.toggle('hidden', !t); }
+    function chargerStripe() {
+        if (window.Stripe) return Promise.resolve();
+        return new Promise(function (ok, ko) {
+            var sc = document.createElement('script');
+            sc.src = 'https://js.stripe.com/v3/'; sc.onload = ok; sc.onerror = ko;
+            document.head.appendChild(sc);
         });
+    }
+    // Formulaire de carte Stripe dans la feuille (rien n'est débité).
+    function preparerCarte() {
+        $e('[data-carte-zone]').classList.remove('hidden');
+        regleOk.textContent = 'Enregistrer ma carte et enchérir';
+        if (elementsCarte) return;
+        regleOk.disabled = true;
+        Promise.all([chargerStripe(), poster(racine.dataset.cartePreparer).then(function (r) { if (!r.ok) throw r; return r.json(); })])
+            .then(function (res) {
+                var j = res[1];
+                stripeCarte = Stripe(j.cle);
+                elementsCarte = stripeCarte.elements({ clientSecret: j.client_secret, appearance: { variables: { colorPrimary: '#0d9488', borderRadius: '12px' } } });
+                $e('[data-carte-element]').innerHTML = '';
+                elementsCarte.create('payment', { wallets: { applePay: 'never', googlePay: 'never' } }).mount($e('[data-carte-element]'));
+                regleOk.disabled = false;
+            })
+            .catch(function () { erreurCarte('Le paiement est indisponible pour le moment. Réessaie dans un instant.'); regleOk.disabled = false; elementsCarte = null; });
+    }
+    if (regleOk) regleOk.addEventListener('click', function () {
+        if (refusEnchere !== 'carte') {
+            poster(racine.dataset.conditionsUrl).then(regleAcceptee);
+            return;
+        }
+        if (!elementsCarte) { preparerCarte(); return; }
+        regleOk.disabled = true; erreurCarte('');
+        var libelle = regleOk.textContent; regleOk.textContent = 'Vérification de la carte…';
+        stripeCarte.confirmSetup({ elements: elementsCarte, redirect: 'if_required', confirmParams: { return_url: location.href } })
+            .then(function (res) {
+                if (res.error) throw { message: res.error.message };
+                return poster(racine.dataset.carteConfirmer, { setup_intent: res.setupIntent.id }).then(function (r) { return r.json(); });
+            })
+            .then(function (j) {
+                if (!j.ok) throw { message: j.message };
+                bulle('✅ Carte ' + j.carte + ' enregistrée');
+                regleAcceptee();
+            })
+            .catch(function (err) { erreurCarte((err && err.message) || 'La carte n’a pas pu être enregistrée.'); })
+            .finally(function () { regleOk.disabled = false; if (refusEnchere === 'carte') regleOk.textContent = libelle; });
     });
 
     function envoyerOffre(montant) {
@@ -828,7 +886,7 @@
     function afficherEnchere(e) {
         var ancien = ench;
         ench = e;
-        var actif = e && ['en_cours', 'terminee', 'acceptee'].indexOf(e.statut) !== -1;
+        var actif = e && ['en_cours', 'terminee', 'acceptee', 'payee'].indexOf(e.statut) !== -1;
         blocEnch.classList.toggle('hidden', !actif);
         if (blocEpingle && actif) blocEpingle.classList.add('hidden');
         if (!actif) return;
@@ -848,7 +906,7 @@
 
         var nom = e.moi_en_tete ? 'Toi' : (e.meneur || '');
         var avatar = $e('[data-ench-avatar]');
-        avatar.textContent = e.statut === 'acceptee' ? '🏆' : (nom ? nom.charAt(0).toUpperCase() : '🔨');
+        avatar.textContent = (e.statut === 'acceptee' || e.statut === 'payee') ? '🏆' : (nom ? nom.charAt(0).toUpperCase() : '🔨');
         avatar.style.background = e.moi_en_tete ? '#14b8a6' : couleurDe(nom || '?');
         var tete = $e('[data-ench-tete-texte]');
         if (e.statut === 'en_cours') tete.textContent = e.nb_offres ? (e.moi_en_tete ? 'Tu es en tête !' : nom + ' est en tête !') : 'Sois le premier à enchérir !';
@@ -856,25 +914,30 @@
         else tete.textContent = 'Vendu à ' + (e.moi_gagnant ? 'toi' : e.gagnant) + ' pour ' + e.prix_gagnant_texte;
 
         var bO = $e('[data-ench-offre]'), bP = $e('[data-ench-perso]'), payer = $e('[data-ench-payer]');
+        var lien = e.payer_url || (e.paye ? e.commande_url : null);
         var enCours = e.statut === 'en_cours';
         if (bO) {
-            bO.classList.toggle('hidden', vendeur || !!e.payer_url);
+            bO.classList.toggle('hidden', vendeur || !!lien);
             bO.disabled = !enCours || e.moi_en_tete;
             $e('[data-ench-offre-texte]').textContent = !enCours ? (e.statut === 'terminee' ? 'Le vendeur valide la vente…' : 'Vendu') : (e.moi_en_tete ? 'Tu es en tête ✓' : 'Enchérir ' + e.minimum_texte);
         }
         if (bP) bP.classList.toggle('hidden', vendeur || !enCours);
         if (payer) {
-            payer.classList.toggle('hidden', !e.payer_url); payer.classList.toggle('flex', !!e.payer_url);
-            if (e.payer_url) { payer.href = e.payer_url; payer.textContent = 'Payer ' + e.prix_gagnant_texte; }
+            payer.classList.toggle('hidden', !lien); payer.classList.toggle('flex', !!lien);
+            if (lien) { payer.href = lien; payer.textContent = e.paye ? '✅ Payé · voir ma commande' : 'Payer ' + e.prix_gagnant_texte; }
         }
         var bv = $e('[data-ench-vendeur]');
         if (bv) { bv.classList.toggle('hidden', e.statut !== 'terminee'); bv.classList.toggle('flex', e.statut === 'terminee'); }
 
-        // Gagné : confettis et invitation à payer (une seule fois).
-        if (e.payer_url && !dejaFete[e.id]) {
+        // Gagné : confettis, puis « payé avec ta carte » ou invitation à payer (une seule fois).
+        if ((e.payer_url || e.paye) && !dejaFete[e.id]) {
             dejaFete[e.id] = true;
-            $e('[data-gagne-texte]').textContent = (e.article ? e.article.titre : 'L’article') + ' pour ' + e.prix_gagnant_texte + '. Paie dans les 15 minutes pour le garder.';
-            $e('[data-gagne-payer]').href = e.payer_url;
+            var titre = (e.article ? e.article.titre : 'L’article') + ' pour ' + e.prix_gagnant_texte;
+            $e('[data-gagne-texte]').textContent = e.paye
+                ? titre + '. ✅ ' + (e.debite_texte || '') + ' payés avec ta carte ' + (e.carte || '') + ' (protection acheteur incluse). Organise la remise avec le vendeur.'
+                : titre + '. Ta carte n’a pas pu être débitée : paie dans les 15 minutes pour le garder.';
+            $e('[data-gagne-payer]').href = e.paye ? e.commande_url : e.payer_url;
+            $e('[data-gagne-payer]').textContent = e.paye ? 'Voir ma commande' : 'Payer maintenant';
             ouvrir(gagne); confettis();
             if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
         }
@@ -892,7 +955,7 @@
         } else if (ench.statut === 'acceptee' && ench.payer_url && ench.paiement_limite_ms != null) {
             c.textContent = 'à payer · ' + mmss(ench.paiement_limite_ms);
             c.classList.remove('animate-pulse');
-        } else { c.textContent = ench.statut === 'terminee' ? 'Terminé' : ''; c.classList.remove('animate-pulse'); c.style.color = ''; c.style.transform = ''; }
+        } else { c.textContent = ench.statut === 'terminee' ? 'Terminé' : (ench.statut === 'payee' ? 'Vendu ✅' : ''); c.classList.remove('animate-pulse'); c.style.color = ''; c.style.transform = ''; }
     }, 200);
 
     function majPre(p, epingle) {

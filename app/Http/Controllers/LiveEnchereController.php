@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Listing;
 use App\Models\LiveEnchere;
 use App\Models\LiveSession;
+use App\Services\StripePaymentIntentService;
 use App\Support\LiveEncheres;
 use App\Support\LiveService;
 use Illuminate\Http\Request;
@@ -76,6 +77,48 @@ class LiveEnchereController extends Controller
         $request->user()->forceFill(['encheres_conditions_at' => now()])->save();
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Prépare l'enregistrement de la carte (formulaire sécurisé Stripe, rien n'est débité). */
+    public function cartePreparer(Request $request, StripePaymentIntentService $stripe)
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+        abort_if(blank(env('STRIPE_KEY')) || blank(env('STRIPE_SECRET')), 503, 'Paiement indisponible pour le moment.');
+
+        $client = $stripe->resolveCustomerId($user);
+        abort_unless($client, 503, 'Paiement indisponible pour le moment.');
+
+        try {
+            $si = $stripe->creerSetupIntent($client);
+        } catch (\Throwable $e) {
+            report($e);
+            abort(503, 'Paiement indisponible pour le moment.');
+        }
+
+        return response()->json(['client_secret' => $si->client_secret, 'cle' => env('STRIPE_KEY')]);
+    }
+
+    /** La carte est enregistrée : on le vérifie chez Stripe, puis on la garde pour les enchères. */
+    public function carteConfirmer(Request $request, StripePaymentIntentService $stripe)
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+        $data = $request->validate(['setup_intent' => ['required', 'string', 'max:255']]);
+
+        $carte = $user->stripe_customer_id ? $stripe->carteEnregistree($data['setup_intent'], $user->stripe_customer_id) : null;
+        if (! $carte) {
+            return response()->json(['ok' => false, 'message' => 'La carte n’a pas pu être enregistrée. Réessaie.'], 422);
+        }
+
+        $user->forceFill([
+            'encheres_carte_pm' => $carte['pm'],
+            'encheres_carte_libelle' => $carte['libelle'],
+            // Enregistrer sa carte, c'est accepter la règle affichée juste au-dessus.
+            'encheres_conditions_at' => $user->encheres_conditions_at ?? now(),
+        ])->save();
+
+        return response()->json(['ok' => true, 'carte' => $carte['libelle']]);
     }
 
     public function encherir(Request $request, LiveSession $live, LiveEnchere $enchere)

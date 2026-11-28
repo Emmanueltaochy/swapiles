@@ -115,7 +115,7 @@ class User extends Authenticatable implements FilamentUser
     ];
 
     protected $hidden = [
-        'password', 'remember_token',
+        'password', 'remember_token', 'encheres_carte_pm',
     ];
 
     protected $casts = [

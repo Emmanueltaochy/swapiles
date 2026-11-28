@@ -416,7 +416,7 @@ window.Turbo = Turbo;
  * - Ouvrir une page (conversation, annonce, profil…) : elle arrive par la
  *   droite. Revenir en arrière : elle revient par la gauche. Changer
  *   d'onglet du menu du bas : pas de glissement (comme Instagram).
- * - Glisser le doigt depuis le bord gauche de l'écran : retour arrière.
+ * - Retour en glissant depuis le bord : c'est le geste du téléphone.
  * - Toucher l'onglet sur lequel on est déjà : retour en haut de la page.
  *
  * L'animation est jouée APRÈS l'affichage de la nouvelle page : elle ne
@@ -430,8 +430,14 @@ window.Turbo = Turbo;
         sens = lien && lien.hasAttribute && lien.hasAttribute('data-onglet') ? null : 'avant';
     });
 
+    // Retour par le geste du téléphone : il a déjà fait glisser la page, on
+    // ne rejoue pas notre animation par-dessus.
+    let gesteNatif = false;
+    window.addEventListener('popstate', (event) => { gesteNatif = !!event.hasUAVisualTransition; });
+
     document.addEventListener('turbo:visit', (event) => {
-        if (event.detail.action === 'restore') sens = 'arriere';
+        if (event.detail.action === 'restore') sens = gesteNatif ? null : 'arriere';
+        gesteNatif = false;
     });
 
     document.addEventListener('turbo:render', () => {
@@ -458,60 +464,7 @@ window.Turbo = Turbo;
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }, true);
 
-    // Glisser depuis le bord gauche : retour arrière (la page suit le doigt).
-    const BORD = 22;
-    let depart = null;
-    let main = null;
-
-    document.addEventListener('touchstart', (e) => {
-        depart = null;
-        if (e.touches.length !== 1 || window.history.length < 2) return;
-        const t = e.touches[0];
-        if (t.clientX > BORD || document.body.classList.contains('overflow-hidden')) return;
-        if (document.body.style.overflow === 'hidden') return;
-        main = document.querySelector('main');
-        if (!main) return;
-        depart = { x: t.clientX, y: t.clientY, dx: 0, suivi: false };
-    }, { passive: true });
-
-    document.addEventListener('touchmove', (e) => {
-        if (!depart) return;
-        const t = e.touches[0];
-        const dx = t.clientX - depart.x;
-        const dy = Math.abs(t.clientY - depart.y);
-        if (!depart.suivi) {
-            if (dy > 12 && dy > dx) { depart = null; return; }
-            if (dx < 10) return;
-            depart.suivi = true;
-            document.documentElement.classList.add('swp-glisse-retour');
-            main.style.transition = 'none';
-        }
-        depart.dx = Math.max(0, dx);
-        main.style.transform = 'translateX(' + depart.dx + 'px)';
-    }, { passive: true });
-
-    document.addEventListener('touchend', () => {
-        if (!depart || !depart.suivi) { depart = null; return; }
-        const largeur = window.innerWidth;
-        const valide = depart.dx > largeur * 0.3;
-        main.style.transition = 'transform .2s ease';
-        main.style.transform = valide ? 'translateX(' + largeur + 'px)' : '';
-        const m = main;
-        setTimeout(() => {
-            document.documentElement.classList.remove('swp-glisse-retour');
-            if (valide) {
-                // La page précédente reviendra par la gauche.
-                window.history.back();
-            } else {
-                m.style.transition = '';
-            }
-        }, valide ? 160 : 210);
-        depart = null;
-    }, { passive: true });
-
-    // Après un retour par glissement, la page restaurée repart d'une position nette.
-    document.addEventListener('turbo:load', () => {
-        const m = document.querySelector('main');
-        if (m) { m.style.transform = ''; m.style.transition = ''; }
-    });
+    // Retour arrière en glissant depuis le bord gauche : on laisse faire le
+    // téléphone (iPhone, appli, Safari, Android). Un 2e geste ajouté ici
+    // faisait reculer de DEUX pages d'un coup : on perdait la liste filtrée.
 })();

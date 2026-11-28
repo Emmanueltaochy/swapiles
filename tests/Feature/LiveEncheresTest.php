@@ -7,6 +7,7 @@ use App\Models\LiveEnchere;
 use App\Models\LiveSession;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\AchatCarteLive;
 use App\Support\LiveEncheres;
 use App\Support\LiveService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -166,6 +167,9 @@ class LiveEncheresTest extends TestCase
         $this->assertSame('terminee', LiveEncheres::encherir($e, $kevin, 3000)['erreur']);
 
         LiveEncheres::accepter($e);
+        $this->assertSame('payee', $e->fresh()->statut, 'Dans le panier du live de la gagnante.');
+        // Fin du live : la banque demande une validation, rien n'est débité.
+        AchatCarteLive::payerFinDeLive($this->live);
         $e->refresh();
         $this->assertSame('acceptee', $e->statut);
         $this->assertEquals(24.00, (float) $this->baskets->fresh()->price, 'L’annonce passe au prix gagnant.');
@@ -207,10 +211,12 @@ class LiveEncheresTest extends TestCase
         LiveEncheres::encherir($e, $sarah, 2600);
         Carbon::setTestNow(now()->addSeconds(31));
         LiveEncheres::accepter($e);
+        AchatCarteLive::payerFinDeLive($this->live);
 
         // Sarah ne paie pas : impayé compté, Kevin a sa 2e chance à SON offre.
         Carbon::setTestNow(now()->addMinutes(16));
         LiveEncheres::suivrePaiements();
+        AchatCarteLive::payerFinDeLive($this->live);
         $e->refresh();
         $this->assertSame(1, $sarah->fresh()->encheres_impayees);
         $this->assertSame('acceptee', $e->statut);
@@ -288,7 +294,14 @@ class LiveEncheresTest extends TestCase
         Carbon::setTestNow(now()->addSeconds(61));
         $this->actingAs($kevin)->postJson(route('live.enchere.accepter', [$this->live, $e]))->assertForbidden();
         $this->actingAs($this->vendeuse)->postJson(route('live.enchere.accepter', [$this->live, $e]))->assertOk();
-        $this->assertSame('acceptee', $e->fresh()->statut);
+        $this->assertSame('payee', $e->fresh()->statut, 'Dans le panier du live de Kevin.');
+        $this->assertTrue($this->actingAs($kevin)->getJson(route('live.etat', $this->live))->json('enchere.au_panier'));
+        $this->assertSame([], $this->banque->debits, 'Rien n’est débité pendant le live.');
+
+        // La vendeuse termine le live : le panier de Kevin est débité.
+        $this->actingAs($this->vendeuse)->post(route('live.terminer', $this->live));
+        $this->assertCount(1, $this->banque->debits);
+        $this->assertSame('acceptee', $e->fresh()->statut, 'Validation bancaire demandée : Kevin paie lui-même.');
     }
 
     public function test_pas_d_enchere_sans_paiement_en_ligne(): void
@@ -301,7 +314,7 @@ class LiveEncheresTest extends TestCase
         $this->assertSame(0, LiveEnchere::count());
     }
 
-    public function test_le_gagnant_est_debite_automatiquement_quand_le_vendeur_accepte(): void
+    public function test_le_gagnant_est_debite_a_la_fin_du_live(): void
     {
         $this->banque->reponse = ['ok' => true, 'pi' => 'pi_auto', 'raison' => null];
         $kevin = $this->membre('kevin@ex.com', 'Kevin');
@@ -312,7 +325,21 @@ class LiveEncheresTest extends TestCase
         Carbon::setTestNow(now()->addSeconds(31));
         LiveEncheres::accepter($e);
 
-        // Montant débité = prix gagnant 24 € + protection acheteur (10 %) = 26,40 €.
+        // Pendant le live : dans le panier, rien de débité.
+        $this->assertSame([], $this->banque->debits);
+        $this->assertSame('pending', \App\Models\Transaction::sole()->status);
+        $notif = Notification::where('user_id', $sarah->id)->where('type', 'live_enchere_gagnee')->sole();
+        $this->assertStringContainsString('ajouté à ton panier du live', $notif->message);
+        $etat = LiveEncheres::etat($this->live, $sarah);
+        $this->assertTrue($etat['au_panier']);
+        $this->assertSame('26,40 €', $etat['debite_texte']);
+        $this->assertTrue(LiveService::reservePourUnAutre($this->baskets, $kevin), 'Réservé à Sarah jusqu’au paiement.');
+        \Illuminate\Support\Facades\Artisan::call('swapiles:cleanup-pending');
+        Carbon::setTestNow(now()->addMinutes(90));
+        $this->assertSame('pending', \App\Models\Transaction::sole()->status, 'Le nettoyage ne touche pas au panier du live.');
+
+        // Fin du live : montant débité = prix gagnant 24 € + protection acheteur (10 %) = 26,40 €.
+        AchatCarteLive::payerFinDeLive($this->live);
         $this->assertCount(1, $this->banque->debits);
         $debit = $this->banque->debits[0];
         $this->assertSame(2640, $debit['amountCents']);
@@ -334,10 +361,10 @@ class LiveEncheresTest extends TestCase
         $this->assertSame('sold', $this->baskets->fresh()->status);
         $this->assertFalse(LiveService::reservePourUnAutre($this->baskets, $kevin), 'Plus de réservation : c’est vendu.');
 
-        $notif = Notification::where('user_id', $sarah->id)->where('type', 'live_enchere_gagnee')->sole();
-        $this->assertStringContainsString('payé avec ta carte Visa ••4242', $notif->message);
+        $this->assertStringContainsString('Visa ••4242', Notification::where('user_id', $sarah->id)->where('type', 'live_panier_paye')->sole()->message);
         $etat = LiveEncheres::etat($this->live, $sarah);
         $this->assertTrue($etat['paye']);
+        $this->assertFalse($etat['au_panier']);
         $this->assertSame('26,40 €', $etat['debite_texte'], 'Le gagnant voit le montant réellement débité.');
         $this->assertNull($etat['payer_url']);
         $this->assertStringContainsString('/' . $t->id, (string) $etat['commande_url']);
@@ -352,6 +379,7 @@ class LiveEncheresTest extends TestCase
         LiveEncheres::encherir($e, $kevin, 1500);
         Carbon::setTestNow(now()->addSeconds(31));
         LiveEncheres::accepter($e);
+        AchatCarteLive::payerFinDeLive($this->live);
 
         $e->refresh();
         $this->assertSame('acceptee', $e->statut);
@@ -359,7 +387,7 @@ class LiveEncheresTest extends TestCase
         $this->assertSame('cancelled', \App\Models\Transaction::sole()->status, 'Rien de débité : la commande tentée est annulée.');
         $this->assertSame('published', $this->baskets->fresh()->status);
         $this->assertTrue(LiveService::reservePourUnAutre($this->baskets, $this->membre('zoe@ex.com', 'Zoé')), 'L’article reste réservé au gagnant.');
-        $this->assertStringContainsString('Paie dans les 15 minutes', Notification::where('user_id', $kevin->id)->sole()->message);
+        $this->assertStringContainsString('dans les 15 minutes', Notification::where('user_id', $kevin->id)->where('type', 'live_panier_echec')->sole()->message);
         $this->assertStringContainsString('/checkout', (string) LiveEncheres::etat($this->live, $kevin)['payer_url']);
     }
 
@@ -386,11 +414,14 @@ class LiveEncheresTest extends TestCase
         LiveEncheres::encherir($e, $kevin, 1800);
         LiveEncheres::encherir($e, $sarah, 2600);
         Carbon::setTestNow(now()->addSeconds(31));
-        LiveEncheres::accepter($e); // carte de Sarah : validation demandée, elle ne paie pas.
+        LiveEncheres::accepter($e);
+        AchatCarteLive::payerFinDeLive($this->live); // carte de Sarah : validation demandée, elle ne paie pas.
 
         $this->banque->reponse = ['ok' => true, 'pi' => 'pi_k', 'raison' => null];
         Carbon::setTestNow(now()->addMinutes(16));
         LiveEncheres::suivrePaiements();
+        $this->live->update(['statut' => 'termine']);
+        $this->assertSame(1, AchatCarteLive::payerPaniersEnAttente(), 'Live terminé : le panier de Kevin est débité par la tâche de fond.');
 
         $e->refresh();
         $this->assertSame('payee', $e->statut);

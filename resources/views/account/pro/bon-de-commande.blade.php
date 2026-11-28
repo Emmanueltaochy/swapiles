@@ -44,7 +44,10 @@
             <tbody class="divide-y divide-gray-100">
                 <tr><td class="py-2 text-gray-700">{{ $t->listing?->title ?? 'Article' }}</td><td class="py-2 text-right font-semibold">{{ $eur($article) }}</td></tr>
                 <tr><td class="py-2 text-gray-700">{{ $mode }}</td><td class="py-2 text-right font-semibold">{{ $livraison > 0 ? $eur($livraison) : 'Offert' }}</td></tr>
-                <tr><td class="py-3 font-extrabold text-gray-900">Total TTC payé</td><td class="py-3 text-right text-lg font-extrabold text-gray-900">{{ $eur($article + $livraison) }}</td></tr>
+                @if((float) $t->buyer_protection_fee > 0)
+                    <tr><td class="py-2 text-gray-700">Protection acheteur <span class="text-xs text-gray-500">(service Swap’Îles)</span></td><td class="py-2 text-right font-semibold">{{ $eur($t->buyer_protection_fee) }}</td></tr>
+                @endif
+                <tr><td class="py-3 font-extrabold text-gray-900">Total TTC payé</td><td class="py-3 text-right text-lg font-extrabold text-gray-900">{{ $eur($article + $livraison + (float) $t->buyer_protection_fee) }}</td></tr>
             </tbody>
         </table>
         <p class="text-xs text-gray-500">Paiement par carte via Swap’Îles le {{ $t->created_at->format('d/m/Y') }}.</p>

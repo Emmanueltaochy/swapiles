@@ -91,7 +91,7 @@ class CheckoutController extends Controller
                 'itemAmount' => $offer ? (int) $offer->amount : (int) $listing->price,
                 'relayPoints' => $relayPoints,
                 // Parrainage : protection offerte au filleul, crédit du portefeuille.
-                'protectionOfferte' => ! \App\Support\ComptePro::annonceDePro($listing) && \App\Support\ParrainageService::protectionOfferte(Auth::user()),
+                'protectionOfferte' => \App\Support\ParrainageService::protectionOfferte(Auth::user()),
                 'creditDisponible' => \App\Support\Portefeuille::solde(Auth::user()),
                 'vendeurPro' => \App\Support\ComptePro::annonceDePro($listing) ? $listing->user : null,
             ]);
@@ -99,7 +99,7 @@ class CheckoutController extends Controller
 
         $deliveryMethod = $request->input('delivery_method');
 
-        // Vendeur professionnel : prix affiché = prix payé, remise choisie par le pro.
+        // Vendeur professionnel : remise choisie par le pro.
         $vendeurPro = \App\Support\ComptePro::annonceDePro($listing) ? $listing->user : null;
 
         if ($deliveryMethod === 'livraison_pro') {
@@ -250,9 +250,8 @@ class CheckoutController extends Controller
             : OrderPricing::fromEuros($itemAmount, $shippingEuros, $relayFeeEuros);
         $buyer = Auth::user();
 
-        // Parrainage : 1er achat d'un filleul → protection acheteur offerte
-        // (rien à offrir chez un pro : il n'y a pas de protection ajoutée).
-        if (! $vendeurPro && \App\Support\ParrainageService::protectionOfferte($buyer)) {
+        // Parrainage : 1er achat d'un filleul → protection acheteur offerte.
+        if (\App\Support\ParrainageService::protectionOfferte($buyer)) {
             $pricing = $pricing->sansProtection();
         }
 

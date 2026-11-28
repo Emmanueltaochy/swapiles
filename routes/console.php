@@ -111,3 +111,4 @@ Schedule::command('vignettes:generer --secondes=50')->everyFiveMinutes()->withou
 
 // Enchères des lives : paiement reçu, ou délai dépassé (2e chance au suivant).
 Schedule::call(fn () => \App\Support\LiveEncheres::suivrePaiements())->everyMinute()->name('live:encheres-paiements')->withoutOverlapping();
+Schedule::call(fn () => \App\Support\AchatCarteLive::payerPaniersEnAttente())->everyMinute()->name('live:paniers')->withoutOverlapping();

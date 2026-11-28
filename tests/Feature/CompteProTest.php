@@ -115,8 +115,8 @@ class CompteProTest extends TestCase
         $this->actingAs($client)->post(route('checkout.start', $basket), ['delivery_method' => 'hand_delivery'])->assertOk();
 
         $t = Transaction::sole();
-        $this->assertSame(8900, $spy->lastAmount, 'Prix affiché = prix payé : 89 €, rien ajouté.');
-        $this->assertEquals(0, (float) $t->buyer_protection_fee);
+        $this->assertSame(9790, $spy->lastAmount, '89 € + 8,90 € de protection acheteur.');
+        $this->assertEquals(8.90, (float) $t->buyer_protection_fee);
         $this->assertEquals(4.45, (float) $t->commission);
         $this->assertEquals(84.55, (float) $t->seller_amount);
         $this->assertTrue($t->vendeur_pro);
@@ -148,7 +148,7 @@ class CompteProTest extends TestCase
 
         $this->actingAs($client)->get(route('checkout.start', $basket))->assertOk()
             ->assertSee('Livraison par la boutique')->assertSee('Retrait en boutique')
-            ->assertSee('Droit de rétractation de 14 jours', false)->assertDontSee('Protection acheteur et livraison calculées');
+            ->assertSee('Droit de rétractation de 14 jours', false)->assertSee('Protection acheteur et livraison calculées');
 
         $this->actingAs($client)->post(route('checkout.start', $basket), [
             'delivery_method' => 'livraison_pro', 'buyer_full_name' => 'Léa Payet', 'buyer_phone' => '0692000000',
@@ -156,7 +156,7 @@ class CompteProTest extends TestCase
         ])->assertOk();
 
         $t = Transaction::sole();
-        $this->assertSame(9400, $spy->lastAmount, '89 € + 5 € de livraison du pro.');
+        $this->assertSame(10290, $spy->lastAmount, '89 € + 8,90 € de protection + 5 € de livraison du pro.');
         $this->assertEquals(5.0, (float) $t->shipping_fee);
         $this->assertEquals(4.45, (float) $t->commission);
         $this->assertEquals(89.55, (float) $t->seller_amount, 'La livraison revient au pro.');
@@ -201,11 +201,11 @@ class CompteProTest extends TestCase
         $basket = $this->basket($pro);
 
         $this->get(route('listings.show', $basket))->assertOk()
-            ->assertSee('Prix TTC · aucun frais ajouté', false)
+            ->assertSee('97,90 € payés, protégés', false)
+            ->assertSee('8,90 € de protection acheteur', false)
             ->assertSee('Vendeur professionnel')
             ->assertSee('732 829 320 00074')
-            ->assertSee('Échange possible sous 30 jours.', false)
-            ->assertDontSee('de protection acheteur');
+            ->assertSee('Échange possible sous 30 jours.', false);
 
         $this->get(route('profiles.show', $pro))->assertOk()->assertSee('Vendeur professionnel')->assertSee('MY FOOT RUN SAS');
         $this->get(route('legal.vendeurs-pro'))->assertOk()->assertSee('Droit de rétractation de 14 jours', false);

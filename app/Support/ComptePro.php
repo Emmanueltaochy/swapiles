@@ -9,10 +9,9 @@ use App\Models\User;
  * Compte professionnel (boutiques, marques) : une vente devient du commerce en
  * ligne, avec d'autres règles qu'entre particuliers.
  *
- *  - Prix affiché = prix payé : pas de protection acheteur ajoutée à la caisse
- *    (le client d'un pro est protégé par la loi : rétractation 14 jours,
- *    garantie de conformité). Swap'Îles prend une commission sur ce que reçoit
- *    le pro, invisible pour l'acheteur.
+ *  - L'acheteur paie la protection acheteur, comme entre particuliers, en plus
+ *    de ses droits légaux (rétractation 14 jours, garantie de conformité).
+ *    Swap'Îles prend aussi une commission sur ce que reçoit le pro.
  *  - Le pro choisit sa remise : retrait en boutique (code à présenter), sa
  *    propre livraison (son prix, ou offerte), Colissimo, point relais.
  *  - Le pro est payé au retrait en boutique (code validé), à la réception, ou

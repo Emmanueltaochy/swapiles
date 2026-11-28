@@ -97,9 +97,8 @@
     $images = $listing->images ?? collect();
     $mainImage = $images->first();
 
-    // Vendeur professionnel : prix affiché = prix payé (pas de protection ajoutée).
     $annoncePro = \App\Support\ComptePro::annonceDePro($listing);
-    $protectionFee = ($listing->requires_online_payment ?? false) && ! $annoncePro
+    $protectionFee = ($listing->requires_online_payment ?? false)
         ? \App\Support\OrderPricing::fromEuros($listing->price)->protectionEuros()
         : 0;
 
@@ -270,9 +269,10 @@
                             </p>
 
                             @if(($listing->requires_online_payment ?? false) && $annoncePro)
-                                {{-- Pro : le prix affiché est le prix payé. --}}
+                                {{-- Pro : prix TTC + protection acheteur, comme partout. --}}
                                 <div class="mt-3 space-y-0.5">
-                                    <span class="block text-sm font-bold text-indigo-700">🏬 Prix TTC · aucun frais ajouté</span>
+                                    <span class="block text-lg font-bold text-teal-700">{{ number_format($protectedTotal, 2, ',', ' ') }} € payés, protégés 🛡️</span>
+                                    <span class="block text-xs text-gray-600">🏬 Prix TTC {{ number_format($listing->price, 2, ',', ' ') }} € + {{ number_format($protectionFee, 2, ',', ' ') }} € de protection acheteur</span>
                                     @if(\App\Support\ComptePro::retraitBoutique($listing->user))
                                         <span class="block text-xs font-semibold text-emerald-700">Retrait gratuit en boutique</span>
                                     @endif

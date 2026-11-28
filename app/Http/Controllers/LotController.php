@@ -107,14 +107,14 @@ class LotController extends Controller
             $partCommercant = min($fraisRelais / 100, max(0.0, (float) config('pricing.relay_merchant_fee', 1.00)));
         }
 
-        // Vendeur professionnel : prix affiché = prix payé, commission retenue sur sa part.
+        // Vendeur professionnel : commission retenue sur sa part, protection acheteur comme partout.
         $vendeurPro = \App\Support\ComptePro::estPro($vendeur) ? $vendeur : null;
         $tauxPro = $vendeurPro ? \App\Support\ComptePro::taux($vendeurPro) : 0.0;
 
         $pricing = $vendeurPro
             ? OrderPricing::pro(array_sum($remises), $livraison, $fraisRelais, $tauxPro, false)
             : OrderPricing::make(array_sum($remises), $livraison, $fraisRelais);
-        if (! $vendeurPro && \App\Support\ParrainageService::protectionOfferte($acheteur)) {
+        if (\App\Support\ParrainageService::protectionOfferte($acheteur)) {
             $pricing = $pricing->sansProtection();
         }
 

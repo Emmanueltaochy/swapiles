@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * « Courtage en ligne » (art. L321-3 du Code de commerce) : Swap'Îles ne
  * prononce pas d'adjudication. Le compte à rebours désigne la MEILLEURE
  * OFFRE ; c'est le vendeur qui accepte la vente. Le gagnant a enregistré sa
- * carte avant d'enchérir : elle est débitée dès l'acceptation (prix + protection
+ * carte avant d'enchérir : l'article va dans son panier du live, débité à la fin du live (prix + protection
  * acheteur, remise en main propre). Si la banque refuse ou demande une
  * validation, il paie lui-même dans les 15 minutes. Montants en centimes.
  */
@@ -231,8 +231,8 @@ class LiveEncheres
     }
 
     /**
-     * Après l'acceptation : débit automatique de la carte du gagnant, puis
-     * notification (payé, ou « paie dans les 15 minutes » si la banque a dit non).
+     * Après l'acceptation : l'article va dans le panier du live du gagnant
+     * (payé avec sa carte à la fin du live), ou « paie dans les 15 minutes ».
      */
     private static function conclure(LiveEnchere $e): void
     {
@@ -249,8 +249,8 @@ class LiveEncheres
             'user_id' => $e->gagnant_id,
             'type' => 'live_enchere_gagnee',
             'title' => '🏆 Tu as remporté l’enchère !',
-            'message' => '« ' . $article->title . ' » pour ' . $prix . ' : payé avec ta carte ' . ($e->gagnant->encheres_carte_libelle ?: 'enregistrée')
-                . ' (' . TableauDeBord::euros((float) $transaction->amount) . ' avec la protection acheteur). Organise la remise avec le vendeur.',
+            'message' => '« ' . $article->title . ' » pour ' . $prix . ' : ajouté à ton panier du live (' . TableauDeBord::euros((float) $transaction->amount)
+                . ' avec la protection acheteur). Tout ton panier est payé en une fois avec ta carte ' . ($e->gagnant->encheres_carte_libelle ?: 'enregistrée') . ' à la fin du live.',
             'url' => route('account.transactions.show', $transaction, absolute: false),
         ] : [
             'user_id' => $e->gagnant_id,
@@ -262,9 +262,9 @@ class LiveEncheres
     }
 
     /**
-     * Débite la carte enregistrée du gagnant : prix gagnant + protection
-     * acheteur (comme un achat normal), remise en main propre. Renvoie la
-     * vente payée, ou null (rien n'a été débité).
+     * Met l'article dans le panier du live du gagnant (prix gagnant +
+     * protection acheteur), débité avec sa carte à la fin du live. Renvoie la
+     * vente, ou null (pas de carte ou pas de remise : il paie lui-même).
      */
     public static function debiterGagnant(LiveEnchere $e, User $gagnant, Listing $article): ?Transaction
     {
@@ -273,7 +273,7 @@ class LiveEncheres
 
             return null;
         }
-        $r = AchatCarteLive::debiter($e->live, $article, $gagnant, (int) $e->prix_gagnant, 'enchere', ['live_enchere_id' => $e->id]);
+        $r = AchatCarteLive::ajouterAuPanier($e->live, $article, $gagnant, (int) $e->prix_gagnant, 'enchere');
         if (! $r['transaction']) {
             $codes = ['carte' => 'pas_de_carte', 'remise' => 'pas_de_remise', 'main_propre' => 'pas_main_propre'];
             $e->forceFill(['debit_echec' => $codes[$r['raison']] ?? $r['raison']])->save();
@@ -475,6 +475,8 @@ class LiveEncheres
             'prix_texte' => self::euros($e->prix_actuel),
             'minimum' => $e->offreMinimale(),
             'minimum_texte' => self::euros($e->offreMinimale()),
+            // Ce que l'acheteur paiera vraiment pour cette offre (protection acheteur comprise).
+            'minimum_client_texte' => self::euros($e->offreMinimale() + OrderPricing::protectionFor($e->offreMinimale())),
             'pas' => $e->pas,
             'nb_offres' => $e->nb_offres,
             'fin_dans_ms' => $e->statut === 'en_cours' ? max(0, (int) round(now()->diffInMilliseconds($e->fin_at, false))) : 0,
@@ -492,6 +494,8 @@ class LiveEncheres
             'carte' => $moi && (int) $e->gagnant_id === (int) $moi ? $user->encheres_carte_libelle : null,
             'debite_texte' => $moi && (int) $e->gagnant_id === (int) $moi && $e->transaction_id
                 ? TableauDeBord::euros((float) Transaction::whereKey($e->transaction_id)->value('amount')) : null,
+            'au_panier' => (bool) ($moi && (int) $e->gagnant_id === (int) $moi && $e->transaction_id
+                && Transaction::whereKey($e->transaction_id)->value('panier_live') === 'en_attente'),
             'paiement_limite_ms' => $e->paiement_limite_at ? max(0, (int) round(now()->diffInMilliseconds($e->paiement_limite_at, false))) : null,
         ];
     }

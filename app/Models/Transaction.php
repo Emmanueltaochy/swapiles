@@ -14,6 +14,7 @@ class Transaction extends Model
     protected $fillable = [
         'origine',
         'live_session_id',
+        'panier_live',
         'sharetribe_id',
         'listing_id',
         'listing_offer_id',

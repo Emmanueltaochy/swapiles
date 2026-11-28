@@ -77,6 +77,17 @@ class LiveService
     }
 
     /** Après une action du vendeur ou un message : tout le monde voit le changement au prochain passage. */
+    /**
+     * Prix que l'acheteur paie vraiment : prix + protection acheteur. Affiché
+     * en grand pendant le live pour qu'il n'y ait aucune surprise au paiement.
+     */
+    public static function prixClient(float $prix): string
+    {
+        $cents = OrderPricing::eurosToCents($prix);
+
+        return TableauDeBord::euros(($cents + OrderPricing::protectionFor($cents)) / 100);
+    }
+
     public static function oublierEtat(LiveSession|int $live): void
     {
         \Illuminate\Support\Facades\Cache::forget(self::cleEtat($live));
@@ -194,6 +205,7 @@ class LiveService
         $epingle = $commun['epingle'];
         if ($epingle) {
             $epingle['reserve'] = self::reservePourUnAutre((int) $epingle['id'], $user);
+            $epingle['dans_mon_panier'] = $user && AchatCarteLive::panier($live, $user)->contains('listing_id', (int) $epingle['id']);
         }
 
         $n = (int) $commun['spectateurs'];
@@ -241,6 +253,7 @@ class LiveService
             'id' => $a->id,
             'titre' => $a->title,
             'prix' => TableauDeBord::euros((float) $a->price),
+            'prix_client' => self::prixClient((float) $a->price),
             'photo' => $a->images->sortBy('order')->first()?->url,
             'vendu' => $a->status === 'sold',
             'achetable' => $a->status === 'published' && $a->isOnlinePayable(),
@@ -262,6 +275,7 @@ class LiveService
                 'id' => $epingle->id,
                 'titre' => $epingle->title,
                 'prix' => TableauDeBord::euros((float) $epingle->price),
+                'prix_client' => self::prixClient((float) $epingle->price),
                 'photo' => $epingle->images()->orderBy('order')->value('url'),
                 'vendu' => $epingle->status === 'sold',
                 'achetable' => $epingle->isOnlinePayable(),

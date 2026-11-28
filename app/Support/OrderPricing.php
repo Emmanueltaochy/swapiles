@@ -36,10 +36,10 @@ class OrderPricing
     }
 
     /**
-     * Vente d'un PROFESSIONNEL (voir ComptePro) : prix affiché = prix payé.
-     *   protection = 0 (le client d'un pro est protégé par la loi)
+     * Vente d'un PROFESSIONNEL (voir ComptePro) :
+     *   protection acheteur = la même qu'entre particuliers (payée par l'acheteur)
      *   commission = round(prix × taux, au centime, HALF_UP), retenue sur la part du pro
-     *   total = prix + livraison (+ frais de point relais)
+     *   total = prix + protection + livraison (+ frais de point relais)
      *   pro = prix − commission (+ livraison s'il livre lui-même)
      */
     public static function pro(int $itemCents, int $shippingCents, int $relayFeeCents, float $taux, bool $livraisonAuVendeur): self
@@ -52,7 +52,7 @@ class OrderPricing
         $commission = self::eurosToCents(round(($itemCents / 100) * $taux, 2, PHP_ROUND_HALF_UP));
         $commission = max(0, min($itemCents, $commission));
 
-        return new self($itemCents, 0, $shippingCents, $relayFeeCents, 0, 0, $commission, $livraisonAuVendeur ? $shippingCents : 0);
+        return new self($itemCents, self::protectionFor($itemCents), $shippingCents, $relayFeeCents, 0, 0, $commission, $livraisonAuVendeur ? $shippingCents : 0);
     }
 
     public static function proFromEuros(float $itemEuros, float $shippingEuros, float $relayFeeEuros, float $taux, bool $livraisonAuVendeur): self

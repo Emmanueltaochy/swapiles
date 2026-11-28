@@ -15,7 +15,7 @@
 
             <h2 class="text-xl font-bold text-gray-900 pt-4">2. Pour l’acheteur</h2>
             <ul class="list-disc pl-6 space-y-1">
-                <li><strong>Prix affiché = prix payé.</strong> Les prix sont indiqués toutes taxes comprises. Aucun frais de service n’est ajouté par Swap’Îles ; seule la livraison choisie s’ajoute, et son prix est affiché avant le paiement.</li>
+                <li><strong>Prix et frais.</strong> Les prix sont indiqués toutes taxes comprises. S’y ajoutent la <strong>protection acheteur Swap’Îles</strong> ({{ str_replace('.', ',', round((float) config('pricing.protection_rate', 0.10) * 100, 1)) }} % du prix, au minimum {{ \App\Support\TableauDeBord::euros((float) config('pricing.protection_floor', 0.50)) }} et au maximum {{ \App\Support\TableauDeBord::euros((float) config('pricing.protection_cap', 15)) }}) et la livraison choisie ; le total est affiché avant le paiement.</li>
                 <li><strong>Droit de rétractation de 14 jours</strong> à compter de la réception de l’article, sans avoir à vous justifier (articles 221-18 et suivants du Code de la consommation), sauf exceptions légales (articles personnalisés, produits d’hygiène descellés après la livraison, etc.). Pour l’exercer, contactez le vendeur par la messagerie Swap’Îles. Le vendeur vous rembourse au plus tard 14 jours après avoir été informé de votre décision ; il peut attendre de récupérer l’article.</li>
                 <li><strong>Garanties légales :</strong> garantie légale de conformité (2 ans) et garantie contre les vices cachés.</li>
                 <li><strong>Remise de l’article</strong> selon le mode choisi : retrait en boutique avec un code personnel, livraison par le vendeur, Colissimo ou point relais.</li>
@@ -25,7 +25,7 @@
 
             <h2 class="text-xl font-bold text-gray-900 pt-4">3. Pour le vendeur professionnel</h2>
             <ul class="list-disc pl-6 space-y-1">
-                <li><strong>Commission :</strong> Swap’Îles retient une commission sur le prix de chaque article vendu par carte ({{ $taux }} % par défaut, ou le taux convenu avec Swap’Îles). Elle n’est pas facturée à l’acheteur. Aucun abonnement n’est demandé sans accord écrit.</li>
+                <li><strong>Commission :</strong> Swap’Îles retient une commission sur le prix de chaque article vendu par carte ({{ $taux }} % par défaut, ou le taux convenu avec Swap’Îles). Elle est retenue sur la part du vendeur et s’ajoute à la protection acheteur payée par l’acheteur. Aucun abonnement n’est demandé sans accord écrit.</li>
                 <li><strong>Versement :</strong> le paiement est encaissé par Swap’Îles via Stripe, puis versé au vendeur, déduction faite de la commission : dès la validation du code de retrait en boutique, à la confirmation de réception par le client, ou au plus tard {{ (int) config('pricing.pro_versement_auto_jours', 7) }} jours après l’expédition.</li>
                 <li><strong>Obligations du vendeur :</strong> informations exactes sur les articles et les prix TTC, respect du droit de rétractation et des garanties légales, émission des factures, déclaration de son chiffre d’affaires et de la TVA. Le vendeur indique ses éventuelles conditions de retour, qui ne peuvent pas réduire les droits légaux de l’acheteur.</li>
                 <li><strong>Ventes en direct (lives) :</strong> sur autorisation de Swap’Îles. Le vendeur reste responsable des propos et des articles présentés.</li>

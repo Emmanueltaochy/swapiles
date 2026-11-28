@@ -181,7 +181,7 @@
             <p class="mt-3 text-white/80">Tu fixes un prix de départ et une durée (30 s, 1 min ou 2 min). Les acheteurs font monter le prix, le chrono tourne, et c’est toi qui acceptes la meilleure offre à la fin.</p>
             <ul class="mt-5 space-y-2.5 text-sm text-white/90">
                 <li>⏱️ <b>Dernières secondes</b> : une offre au dernier moment rajoute 10 secondes, pour que tout le monde ait sa chance</li>
-                <li>💳 <b>Paiement automatique</b> : la carte du gagnant est enregistrée avant sa première offre et débitée dès que tu acceptes</li>
+                <li>💳 <b>Paiement automatique</b> : la carte du gagnant est enregistrée avant sa première offre et débitée à la fin du live, en une fois pour tout ce qu’il a acheté</li>
                 <li>🙋 <b>Pré-enchères</b> : tes abonnés peuvent placer une offre avant même le début</li>
                 <li>🛡️ <b>Mauvais payeurs écartés</b> : deux enchères gagnées sans payer, et c’est fini pour eux</li>
             </ul>
@@ -243,10 +243,10 @@
         <h2 class="text-center text-2xl font-black text-gray-900 sm:text-4xl">Questions fréquentes</h2>
         <div class="mt-8 divide-y divide-gray-100 rounded-3xl border border-gray-100">
             @foreach([
-                ['Combien ça coûte ?', 'Lancer un live est gratuit. Entre particuliers, Swap’Îles ne prend aucune commission : l’acheteur paie une protection acheteur (' . $protection . ' % du prix, ' . $protectionMax . ' maximum). Pour les pros, une commission de ' . str_replace('.', ',', $tauxPro) . ' % est retenue sur les ventes.'],
+                ['Combien ça coûte ?', 'Lancer un live est gratuit. Entre particuliers, Swap’Îles ne prend aucune commission : l’acheteur paie une protection acheteur (' . $protection . ' % du prix, ' . $protectionMax . ' maximum). Pour les pros, l’acheteur paie la même protection et une commission de ' . str_replace('.', ',', $tauxPro) . ' % est retenue sur les ventes.'],
                 ['De quoi ai-je besoin ?', 'De ton téléphone et d’une bonne connexion (wifi ou 4G). Tout se passe dans l’appli ou sur le site Swap’Îles.'],
-                ['Quand suis-je payé ?', 'L’acheteur paie au moment de la vente. L’argent t’est versé sur ton portefeuille Swap’Îles une fois l’article remis, comme pour une vente classique.'],
-                ['Et si le gagnant d’une enchère ne paie pas ?', 'Sa carte est enregistrée avant sa première offre et débitée dès que tu acceptes. Si sa banque refuse, il a 15 minutes pour payer ; sinon l’article est proposé à la 2e meilleure offre.'],
+                ['Quand suis-je payé ?', 'Chaque acheteur paie tous ses articles en une seule fois à la fin du live, avec sa carte enregistrée. L’argent t’est versé sur ton portefeuille Swap’Îles une fois l’article remis, comme pour une vente classique.'],
+                ['Et si le gagnant d’une enchère ne paie pas ?', 'Sa carte est enregistrée avant sa première offre et débitée à la fin du live pour tout ce qu’il a gagné. Si sa banque refuse, il a 15 minutes pour payer ; sinon l’article est proposé à la 2e meilleure offre.'],
                 ['Je suis obligé d’accepter la meilleure offre ?', 'Non. À la fin du chrono, c’est toi qui acceptes la vente ou qui gardes l’article.'],
                 ['Les enchères, c’est légal ?', 'Oui. Swap’Îles met en relation acheteurs et vendeurs : c’est le vendeur qui accepte l’offre de son choix, la plateforme ne vend rien elle-même.'],
             ] as [$q, $r])

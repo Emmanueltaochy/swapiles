@@ -197,7 +197,7 @@
         <h2 class="text-center text-2xl font-extrabold text-gray-900 sm:text-3xl">Tout est inclus</h2>
         <div class="mt-10 grid gap-3 sm:grid-cols-2">
             @foreach([
-                ['🏷️', 'Prix affiché = prix payé', 'Votre client paie exactement votre prix TTC, sans frais ajoutés à la caisse. Notre commission est prise sur votre part, jamais facturée au client.'],
+                ['🛡️', 'Vos clients protégés', 'Votre client paie votre prix TTC plus la protection acheteur Swap’Îles : son argent est gardé jusqu’à la remise de l’article. Notre commission (' . str_replace('.', ',', round((float) config('pricing.pro_commission_rate', 0.05) * 100, 1)) . ' %) est prise sur votre part.'],
                 ['🔒', 'Paiement sécurisé, versé vite', 'Carte bancaire via Stripe. Vous êtes payé dès le retrait en boutique, ou au plus tard 7 jours après l’envoi.'],
                 ['🏬', 'Retrait en boutique', 'Le client vient chercher son article avec un code : vous le validez, la vente est terminée. Et il repart souvent avec autre chose.'],
                 ['📦', 'Livraison à votre façon', 'Votre propre livraison (à votre prix, ou offerte), Colissimo vers les autres îles, ou points relais partenaires.'],

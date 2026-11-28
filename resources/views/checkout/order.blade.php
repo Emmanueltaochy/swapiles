@@ -81,9 +81,7 @@
                                 <span class="text-gray-500">Prix article</span>
                                 <span class="font-semibold text-gray-900">{{ number_format($itemAmount, 0, ',', ' ') }} €</span>
                             </div>
-                            @if($vendeurPro)
-                                <p class="text-xs text-gray-500">Prix TTC, sans frais ajoutés. Livraison éventuelle indiquée à l’étape suivante.</p>
-                            @elseif($protectionOfferte ?? false)
+                            @if($protectionOfferte ?? false)
                                 <div class="flex justify-between">
                                     <span class="text-gray-500">Protection acheteur 🛡️</span>
                                     <span class="font-semibold text-emerald-700">offerte (parrainage) 🎁</span>

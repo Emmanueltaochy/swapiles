@@ -35,8 +35,8 @@
             <h2 class="text-xl font-bold text-gray-900 pt-4">3. Frais</h2>
             <ul class="list-disc pl-6 space-y-1">
                 <li><strong>Entre particuliers : aucune commission</strong> n'est prélevée sur le vendeur, qui reçoit le prix de vente affiché.</li>
-                <li><strong>Protection acheteur</strong>, payée par l'acheteur sur les ventes entre particuliers : <strong>{{ $protection }} du prix</strong> de l'article, avec un minimum de {{ $protectionMin }} et un maximum de {{ $protectionMax }}.</li>
-                <li><strong>Vendeurs professionnels</strong> : une commission de <strong>{{ $commissionPro }}</strong> est retenue sur le prix de vente, sans frais de protection pour l'acheteur (voir les <a href="{{ route('legal.vendeurs-pro') }}" class="font-semibold text-teal-700">conditions vendeurs professionnels</a>). Une commission réduite ou offerte peut être accordée temporairement, par exemple aux « Vendeurs fondateurs » des lives ; elle est alors indiquée au vendeur.</li>
+                <li><strong>Protection acheteur</strong>, payée par l'acheteur sur chaque article payé en ligne : <strong>{{ $protection }} du prix</strong> de l'article, avec un minimum de {{ $protectionMin }} et un maximum de {{ $protectionMax }}.</li>
+                <li><strong>Vendeurs professionnels</strong> : une commission de <strong>{{ $commissionPro }}</strong> est retenue sur le prix de vente ; l'acheteur paie la protection acheteur comme pour tout achat (voir les <a href="{{ route('legal.vendeurs-pro') }}" class="font-semibold text-teal-700">conditions vendeurs professionnels</a>). Une commission réduite ou offerte peut être accordée temporairement, par exemple aux « Vendeurs fondateurs » des lives ; elle est alors indiquée au vendeur.</li>
                 <li><strong>Point relais</strong> : {{ $fraisRelais }} payés par l'acheteur quand il choisit un point relais.</li>
                 <li><strong>Livraison</strong> : Colissimo au tarif réel, ou livraison par le vendeur au prix qu'il fixe (voir l'article 4).</li>
             </ul>
@@ -87,9 +87,16 @@
                 remis selon le mode de remise choisi par l'acheteur parmi ceux que le vendeur propose pour ce live.
             </p>
             <p>
-                <strong>Achat en un geste.</strong> Si l'acheteur a enregistré sa carte (article 10), il peut payer directement
-                depuis le live : le détail du prix (article, protection acheteur, frais de point relais ou de livraison) et le
-                total lui sont présentés, et le paiement n'a lieu que lorsqu'il le confirme.
+                Pendant le live, le prix affiché à l'acheteur <strong>comprend la protection acheteur</strong> ; les frais de point
+                relais ou de livraison éventuels sont indiqués avant la confirmation.
+            </p>
+            <p>
+                <strong>Achat en un geste et panier du live.</strong> Si l'acheteur a enregistré sa carte (article 10), il peut
+                acheter directement depuis le live : le détail du prix (article, protection acheteur, frais de point relais ou
+                de livraison) et le total lui sont présentés, et l'article n'est ajouté à son <strong>panier du live</strong> que
+                lorsqu'il le confirme. L'achat est alors ferme. Tous les articles du panier (achats et enchères remportées) sont
+                payés <strong>en une seule fois à la fin du live</strong>, ou au plus tard deux heures après le premier achat.
+                Les frais de livraison par le vendeur et de point relais ne sont comptés qu'une fois par live.
             </p>
 
             <h2 id="encheres" class="text-xl font-bold text-gray-900 pt-4">9. Enchères en live</h2>
@@ -104,8 +111,8 @@
                 <li><strong>Toute offre est ferme</strong> : en enchérissant, le membre s'engage à acheter l'article au montant de son offre si elle est la meilleure et que le vendeur l'accepte. Une offre ne peut pas être retirée pendant l'enchère.</li>
                 <li>Les <strong>pré-enchères</strong>, placées avant le début de l'enchère, sont des offres fermes qui comptent dès son lancement ; tant que l'enchère n'a pas commencé, l'enchérisseur peut modifier la sienne.</li>
                 <li>À la fin du compte à rebours, le vendeur est libre d'<strong>accepter</strong> la meilleure offre ou de <strong>garder</strong> l'article.</li>
-                <li>Quand le vendeur accepte, la carte enregistrée du gagnant est <strong>débitée automatiquement</strong> du prix de l'offre, de la protection acheteur et, le cas échéant, des frais de point relais ou de livraison (article 10).</li>
-                <li>Si la banque refuse ou demande une vérification, rien n'est débité : le gagnant dispose de <strong>15 minutes</strong> pour payer lui-même. À défaut, la vente est annulée et l'article peut être proposé à la deuxième meilleure offre, à son propre montant.</li>
+                <li>Quand le vendeur accepte, l'article est ajouté au <strong>panier du live</strong> du gagnant : prix de l'offre, protection acheteur et, le cas échéant, frais de point relais ou de livraison. Le panier est <strong>débité automatiquement</strong> sur sa carte enregistrée à la fin du live (article 8 et article 10).</li>
+                <li>Si la banque refuse ou demande une vérification, rien n'est débité : le gagnant dispose de <strong>15 minutes</strong> pour payer lui-même chaque article. À défaut, la vente est annulée et l'article peut être proposé à la deuxième meilleure offre, à son propre montant.</li>
                 <li>Un membre qui remporte deux enchères sans les payer peut perdre la possibilité d'enchérir.</li>
                 <li>Les prix sont réels : les comptes à rebours et le nombre d'offres affichés correspondent aux offres effectivement reçues.</li>
             </ul>
@@ -118,14 +125,16 @@
             </p>
             <p>
                 En enregistrant sa carte, le membre <strong>autorise Swap'Îles, via Stripe, à la débiter</strong>, sans nouvelle
-                saisie de sa part : (a) du montant d'une enchère qu'il a remportée et que le vendeur a acceptée, et (b) du montant
-                d'un achat en un geste qu'il a confirmé, frais compris tels qu'affichés. Chaque débit fait l'objet d'une
-                notification et apparaît dans « Mes achats ».
+                saisie de sa part, du montant de son panier du live : (a) les enchères qu'il a remportées et que le vendeur a
+                acceptées, et (b) les achats en un geste qu'il a confirmés, frais compris tels qu'affichés. Le panier est débité
+                en une seule fois à la fin du live, ou au plus tard deux heures après le premier achat. Chaque débit fait l'objet
+                d'une notification et apparaît dans « Mes achats ».
             </p>
             <p>
                 Le membre peut <strong>retirer sa carte à tout moment</strong> depuis la page « Ma carte pour les lives » ;
                 il ne peut alors plus enchérir ni acheter en un geste jusqu'à l'enregistrement d'une nouvelle carte. Le retrait
-                n'annule pas un débit déjà dû au titre d'une enchère remportée.
+                n'annule pas les achats déjà confirmés ni les enchères déjà remportées : s'ils ne peuvent pas être débités, le
+                membre dispose de 15 minutes pour les payer lui-même.
             </p>
 
             <h2 class="text-xl font-bold text-gray-900 pt-4">11. Contact</h2>

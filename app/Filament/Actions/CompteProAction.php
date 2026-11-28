@@ -25,7 +25,7 @@ class CompteProAction
             ->icon('heroicon-o-building-storefront')
             ->color('info')
             ->modalHeading(fn (User $record) => 'Compte professionnel — ' . $record->name)
-            ->modalDescription('Un pro vend au prix affiché (sans protection acheteur ajoutée) ; Swap’Îles prend sa commission sur ce que reçoit le pro. Rien ne change tant que « Compte pro validé » n’est pas coché.')
+            ->modalDescription('L’acheteur d’un pro paie la protection acheteur, comme entre particuliers ; Swap’Îles prend en plus sa commission sur ce que reçoit le pro. Rien ne change tant que « Compte pro validé » n’est pas coché.')
             ->modalSubmitActionLabel('Enregistrer')
             ->fillForm(fn (User $record) => [
                 'pro_valide' => $record->pro_valide_at !== null,

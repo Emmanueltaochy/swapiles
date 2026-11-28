@@ -176,6 +176,8 @@ class LiveController extends Controller
         foreach ([
             fn () => LiveService::message($live, null, 'Le live est terminé. Merci à tous ! 🌴', 'systeme'),
             fn () => \App\Support\LiveEnregistrement::arreter($live),
+            // Chaque acheteur paie son panier du live en une seule fois.
+            fn () => \App\Support\AchatCarteLive::payerFinDeLive($live),
             function () use ($live, &$misesEnLigne) { $misesEnLigne = \App\Support\ExclusiviteLive::publierRestantes($live); },
         ] as $etape) {
             try {

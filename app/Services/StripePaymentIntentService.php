@@ -199,6 +199,10 @@ class StripePaymentIntentService
             return ['ok' => false, 'pi' => null, 'raison' => 'stripe_absent'];
         }
 
+        // Clé d'idempotence (panier du live) : un nouvel essai ne débite jamais deux fois.
+        $cle = $metadata['_cle'] ?? null;
+        unset($metadata['_cle']);
+
         try {
             $params = [
                 'amount' => $amountCents,
@@ -213,7 +217,7 @@ class StripePaymentIntentService
             if ($email) {
                 $params['receipt_email'] = $email;
             }
-            $pi = $this->client()->paymentIntents->create($params);
+            $pi = $this->client()->paymentIntents->create($params, $cle ? ['idempotency_key' => mb_substr($cle, 0, 255)] : []);
         } catch (\Stripe\Exception\CardException $e) {
             // Carte refusée ou validation bancaire demandée : on n'insiste pas.
             $piId = $e->getError()->payment_intent->id ?? null;

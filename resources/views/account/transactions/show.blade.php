@@ -119,8 +119,11 @@
                     </div>
 
                     @if($transaction->vendeur_pro)
-                        {{-- Vente d'un professionnel : prix affiché = prix payé. La
-                             commission ne concerne que le pro. --}}
+                        {{-- Vente d'un professionnel : la commission ne concerne que le pro. --}}
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Protection acheteur</span>
+                            <span class="font-extrabold text-teal-700">{{ number_format($totalProtection, 2, ',', ' ') }} €</span>
+                        </div>
                         @if(auth()->id() === $transaction->seller_id)
                             @php $totalCommission = $lotVentes ? (float) $lotVentes->sum(fn ($v) => (float) $v->commission) : (float) ($transaction->commission ?? 0); @endphp
                             <div class="flex justify-between">
@@ -132,7 +135,7 @@
                                 <span class="font-extrabold text-teal-700">{{ number_format($totalVendeur, 2, ',', ' ') }} €</span>
                             </div>
                         @else
-                            <p class="text-xs text-gray-500">🏬 Vendu par un professionnel : prix TTC, sans frais ajoutés. <a href="{{ route('transactions.bon-de-commande', $transaction) }}" class="font-semibold text-teal-700 underline">Bon de commande</a></p>
+                            <p class="text-xs text-gray-500">🏬 Vendu par un professionnel. <a href="{{ route('transactions.bon-de-commande', $transaction) }}" class="font-semibold text-teal-700 underline">Bon de commande</a></p>
                         @endif
                     @else
                     <div class="flex justify-between">

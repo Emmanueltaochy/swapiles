@@ -100,6 +100,9 @@ class LiveEnchereController extends Controller
         $user = $request->user();
         abort_unless($user, 401);
         $this->articleAchetable($live, $listing);
+        if (\App\Support\AchatCarteLive::panier($live, $user)->contains('listing_id', $listing->id)) {
+            return response()->json(['ok' => false, 'message' => 'Il est déjà dans ton panier du live 🧺'], 409);
+        }
 
         if (! LiveService::reserver($live, $listing, $user)) {
             return response()->json(['ok' => false, 'message' => $listing->fresh()->status === 'sold'
@@ -107,20 +110,22 @@ class LiveEnchereController extends Controller
                 : 'Quelqu’un est déjà en train de l’acheter. S’il ne finalise pas, il sera de nouveau disponible dans quelques minutes.'], 409);
         }
 
-        $r = \App\Support\AchatCarteLive::debiter($live, $listing, $user, (int) round((float) $listing->price * 100), 'live');
+        $r = \App\Support\AchatCarteLive::ajouterAuPanier($live, $listing, $user, (int) round((float) $listing->price * 100), 'live');
         if (! $r['transaction']) {
-            // Rien n'a été débité : on passe par la page de paiement (l'article reste réservé).
+            // Pas de carte ou de remise : on passe par la page de paiement (l'article reste réservé).
             $request->session()->put('live_retour', $live->id);
 
             return response()->json(['ok' => false, 'raison' => $r['raison'], 'paiement_url' => route('checkout.show', $listing, absolute: false),
-                'message' => 'Ta banque demande une vérification : on passe par la page de paiement.'], 402);
+                'message' => 'On passe par la page de paiement.'], 402);
         }
 
         LiveService::message($live, null, '🛍️ ' . $user->name . ' vient d’acheter « ' . $listing->title . ' » !', 'vente', $listing->id);
+        $panier = \App\Support\AchatCarteLive::resumePanier($live, $user);
 
         return response()->json([
             'ok' => true,
-            'message' => '✅ Acheté ! ' . \App\Support\TableauDeBord::euros((float) $r['transaction']->amount) . ' payés avec ta carte.',
+            'message' => '✅ À toi ! Panier du live : ' . $panier['nb'] . ' article' . ($panier['nb'] > 1 ? 's' : '') . ' · ' . $panier['total_texte']
+                . '. Payé en une fois à la fin du live.',
             'commande_url' => route('account.transactions.show', $r['transaction'], absolute: false),
         ]);
     }

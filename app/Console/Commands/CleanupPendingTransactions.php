@@ -15,6 +15,8 @@ class CleanupPendingTransactions extends Command
     public function handle(): void
     {
         $transactions = Transaction::where('status', 'pending')
+            // Panier du live : payé à la fin du live (filet de sécurité dédié).
+            ->where(fn ($q) => $q->whereNull('panier_live')->orWhere('panier_live', '!=', 'en_attente'))
             ->where('created_at', '<', Carbon::now()->subHours(2))
             ->get();
 

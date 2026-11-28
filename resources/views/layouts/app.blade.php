@@ -193,8 +193,38 @@ html { -webkit-tap-highlight-color: transparent; }
     pointer-events: none;
     transform: translateY(0);
 }
-#swp-tirer.retour { transition: transform .25s ease, opacity .25s ease; }
-#swp-tirer.tourne svg { animation: swp-tourne .7s linear infinite; }
+#swp-tirer .swp-tirer-anneau { position: absolute; inset: 0; color: #0d9488; }
+#swp-tirer .swp-tirer-anneau circle { transition: stroke-dashoffset .05s linear; }
+#swp-tirer .swp-tirer-fleche { transition: transform .05s linear; }
+#swp-tirer.pret { background: #0d9488; color: #fff; }
+#swp-tirer.pret .swp-tirer-anneau { color: #0d9488; }
+#swp-tirer.retour { transition: transform .25s ease, opacity .25s ease, background-color .2s; }
+#swp-tirer.tourne .swp-tirer-fleche { animation: swp-tourne .7s linear infinite; }
+/* Pas de connexion : petit bandeau sous l'entête (resources/js/app.js). */
+#swp-hors-ligne {
+    position: fixed;
+    left: 50%;
+    top: calc(var(--swp-entete, 64px) + 8px);
+    z-index: 9990;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: #111827;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    box-shadow: 0 10px 30px -8px rgba(15, 23, 42, .45);
+    animation: swp-hors-ligne-arrive .25s cubic-bezier(.2,.9,.3,1);
+}
+#swp-hors-ligne[hidden] { display: none; }
+#swp-hors-ligne svg { flex-shrink: 0; color: #5eead4; }
+@keyframes swp-hors-ligne-arrive { from { opacity: 0; transform: translate(-50%, -8px); } }
 @keyframes swp-tourne { to { transform: rotate(360deg); } }
 html:has([data-tirer-rafraichir]), html:has([data-tirer-rafraichir]) body { overscroll-behavior-y: contain; }
 /* ÉCRANS QUI GLISSENT (téléphone) : une page ouverte arrive par la droite,
@@ -878,7 +908,7 @@ document.addEventListener('turbo:load', function () {
     @endif
 
     {{-- Listes : « tirer vers le bas pour rafraîchir » (resources/js/app.js). --}}
-    @if(request()->routeIs('home', 'search', 'account.messages.index', 'account.favorites.*', 'account.dashboard', 'profiles.show', 'account.transactions.index', 'account.notifications*', 'dressings.top', 'catalog.*'))
+    @if(request()->routeIs('home', 'search', 'catalog.territoire', 'catalog.category', 'account.messages.index', 'account.favorites.index', 'account.dashboard', 'account.recommendations', 'account.followed-sellers.index', 'profiles.show', 'account.transactions.index', 'account.notifications.index', 'dressings.top', 'live.index'))
         <span data-tirer-rafraichir hidden></span>
     @endif
     <main>

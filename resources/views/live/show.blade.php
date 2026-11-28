@@ -64,6 +64,7 @@
          data-carte-confirmer="{{ auth()->check() ? route('live.enchere.carte.confirmer', [], false) : '' }}"
          data-remise-url="{{ auth()->check() ? route('live.remise', $live, false) : '' }}"
          data-cadeau-base="{{ url('/live/' . $live->id . '/cadeaux') }}"
+         data-achat-base="{{ url('/live/' . $live->id . '/acheter') }}"
          data-conditions-url="{{ auth()->check() ? route('live.enchere.conditions', [], false) : '' }}"
          data-connexion-url="{{ route('login') }}"
          data-moi="{{ auth()->user()?->name }}"
@@ -447,6 +448,22 @@
             </form>
         </div>
     @endif
+
+    {{-- ACHAT EN UN GESTE : confirmation avec le détail du prix --}}
+    <div data-feuille-achat class="fixed inset-0 z-[86] hidden" role="dialog" aria-modal="true" aria-label="Acheter en un geste">
+        <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
+        <div class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white p-5 text-gray-900" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
+            <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
+            <p class="text-center text-lg font-extrabold">🛍️ Acheter en un geste</p>
+            <p data-achat-titre class="mt-1 truncate text-center text-sm font-semibold text-gray-500"></p>
+            <dl data-achat-lignes class="mt-4 space-y-1.5 text-sm"></dl>
+            <div class="mt-3 flex items-center justify-between border-t border-gray-100 pt-3 text-lg font-black"><span>Total</span><span data-achat-total></span></div>
+            <p class="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-sm text-gray-700">💳 Payé avec <b data-achat-carte></b><br><span data-achat-remise></span></p>
+            <p data-achat-erreur class="mt-3 hidden rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"></p>
+            <button type="button" data-achat-payer class="mt-4 w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98] disabled:opacity-60"></button>
+            <button type="button" data-fermer class="mt-2 w-full rounded-full bg-gray-100 py-3 text-sm font-bold">Annuler</button>
+        </div>
+    </div>
 
     <div data-feuille-regle class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-label="Règle des enchères">
         <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
@@ -1164,6 +1181,63 @@
             ? p.nb + ' pré-enchère' + (p.nb > 1 ? 's' : '') + ' · max ' + p.max_texte + (p.moi ? ' · la tienne : ' + euros(p.moi) : '')
             : 'L’enchère n’a pas encore commencé';
     }
+
+    // --- ACHAT EN UN GESTE (carte enregistrée) ---------------------------------
+    var feuilleAchat = $e('[data-feuille-achat]'), achatId = null, formAchatEnCours = null;
+    if (feuilleAchat) feuilleAchat.querySelectorAll('[data-fermer]').forEach(function (b) { b.addEventListener('click', function () { fermer(feuilleAchat); }); });
+    // Tous les boutons « Acheter » du live (article à l'écran et liste des articles).
+    racine.addEventListener('submit', function (ev) {
+        var f = ev.target;
+        if (!f.action || f.action.indexOf(racine.dataset.achatBase + '/') === -1 || f.dataset.classique) return;
+        ev.preventDefault();
+        if (!racine.dataset.moi) { location.href = racine.dataset.connexionUrl; return; }
+        var id = f.action.split('/').pop();
+        formAchatEnCours = f;
+        ouvrirAchat(id);
+    }, true);
+    function paiementClassique() {
+        // Pas de carte enregistrée (ou remise en main propre impossible) : page de paiement habituelle.
+        if (!formAchatEnCours) return;
+        formAchatEnCours.dataset.classique = '1';
+        HTMLFormElement.prototype.submit.call(formAchatEnCours);
+    }
+    function ouvrirAchat(id) {
+        achatId = id;
+        poster(racine.dataset.achatBase + '/' + id + '/devis').then(function (r) { return r.json(); }).then(function (j) {
+            if (!j.ok) {
+                if (j.raison === 'remise') { refusEnchere = 'remise'; avecRegle(function () { ouvrirAchat(id); }); return; }
+                if (j.raison === 'carte') { paiementClassique(); return; }
+                if (j.message) { bulle(j.message); return; }
+                paiementClassique(); return;
+            }
+            $e('[data-achat-titre]').textContent = j.titre;
+            $e('[data-achat-lignes]').innerHTML = j.lignes.map(function (l) {
+                return '<div class="flex justify-between"><dt class="text-gray-600">' + echapper(l[0]) + '</dt><dd class="font-bold">' + echapper(l[1]) + '</dd></div>';
+            }).join('');
+            $e('[data-achat-total]').textContent = j.total_texte;
+            $e('[data-achat-carte]').textContent = j.carte;
+            $e('[data-achat-remise]').textContent = j.remise || '';
+            $e('[data-achat-erreur]').classList.add('hidden');
+            var payer = $e('[data-achat-payer]');
+            payer.disabled = false; payer.textContent = 'Payer ' + j.total_texte;
+            ouvrir(feuilleAchat);
+        }).catch(function () { paiementClassique(); });
+    }
+    var bPayer = $e('[data-achat-payer]');
+    if (bPayer) bPayer.addEventListener('click', function () {
+        if (!achatId) return;
+        bPayer.disabled = true; bPayer.textContent = 'Paiement en cours…';
+        poster(racine.dataset.achatBase + '/' + achatId + '/carte').then(function (r) { return r.json(); }).then(function (j) {
+            if (j.ok) {
+                fermer(feuilleAchat); confettis(); if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+                bulle(j.message);
+                setTimeout(rafraichir, 200);
+                return;
+            }
+            if (j.paiement_url) { bulle(j.message); setTimeout(function () { location.href = j.paiement_url; }, 900); return; }
+            var e = $e('[data-achat-erreur]'); e.textContent = j.message || 'Achat impossible.'; e.classList.remove('hidden');
+        }).catch(function () { var e = $e('[data-achat-erreur]'); e.textContent = 'Pas de connexion, réessaie.'; e.classList.remove('hidden'); bPayer.disabled = false; });
+    });
 
     // --- CADEAUX GRATUITS -----------------------------------------------------
     var blocCadeau = $e('[data-cadeau]'), cadeau = null, finCadeau = 0, cadeauFete = {};

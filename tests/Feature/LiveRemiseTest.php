@@ -257,4 +257,61 @@ class LiveRemiseTest extends TestCase
             ->filterTable('origine', 'normale')
             ->assertCanNotSeeTableRecords([$t]);
     }
+
+    public function test_achat_en_un_geste_avec_la_carte(): void
+    {
+        $this->live->forceFill(['remise_rdv_lieu' => 'Parking du port', 'remise_rdv_quand' => 'Samedi 10h'])->save();
+        $kevin = $this->acheteur();
+        $robe = $this->article('Robe');
+        $this->live->articles()->updateExistingPivot($robe->id, ['mode' => 'fixe']);
+
+        // Remise pas encore choisie : on la demande d'abord.
+        $this->actingAs($kevin)->postJson(route('live.achat.devis', [$this->live, $robe]))->assertOk()->assertJsonPath('raison', 'remise');
+        LiveRemise::choisir($this->live, $kevin, ['mode' => 'rdv']);
+
+        // Détail : 30 € + 3 € de protection = 33 €.
+        $this->actingAs($kevin)->postJson(route('live.achat.devis', [$this->live, $robe]))->assertOk()
+            ->assertJsonPath('total_texte', '33,00 €')->assertJsonPath('carte', 'Visa ••4242');
+
+        $this->actingAs($kevin)->postJson(route('live.achat.carte', [$this->live, $robe]))->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame([3300], $this->banque->debits);
+        $t = Transaction::where('listing_id', $robe->id)->sole();
+        $this->assertSame('paid', $t->status);
+        $this->assertSame('live', $t->origine);
+        $this->assertEquals(30.00, (float) $t->seller_amount);
+        $this->assertSame('sold', $robe->fresh()->status);
+
+        // Déjà vendu : refusé.
+        $this->actingAs($this->acheteur('Sarah'))->postJson(route('live.achat.carte', [$this->live, $robe]))->assertStatus(409);
+    }
+
+    public function test_achat_en_un_geste_banque_refuse_et_articles_aux_encheres(): void
+    {
+        $kevin = $this->acheteur();
+        $sac = $this->article('Sac'); // en mode enchère
+        $this->actingAs($kevin)->postJson(route('live.achat.carte', [$this->live, $sac]))->assertStatus(409);
+
+        $robe = $this->article('Robe');
+        $this->live->articles()->updateExistingPivot($robe->id, ['mode' => 'fixe']);
+        $this->banque = new class extends \App\Services\StripePaymentIntentService
+        {
+            public function debiterHorsSession(int $amountCents, string $customerId, string $paymentMethodId, array $metadata, ?string $email = null): array
+            {
+                return ['ok' => false, 'pi' => null, 'raison' => 'authentication_required'];
+            }
+        };
+        $this->app->instance(\App\Services\StripePaymentIntentService::class, $this->banque);
+
+        // La banque demande une validation : rien débité, article réservé, page de paiement.
+        $this->actingAs($kevin)->postJson(route('live.achat.carte', [$this->live, $robe]))->assertStatus(402)
+            ->assertJsonPath('paiement_url', route('checkout.show', $robe, absolute: false));
+        $this->assertSame('published', $robe->fresh()->status);
+        $this->assertTrue(\App\Support\LiveService::reservePourUnAutre($robe, $this->acheteur('Zoe')));
+
+        // Sans carte : on passe par la page de paiement habituelle.
+        $sarah = User::create(['name' => 'Sarah', 'email' => 'sarah2@ex.com', 'password' => bcrypt('x'), 'territoire' => 'La Réunion']);
+        $jupe = $this->article('Jupe');
+        $this->live->articles()->updateExistingPivot($jupe->id, ['mode' => 'fixe']);
+        $this->actingAs($sarah)->postJson(route('live.achat.devis', [$this->live, $jupe]))->assertJsonPath('raison', 'carte');
+    }
 }

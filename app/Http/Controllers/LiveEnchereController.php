@@ -80,6 +80,62 @@ class LiveEnchereController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Achat en un geste : le détail du prix avant de confirmer. */
+    public function devisAchat(Request $request, LiveSession $live, Listing $listing)
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+        $this->articleAchetable($live, $listing);
+
+        return response()->json(\App\Support\AchatCarteLive::devis($live, $listing, $user));
+    }
+
+    /**
+     * Achat en un geste : l'article est réservé puis payé avec la carte
+     * enregistrée. Si la banque refuse, l'acheteur garde sa réservation et
+     * paie sur la page de paiement habituelle.
+     */
+    public function acheterCarte(Request $request, LiveSession $live, Listing $listing)
+    {
+        $user = $request->user();
+        abort_unless($user, 401);
+        $this->articleAchetable($live, $listing);
+
+        if (! LiveService::reserver($live, $listing, $user)) {
+            return response()->json(['ok' => false, 'message' => $listing->fresh()->status === 'sold'
+                ? 'Trop tard, cet article vient d’être vendu 😔'
+                : 'Quelqu’un est déjà en train de l’acheter. S’il ne finalise pas, il sera de nouveau disponible dans quelques minutes.'], 409);
+        }
+
+        $r = \App\Support\AchatCarteLive::debiter($live, $listing, $user, (int) round((float) $listing->price * 100), 'live');
+        if (! $r['transaction']) {
+            // Rien n'a été débité : on passe par la page de paiement (l'article reste réservé).
+            $request->session()->put('live_retour', $live->id);
+
+            return response()->json(['ok' => false, 'raison' => $r['raison'], 'paiement_url' => route('checkout.show', $listing, absolute: false),
+                'message' => 'Ta banque demande une vérification : on passe par la page de paiement.'], 402);
+        }
+
+        LiveService::message($live, null, '🛍️ ' . $user->name . ' vient d’acheter « ' . $listing->title . ' » !', 'vente', $listing->id);
+
+        return response()->json([
+            'ok' => true,
+            'message' => '✅ Acheté ! ' . \App\Support\TableauDeBord::euros((float) $r['transaction']->amount) . ' payés avec ta carte.',
+            'commande_url' => route('account.transactions.show', $r['transaction'], absolute: false),
+        ]);
+    }
+
+    private function articleAchetable(LiveSession $live, Listing $listing): void
+    {
+        abort_unless($live->enDirect(), 409, 'Le live n’est pas en direct.');
+        abort_if($live->estVendeur(request()->user()), 403);
+        abort_unless($live->articlesVisibles()->whereKey($listing->id)->exists() || (int) $live->article_epingle_id === (int) $listing->id, 404);
+        abort_unless($listing->status === 'published' && (float) $listing->price > 0, 409, 'Article indisponible.');
+        // Article mis aux enchères : il s'achète par enchère, pas au prix fixe.
+        $mode = $live->articles()->whereKey($listing->id)->first()?->pivot?->mode;
+        abort_if($mode === 'enchere', 409, 'Cet article est vendu aux enchères.');
+    }
+
     /** Acheteur : comment il récupère ses articles gagnés dans ce live. */
     public function remise(Request $request, LiveSession $live)
     {

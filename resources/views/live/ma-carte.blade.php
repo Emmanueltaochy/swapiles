@@ -8,7 +8,7 @@
 <section class="mx-auto max-w-lg px-4 py-8">
     <a href="{{ route('live.index') }}" class="text-sm font-bold text-teal-700">← Les lives</a>
     <h1 class="mt-3 text-2xl font-black text-gray-900 sm:text-3xl">💳 Ma carte pour les lives</h1>
-    <p class="mt-1 text-gray-600">Enregistre ta carte une fois : pendant les lives, tu enchéris d’un geste, sans ressaisir quoi que ce soit.</p>
+    <p class="mt-1 text-gray-600">Enregistre ta carte une fois : pendant les lives, tu achètes et tu enchéris d’un geste, sans ressaisir quoi que ce soit.</p>
 
     @include('live.partials.compte-a-rebours', ['classe' => 'mt-6 rounded-3xl bg-teal-950 p-5', 'clair' => false])
 

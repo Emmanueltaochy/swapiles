@@ -226,6 +226,8 @@ Route::prefix('live')->middleware(\App\Http\Middleware\LiveVisible::class)->name
         Route::post('/{live}/articles/{listing}/pre-enchere', [\App\Http\Controllers\LiveEnchereController::class, 'preEncherir'])->middleware('throttle:20,1,live-enchere-pre')->name('enchere.pre');
         Route::post('/{live}/cadeaux', [\App\Http\Controllers\LiveCadeauController::class, 'lancer'])->middleware('throttle:10,1,live-cadeau-lancer')->name('cadeau.lancer');
         Route::post('/{live}/cadeaux/{cadeau}/participer', [\App\Http\Controllers\LiveCadeauController::class, 'participer'])->middleware('throttle:20,1,live-cadeau-participer')->name('cadeau.participer');
+        Route::post('/{live}/acheter/{listing}/devis', [\App\Http\Controllers\LiveEnchereController::class, 'devisAchat'])->middleware('throttle:30,1,live-achat-devis')->name('achat.devis');
+        Route::post('/{live}/acheter/{listing}/carte', [\App\Http\Controllers\LiveEnchereController::class, 'acheterCarte'])->middleware('throttle:10,1,live-achat-carte')->name('achat.carte');
         Route::post('/{live}/remise', [\App\Http\Controllers\LiveEnchereController::class, 'remise'])->middleware('throttle:20,1,live-remise')->name('remise');
         Route::post('/{live}/remise/reglages', [\App\Http\Controllers\LiveEnchereController::class, 'remiseReglages'])->name('remise.reglages');
         Route::post('/encheres/conditions', [\App\Http\Controllers\LiveEnchereController::class, 'conditions'])->name('enchere.conditions');

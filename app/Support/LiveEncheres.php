@@ -268,107 +268,21 @@ class LiveEncheres
      */
     public static function debiterGagnant(LiveEnchere $e, User $gagnant, Listing $article): ?Transaction
     {
-        if (! self::carteObligatoire() || blank($gagnant->encheres_carte_pm) || blank($gagnant->stripe_customer_id)) {
+        if (! self::carteObligatoire()) {
             $e->forceFill(['debit_echec' => 'pas_de_carte'])->save();
 
             return null;
         }
-        // Remise choisie par l'acheteur pour ce live (rendez-vous, point relais, livraison).
-        $live = $e->live;
-        $remise = LiveRemise::configuree($live) ? LiveRemise::pourVente($live, $gagnant) : null;
-        if (LiveRemise::configuree($live) && ! $remise) {
-            $e->forceFill(['debit_echec' => 'pas_de_remise'])->save();
+        $r = AchatCarteLive::debiter($e->live, $article, $gagnant, (int) $e->prix_gagnant, 'enchere', ['live_enchere_id' => $e->id]);
+        if (! $r['transaction']) {
+            $codes = ['carte' => 'pas_de_carte', 'remise' => 'pas_de_remise', 'main_propre' => 'pas_main_propre'];
+            $e->forceFill(['debit_echec' => $codes[$r['raison']] ?? $r['raison']])->save();
 
             return null;
         }
-        // Sans réglage du vendeur : remise en main propre au lieu de l'annonce.
-        if (! $remise && ! ($article->allows_hand_delivery ?? true)) {
-            $e->forceFill(['debit_echec' => 'pas_main_propre'])->save();
+        $e->forceFill(['statut' => 'payee', 'transaction_id' => $r['transaction']->id, 'debit_echec' => null])->save();
 
-            return null;
-        }
-
-        $vendeurPro = ComptePro::annonceDePro($article) ? $article->user : null;
-        $itemEuros = round((int) $e->prix_gagnant / 100, 2);
-        $livraison = $remise['livraison'] ?? 0.0;
-        $relais = $remise['relais'] ?? 0.0;
-        $pricing = $vendeurPro
-            ? OrderPricing::proFromEuros($itemEuros, $livraison, $relais, ComptePro::taux($vendeurPro), (bool) ($remise['au_vendeur'] ?? false))
-            : OrderPricing::fromEuros($itemEuros, $livraison, $relais);
-        if (! $vendeurPro && ($remise['au_vendeur'] ?? false)) {
-            $pricing = $pricing->livraisonAuVendeur();
-        }
-        if (! $vendeurPro && ParrainageService::protectionOfferte($gagnant)) {
-            $pricing = $pricing->sansProtection();
-        }
-        $boutique = ! $remise && $vendeurPro && ComptePro::retraitBoutique($vendeurPro);
-
-        $transaction = Transaction::create([
-            'listing_id' => $article->id,
-            'seller_id' => $article->user_id,
-            'buyer_id' => $gagnant->id,
-            'amount' => $pricing->aPayerEuros(),
-            'commission' => $pricing->commissionEuros(),
-            'platform_commission' => $pricing->commissionEuros(),
-            'vendeur_pro' => $vendeurPro !== null,
-            'code_retrait' => $boutique ? ComptePro::codeRetrait() : null,
-            'buyer_protection_fee' => $pricing->protectionEuros(),
-            'protection_offerte' => $pricing->protectionOfferteEuros(),
-            'credit_utilise' => 0,
-            'shipping_fee' => $pricing->shippingEuros(),
-            'relay_fee' => $pricing->relayFeeEuros(),
-            'relay_merchant_fee' => $remise['relais_commercant'] ?? 0,
-            'seller_amount' => $pricing->sellerEuros(),
-            'currency' => 'EUR',
-            'payment_method' => 'cb',
-            'shipping_status' => 'pending',
-            'status' => 'pending',
-            'origine' => 'enchere',
-            'live_session_id' => $e->live_session_id,
-        ] + ($remise['champs'] ?? [
-            'delivery_method' => 'hand_delivery',
-            'hand_delivery_location' => $boutique ? $vendeurPro->pro_adresse : ($article->hand_delivery_location ?: $article->location_address),
-        ]));
-
-        $resultat = app(StripePaymentIntentService::class)->debiterHorsSession(
-            $pricing->aPayerCents(),
-            $gagnant->stripe_customer_id,
-            $gagnant->encheres_carte_pm,
-            [
-                'transaction_id' => $transaction->id,
-                'listing_id' => $article->id,
-                'seller_id' => $article->user_id,
-                'buyer_id' => $gagnant->id,
-                'delivery_method' => $transaction->delivery_method,
-                'live_enchere_id' => $e->id,
-            ],
-            $gagnant->email,
-        );
-
-        if (! $resultat['ok']) {
-            $transaction->update(['status' => 'cancelled']);
-            $e->forceFill(['debit_echec' => mb_substr((string) $resultat['raison'], 0, 60)])->save();
-
-            return null;
-        }
-
-        $transaction->update(['stripe_payment_intent_id' => $resultat['pi']]);
-        TransactionPayment::marquerPaye(collect([$transaction->fresh()]));
-        DB::table('live_reservations')->where('listing_id', $article->id)->where('expire_at', '>', now())->update(['expire_at' => now()]);
-        $e->forceFill(['statut' => 'payee', 'transaction_id' => $transaction->id, 'debit_echec' => null])->save();
-
-        try {
-            AdminEvent::notify(
-                'Nouvelle vente validée (enchère live)',
-                'Vente de ' . TableauDeBord::euros((float) $transaction->amount) . ' : ' . $article->title,
-                route('account.transactions.show', $transaction),
-                'sale_completed'
-            );
-        } catch (\Throwable $ex) {
-            report($ex);
-        }
-
-        return $transaction->fresh();
+        return $r['transaction'];
     }
 
     // --- Spectateurs ---------------------------------------------------------------

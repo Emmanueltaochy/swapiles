@@ -229,6 +229,7 @@ Route::prefix('live')->middleware(\App\Http\Middleware\LiveVisible::class)->name
         Route::post('/{live}/remise', [\App\Http\Controllers\LiveEnchereController::class, 'remise'])->middleware('throttle:20,1,live-remise')->name('remise');
         Route::post('/{live}/remise/reglages', [\App\Http\Controllers\LiveEnchereController::class, 'remiseReglages'])->name('remise.reglages');
         Route::post('/encheres/conditions', [\App\Http\Controllers\LiveEnchereController::class, 'conditions'])->name('enchere.conditions');
+        Route::get('/ma-carte', fn () => view('live.ma-carte'))->name('carte');
         Route::post('/encheres/carte/preparer', [\App\Http\Controllers\LiveEnchereController::class, 'cartePreparer'])->middleware('throttle:10,1,live-enchere-carte-preparer')->name('enchere.carte.preparer');
         Route::post('/encheres/carte/confirmer', [\App\Http\Controllers\LiveEnchereController::class, 'carteConfirmer'])->middleware('throttle:10,1,live-enchere-carte-confirmer')->name('enchere.carte.confirmer');
     });

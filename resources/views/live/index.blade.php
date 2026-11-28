@@ -20,6 +20,11 @@
         @endif
     </div>
 
+    @if(\App\Support\LancementLive::avant())
+        @include('live.partials.compte-a-rebours', ['classe' => 'mt-6 rounded-3xl bg-gradient-to-br from-teal-950 to-teal-800 p-5'])
+        @include('live.partials.prepare-toi', ['classe' => 'mt-4'])
+    @endif
+
     {{-- Onglets : lives des particuliers / des pros --}}
     <nav class="mt-6 grid grid-cols-2 rounded-2xl bg-gray-100 p-1" aria-label="Type de vendeurs">
         @foreach(['particuliers' => '👗 Particuliers', 'pros' => '🏪 Pros'] as $cle => $libelle)

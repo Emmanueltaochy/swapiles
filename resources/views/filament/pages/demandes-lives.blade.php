@@ -2,6 +2,21 @@
     @php $libelles = \App\Support\InteretLive::CHOIX; @endphp
 
     <x-filament::section>
+        <x-slot name="heading">🚀 Lancement officiel des lives</x-slot>
+        <x-slot name="description">Choisis la date du lancement : un grand compte à rebours s’affiche sur « Vendre en live » et « Voir les lives », les acheteurs sont invités à enregistrer leur carte, et les vendeurs programment leurs lives à partir de cette date (toi et les testeurs pouvez toujours faire des essais en direct).</x-slot>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;">
+            <input type="datetime-local" wire:model="lancement" style="border:1px solid rgba(148,163,184,.5);border-radius:.6rem;padding:.5rem .7rem;background:transparent;">
+            <x-filament::button wire:click="enregistrerLancement">Enregistrer la date</x-filament::button>
+            @if(\App\Support\LancementLive::date())
+                <x-filament::button color="gray" wire:click="retirerLancement" wire:confirm="Retirer le compte à rebours ?">Retirer</x-filament::button>
+            @endif
+        </div>
+        @if(\App\Support\LancementLive::date())
+            <p style="margin-top:.6rem;font-size:.9rem;">{{ \App\Support\LancementLive::avant() ? '⏳ Lancement prévu ' : '✅ Lancé depuis ' }}{{ \App\Support\LancementLive::texte() }} (heure de La Réunion).</p>
+        @endif
+    </x-filament::section>
+
+    <x-filament::section>
         <x-slot name="heading">📊 Sondage « Aimeriez-vous faire du live shopping ? »</x-slot>
         <x-slot name="description">{{ $total }} réponse(s) · {{ $autorises }} membre(s) autorisé(s) à faire des lives. Affiché sur l’accueil et dans « Mon compte ».</x-slot>
         <div style="display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">

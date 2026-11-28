@@ -63,6 +63,13 @@ class LiveController extends Controller
         ], [
             'articles.required' => 'Choisissez au moins un article à présenter.',
         ]);
+        // Avant le lancement officiel : les lives se programment à partir de la date de lancement.
+        if (\App\Support\LancementLive::avant() && ! \App\Support\LancementLive::peutDemarrer($request->user())) {
+            $debut = filled($data['debut_prevu_at'] ?? null) ? \Illuminate\Support\Carbon::parse($data['debut_prevu_at'], \App\Support\LancementLive::FUSEAU) : null;
+            if (! $debut || $debut->lt(\App\Support\LancementLive::date())) {
+                return back()->withInput()->withErrors(['debut_prevu_at' => 'Les lives commencent ' . \App\Support\LancementLive::texte() . ' : choisis une date à partir de là.']);
+            }
+        }
 
         $live = LiveSession::create([
             'user_id' => $request->user()->id,
@@ -140,6 +147,9 @@ class LiveController extends Controller
     {
         $this->vendeurSeulement($request, $live);
         abort_if($live->statut === 'termine', 403);
+        if (! \App\Support\LancementLive::peutDemarrer($request->user())) {
+            return back()->with('status', 'Les lives commencent ' . \App\Support\LancementLive::texte() . ' 🚀 Ton live est bien programmé : tu pourras le lancer à partir de là.');
+        }
 
         $premiereFois = $live->statut === 'programme';
         $live->update(['statut' => 'en_direct', 'demarre_at' => $live->demarre_at ?? now()]);

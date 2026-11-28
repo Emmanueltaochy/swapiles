@@ -27,6 +27,26 @@ class DemandesLives extends Page
     /** Choix affiché dans la liste « qui a voté quoi » (null = tous). */
     public ?string $filtre = null;
 
+    /** Date du lancement officiel des lives (heure de La Réunion), au format du champ. */
+    public ?string $lancement = null;
+
+    public function mount(): void
+    {
+        $this->lancement = \App\Support\LancementLive::date()?->copy()->setTimezone(\App\Support\LancementLive::FUSEAU)->format('Y-m-d\\TH:i');
+    }
+
+    public function enregistrerLancement(): void
+    {
+        \App\Support\LancementLive::fixer($this->lancement ?: null);
+        Notification::make()->title($this->lancement ? 'Lancement fixé : ' . \App\Support\LancementLive::texte() . ' 🚀' : 'Compte à rebours retiré')->success()->send();
+    }
+
+    public function retirerLancement(): void
+    {
+        $this->lancement = null;
+        $this->enregistrerLancement();
+    }
+
     public function filtrer(?string $choix): void
     {
         $this->filtre = $choix !== null && array_key_exists($choix, InteretLive::CHOIX) && $this->filtre !== $choix ? $choix : null;

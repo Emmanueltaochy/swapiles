@@ -58,6 +58,7 @@
                 {!! $cta('inline-flex w-full items-center justify-center rounded-2xl bg-white px-7 py-4 text-base font-extrabold text-teal-900 shadow-xl hover:bg-teal-50 sm:w-auto sm:whitespace-nowrap') !!}
                 <a href="#comment" class="w-full rounded-2xl border border-white/30 px-7 py-4 text-center font-bold text-white hover:bg-white/10 sm:w-auto">Comment ça marche</a>
             </div>
+            @include('live.partials.compte-a-rebours', ['classe' => 'mt-8'])
             <p class="mt-4 text-sm text-teal-100/80">Particuliers : 0 € de commission · Pros : {{ str_replace('.', ',', $tauxPro) }} % seulement sur les ventes</p>
         </div>
 
@@ -106,6 +107,14 @@
         <div><p class="text-2xl font-black text-teal-700 sm:text-3xl">{{ $nb($membres) }}</p><p class="text-xs font-semibold text-gray-500 sm:text-sm">membres sur Swap’Îles</p></div>
         <div><p class="text-2xl font-black text-teal-700 sm:text-3xl">{{ $nb($annonces) }}</p><p class="text-xs font-semibold text-gray-500 sm:text-sm">articles en vente</p></div>
         <div><p class="text-2xl font-black text-teal-700 sm:text-3xl">0 €</p><p class="text-xs font-semibold text-gray-500 sm:text-sm">pour lancer un live</p></div>
+    </div>
+</section>
+
+{{-- Acheteurs : être prêt le jour J --}}
+<section class="bg-white">
+    <div class="mx-auto max-w-3xl px-4 pb-4 pt-8">
+        <p class="mb-2 text-center text-sm font-extrabold uppercase tracking-wider text-gray-500">Tu viens pour acheter ?</p>
+        @include('live.partials.prepare-toi')
     </div>
 </section>
 

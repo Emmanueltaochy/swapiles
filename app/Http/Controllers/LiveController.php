@@ -31,6 +31,7 @@ class LiveController extends Controller
     public function create(Request $request)
     {
         return view('live.create', [
+            'encheresOk' => \App\Support\LiveAcces::encheres($request->user()),
             'articles' => Listing::where('user_id', $request->user()->id)
                 ->whereIn('status', ['published', \App\Support\ExclusiviteLive::STATUT])
                 ->with('images')->latest()->get(),
@@ -56,10 +57,19 @@ class LiveController extends Controller
             'titre' => $data['titre'],
             'description' => $data['description'] ?? null,
             'debut_prevu_at' => $data['debut_prevu_at'] ?? null,
-        ] + \App\Http\Controllers\LiveEnchereController::reglagesRemise($request));
+        ] + (\App\Support\LiveAcces::encheres($request->user()) ? \App\Http\Controllers\LiveEnchereController::reglagesRemise($request) : []));
 
+        // Mode de vente : tout à prix fixe, tout aux enchères, ou au choix par article.
+        $encheres = \App\Support\LiveAcces::encheres($request->user());
+        $modeVente = $encheres ? $request->input('mode_vente', 'fixe') : 'fixe';
+        $modes = (array) $request->input('modes', []);
         foreach (array_values($data['articles']) as $i => $id) {
-            $live->articles()->attach($id, ['ordre' => $i]);
+            $mode = match ($modeVente) {
+                'enchere' => 'enchere',
+                'mixte' => ($modes[$id] ?? 'fixe') === 'enchere' ? 'enchere' : 'fixe',
+                default => 'fixe',
+            };
+            $live->articles()->attach($id, ['ordre' => $i, 'mode' => $mode]);
         }
 
         return redirect()->route('live.show', $live)->with('status', 'Live créé. Appuyez sur « Démarrer » quand vous êtes prêt.');

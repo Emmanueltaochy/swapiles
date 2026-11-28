@@ -12,9 +12,15 @@
 
     <div class="rounded-xl bg-gray-50 p-3">
         <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="remise_rdv" value="1" @checked($rdv) class="h-5 w-5 rounded accent-teal-600"> 🤝 Rendez-vous (gratuit)</label>
-        <div class="mt-2 grid gap-2">
-            <input name="remise_rdv_lieu" maxlength="160" value="{{ old('remise_rdv_lieu', $l?->remise_rdv_lieu) }}" placeholder="Lieu : ex. parking du port de Saint-Pierre" aria-label="Lieu du rendez-vous" class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
-            <input name="remise_rdv_quand" maxlength="120" value="{{ old('remise_rdv_quand', $l?->remise_rdv_quand) }}" placeholder="Quand : ex. samedi 10h-12h" aria-label="Jour et heure du rendez-vous" class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
+        <div class="mt-3 grid gap-3">
+            <div>
+                <label for="remise_rdv_lieu" class="mb-1 block text-xs font-extrabold uppercase tracking-wide text-gray-600">📍 Lieu du rendez-vous</label>
+                <input id="remise_rdv_lieu" name="remise_rdv_lieu" maxlength="160" value="{{ old('remise_rdv_lieu', $l?->remise_rdv_lieu) }}" placeholder="ex. parking du port de Saint-Pierre" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">
+            </div>
+            <div>
+                <label for="remise_rdv_quand" class="mb-1 block text-xs font-extrabold uppercase tracking-wide text-gray-600">🗓️ Jour et heure</label>
+                <input id="remise_rdv_quand" name="remise_rdv_quand" maxlength="120" value="{{ old('remise_rdv_quand', $l?->remise_rdv_quand) }}" placeholder="ex. samedi 10h-12h" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">
+            </div>
         </div>
         @error('remise_rdv_lieu')<p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
         @error('remise_rdv_quand')<p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
@@ -29,9 +35,15 @@
 
     <div class="rounded-xl bg-gray-50 p-3">
         <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="remise_livraison" value="1" @checked($livraison) class="h-5 w-5 rounded accent-teal-600"> 🚗 Je livre moi-même</label>
-        <div class="mt-2 grid grid-cols-[1fr_auto] items-center gap-2">
-            <input name="remise_livraison_zone" maxlength="120" value="{{ old('remise_livraison_zone', $l?->remise_livraison_zone) }}" placeholder="Zone : ex. tout le Sud" aria-label="Zone de livraison" class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm">
-            <label class="flex items-center gap-1 text-sm"><input name="remise_livraison_prix" type="number" min="0" max="100" step="0.5" value="{{ old('remise_livraison_prix', $l ? (float) $l->remise_livraison_prix : 0) }}" aria-label="Prix de la livraison" class="w-20 rounded-xl border border-gray-200 px-3 py-2.5 text-sm"> €</label>
+        <div class="mt-3 grid grid-cols-[1fr_6.5rem] gap-3">
+            <div>
+                <label for="remise_livraison_zone" class="mb-1 block text-xs font-extrabold uppercase tracking-wide text-gray-600">🗺️ Zone livrée</label>
+                <input id="remise_livraison_zone" name="remise_livraison_zone" maxlength="120" value="{{ old('remise_livraison_zone', $l?->remise_livraison_zone) }}" placeholder="ex. tout le Sud" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">
+            </div>
+            <div>
+                <label for="remise_livraison_prix" class="mb-1 block text-xs font-extrabold uppercase tracking-wide text-gray-600">💶 Prix</label>
+                <div class="flex items-center gap-1"><input id="remise_livraison_prix" name="remise_livraison_prix" type="number" min="0" max="100" step="0.5" value="{{ old('remise_livraison_prix', $l ? (float) $l->remise_livraison_prix : 0) }}" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm"><span class="text-sm">€</span></div>
+            </div>
         </div>
         <p class="mt-1 text-xs text-gray-500">0 € = livraison offerte. Le prix est payé une seule fois par live, même si l’acheteur gagne plusieurs articles, et vous revient en entier.</p>
     </div>

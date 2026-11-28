@@ -25,6 +25,26 @@
             <textarea id="description" name="description" rows="2" maxlength="1000" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-base">{{ old('description') }}</textarea>
         </div>
 
+        @if($encheresOk)
+            {{-- Comment vendre pendant ce live : un choix clair, dès la création. --}}
+            <fieldset>
+                <legend class="mb-2 text-sm font-semibold text-gray-700">Comment vendez-vous pendant ce live ?</legend>
+                @php $modeVente = old('mode_vente', 'fixe'); @endphp
+                <div class="grid gap-2">
+                    @foreach([
+                        'fixe' => ['💶', 'Prix fixe', 'Chaque article à son prix : le premier qui achète l’emporte.'],
+                        'enchere' => ['🔨', 'Enchères', 'Vous lancez une enchère sur chaque article ; à la fin, vous acceptez la meilleure offre.'],
+                        'mixte' => ['🔀', 'Au choix, article par article', 'Certains à prix fixe, d’autres aux enchères : vous choisissez sous chaque article.'],
+                    ] as $valeur => [$icone, $titre, $aide])
+                        <label class="flex cursor-pointer gap-3 rounded-2xl border-2 border-gray-200 p-3 has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50">
+                            <input type="radio" name="mode_vente" value="{{ $valeur }}" @checked($modeVente === $valeur) class="mt-1 h-5 w-5 shrink-0 accent-teal-600">
+                            <span><span class="block font-extrabold">{{ $icone }} {{ $titre }}</span><span class="block text-xs text-gray-600">{{ $aide }}</span></span>
+                        </label>
+                    @endforeach
+                </div>
+            </fieldset>
+        @endif
+
         <fieldset>
             <legend class="mb-2 text-sm font-semibold text-gray-700">Articles à présenter <span class="text-red-600">*</span></legend>
             @error('articles')<p class="mb-2 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
@@ -44,6 +64,7 @@
             @else
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     @foreach($articles as $a)
+                        <div>
                         <label class="cursor-pointer">
                             <input type="checkbox" name="articles[]" value="{{ $a->id }}" class="peer sr-only" @checked(in_array($a->id, old('articles', [])) || $a->id === $ajoute)>
                             <span class="relative block overflow-hidden rounded-xl border-2 border-gray-100 bg-white peer-checked:border-teal-600 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-300">
@@ -55,12 +76,24 @@
                                 <span class="block px-2 pb-2 text-xs text-gray-500">{{ \App\Support\TableauDeBord::euros((float) $a->price) }}</span>
                             </span>
                         </label>
+                        @if($encheresOk)
+                            {{-- Mode « au choix » : prix fixe ou enchère, article par article. --}}
+                            <div data-mode-article class="mt-1.5 hidden grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 text-[11px] font-extrabold">
+                                <label class="cursor-pointer"><input type="radio" name="modes[{{ $a->id }}]" value="fixe" class="peer sr-only" @checked(old('modes.' . $a->id, 'fixe') === 'fixe')>
+                                    <span class="block rounded-lg py-1.5 text-center text-gray-500 peer-checked:bg-white peer-checked:text-gray-900 peer-checked:shadow">💶 Fixe</span></label>
+                                <label class="cursor-pointer"><input type="radio" name="modes[{{ $a->id }}]" value="enchere" class="peer sr-only" @checked(old('modes.' . $a->id) === 'enchere')>
+                                    <span class="block rounded-lg py-1.5 text-center text-gray-500 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:shadow">🔨 Enchère</span></label>
+                            </div>
+                        @endif
+                        </div>
                     @endforeach
                 </div>
             @endif
         </fieldset>
 
-        @include('live.partials.remise-reglages')
+        @if($encheresOk)
+            @include('live.partials.remise-reglages')
+        @endif
 
         <button class="w-full rounded-2xl bg-teal-700 px-6 py-4 font-extrabold text-white hover:bg-teal-800">Créer le live</button>
     </form>
@@ -93,5 +126,19 @@
             if (c) c.checked = true;
         });
     })();
+
+(function () {
+    var form = document.querySelector('form[action="{{ route('live.store') }}"]');
+    if (!form) return;
+    function maj() {
+        var mode = (form.querySelector('[name=mode_vente]:checked') || {}).value;
+        form.querySelectorAll('[data-mode-article]').forEach(function (b) {
+            b.classList.toggle('hidden', mode !== 'mixte');
+            b.classList.toggle('grid', mode === 'mixte');
+        });
+    }
+    form.querySelectorAll('[name=mode_vente]').forEach(function (r) { r.addEventListener('change', maj); });
+    maj();
+})();
 </script>
 @endsection

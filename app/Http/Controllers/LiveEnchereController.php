@@ -145,19 +145,48 @@ class LiveEnchereController extends Controller
     {
         $user = $request->user();
         abort_unless($user, 401);
-        abort_if(blank(env('STRIPE_KEY')) || blank(env('STRIPE_SECRET')), 503, 'Paiement indisponible pour le moment.');
+        if (blank(env('STRIPE_KEY')) || blank(env('STRIPE_SECRET'))) {
+            return $this->carteIndisponible('cles_absentes');
+        }
 
         $client = $stripe->resolveCustomerId($user);
-        abort_unless($client, 503, 'Paiement indisponible pour le moment.');
+        if (! $client) {
+            return $this->carteIndisponible('client');
+        }
 
         try {
             $si = $stripe->creerSetupIntent($client);
+        } catch (\Stripe\Exception\InvalidRequestException $e) {
+            // Client Stripe introuvable (créé en mode test, supprimé…) : on en recrée un.
+            if (($e->getStripeCode() ?? null) !== 'resource_missing') {
+                return $this->carteIndisponible('stripe_' . ($e->getStripeCode() ?: 'requete'), $e);
+            }
+            $user->forceFill(['stripe_customer_id' => null])->save();
+            try {
+                $client = $stripe->resolveCustomerId($user->fresh());
+                $si = $client ? $stripe->creerSetupIntent($client) : null;
+            } catch (\Throwable $e2) {
+                return $this->carteIndisponible('stripe_client', $e2);
+            }
+            if (! $si) {
+                return $this->carteIndisponible('client');
+            }
         } catch (\Throwable $e) {
-            report($e);
-            abort(503, 'Paiement indisponible pour le moment.');
+            return $this->carteIndisponible('stripe', $e);
         }
 
         return response()->json(['client_secret' => $si->client_secret, 'cle' => env('STRIPE_KEY')]);
+    }
+
+    /** Réponse « paiement indisponible », avec un code court (sans donnée personnelle) pour comprendre. */
+    private function carteIndisponible(string $code, ?\Throwable $e = null)
+    {
+        if ($e) {
+            report($e);
+        }
+        \Illuminate\Support\Facades\Log::warning('[encheres-carte] indisponible', ['code' => $code, 'message' => $e?->getMessage()]);
+
+        return response()->json(['ok' => false, 'code' => $code, 'message' => 'Le paiement est indisponible pour le moment. Réessaie dans un instant.'], 503);
     }
 
     /** La carte est enregistrée : on le vérifie chez Stripe, puis on la garde pour les enchères. */

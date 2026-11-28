@@ -202,4 +202,32 @@ class LiveRemiseTest extends TestCase
         // Le live affiche les points relais avant d'enchérir.
         $this->actingAs($kevin)->get(route('live.show', $this->live))->assertOk()->assertSee('Épicerie Chez Paul')->assertSee('Parking du port');
     }
+
+    public function test_creation_du_live_avec_mode_de_vente(): void
+    {
+        $this->vendeuse->forceFill(['live_autorise' => true])->save();
+        $a = Listing::create(['user_id' => $this->vendeuse->id, 'title' => 'Sac', 'description' => 'Description de test assez longue.',
+            'price' => 30, 'currency' => 'EUR', 'listing_type' => 'achat', 'status' => 'published', 'territoire' => 'La Réunion']);
+        $b = Listing::create(['user_id' => $this->vendeuse->id, 'title' => 'Robe', 'description' => 'Description de test assez longue.',
+            'price' => 20, 'currency' => 'EUR', 'listing_type' => 'achat', 'status' => 'published', 'territoire' => 'La Réunion']);
+
+        $this->actingAs($this->vendeuse)->get(route('live.create'))->assertOk()
+            ->assertSee('Comment vendez-vous pendant ce live ?')->assertSee('Lieu du rendez-vous')->assertSee('Jour et heure');
+
+        $this->actingAs($this->vendeuse)->post(route('live.store'), [
+            'titre' => 'Live du soir', 'articles' => [$a->id, $b->id],
+            'mode_vente' => 'mixte', 'modes' => [$a->id => 'enchere', $b->id => 'fixe'],
+            'remise_rdv' => '1', 'remise_rdv_lieu' => 'Parking du port', 'remise_rdv_quand' => 'Samedi 10h',
+        ])->assertRedirect();
+        $live = LiveSession::where('titre', 'Live du soir')->sole();
+        $modes = $live->articles()->get()->pluck('pivot.mode', 'id');
+        $this->assertSame('enchere', $modes[$a->id]);
+        $this->assertSame('fixe', $modes[$b->id]);
+        $this->assertSame('Parking du port', $live->remise_rdv_lieu);
+
+        $this->actingAs($this->vendeuse)->post(route('live.store'), [
+            'titre' => 'Tout aux enchères', 'articles' => [$a->id, $b->id], 'mode_vente' => 'enchere',
+        ])->assertRedirect();
+        $this->assertSame(['enchere'], LiveSession::where('titre', 'Tout aux enchères')->sole()->articles()->get()->pluck('pivot.mode')->unique()->values()->all());
+    }
 }

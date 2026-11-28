@@ -428,4 +428,12 @@ class LiveEncheresTest extends TestCase
             'listing_id' => $this->baskets->id, 'depart' => '10', 'pas' => 200, 'duree' => 30,
         ])->assertOk();
     }
+
+    public function test_carte_indisponible_renvoie_un_code_clair(): void
+    {
+        $kevin = $this->membre('kevin2@ex.com', 'Kevin', false);
+        // Sans clés Stripe (tests) : réponse 503 avec un code court, sans donnée personnelle.
+        $this->actingAs($kevin)->postJson(route('live.enchere.carte.preparer'))
+            ->assertStatus(503)->assertJsonPath('code', 'cles_absentes');
+    }
 }

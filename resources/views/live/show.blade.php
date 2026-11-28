@@ -505,7 +505,7 @@
                 <ul class="divide-y divide-gray-100">
                     @foreach($live->articles as $a)
                         @php $vendu = $a->status === 'sold'; $visible = (bool) $a->pivot->visible; @endphp
-                        <li class="flex items-center gap-3 py-2.5">
+                        <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
                             <img src="{{ \App\Support\Vignette::url($a->images->sortBy('order')->first()?->url) }}" alt="{{ $a->title }}" class="h-14 w-14 shrink-0 rounded-xl bg-gray-100 object-cover">
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-bold">{{ $vendu ? '✅ ' : '' }}{{ $a->title }}</p>
@@ -515,16 +515,22 @@
                                     class="shrink-0 rounded-xl border px-2.5 py-2 text-xs font-extrabold data-[visible=0]:border-gray-300 data-[visible=0]:text-gray-500 data-[visible=1]:border-teal-600 data-[visible=1]:bg-teal-50 data-[visible=1]:text-teal-800">
                                 <span class="in-data-[visible=1]:hidden">🙈 Masqué</span><span class="hidden in-data-[visible=1]:inline">👁 Visible</span>
                             </button>
-                            @unless($vendu || $termine || ! $encheresOk)
-                                <button type="button" data-mode="{{ route('live.enchere.mode', [$live, $a], false) }}" data-valeur="{{ $a->pivot->mode ?? 'fixe' }}" data-listing="{{ $a->id }}" data-titre="{{ $a->title }}" data-prix="{{ (float) $a->price }}"
-                                        class="shrink-0 rounded-xl border px-2 py-2 text-xs font-extrabold data-[valeur=fixe]:border-gray-300 data-[valeur=fixe]:text-gray-600 data-[valeur=enchere]:border-amber-500 data-[valeur=enchere]:bg-amber-50 data-[valeur=enchere]:text-amber-800"
-                                        aria-label="Prix fixe ou enchère">
-                                    <span class="in-data-[valeur=enchere]:hidden">💶 Fixe</span><span class="hidden in-data-[valeur=enchere]:inline">🔨 Enchère</span>
-                                </button>
+                            @unless($vendu || $termine)
                                 <button type="button" data-epingler="{{ route('live.epingler', $live, false) }}" data-listing="{{ $a->id }}"
                                         @if($live->article_epingle_id === $a->id) data-actif="1" @endif
                                         class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-teal-600 text-base data-[actif=1]:bg-teal-600" aria-label="Mettre en avant à l’écran">📌</button>
                             @endunless
+                            @if($encheresOk && ! $vendu && ! $termine)
+                                    {{-- Mode de vente de l'article : un interrupteur clair, et « Lancer » à côté. --}}
+                                    <div class="flex basis-full items-center gap-2 pl-[4.25rem]">
+                                        <button type="button" data-mode="{{ route('live.enchere.mode', [$live, $a], false) }}" data-valeur="{{ $a->pivot->mode ?? 'fixe' }}" data-listing="{{ $a->id }}" data-titre="{{ $a->title }}" data-prix="{{ (float) $a->price }}"
+                                                class="group grid grid-cols-2 rounded-full bg-gray-100 p-0.5 text-xs font-extrabold" aria-label="Prix fixe ou enchère (toucher pour changer)">
+                                            <span class="rounded-full px-3.5 py-1.5 text-gray-500 group-data-[valeur=fixe]:bg-white group-data-[valeur=fixe]:text-gray-900 group-data-[valeur=fixe]:shadow">💶 Fixe</span>
+                                            <span class="rounded-full px-3.5 py-1.5 text-gray-500 group-data-[valeur=enchere]:bg-amber-500 group-data-[valeur=enchere]:text-white group-data-[valeur=enchere]:shadow">🔨 Enchère</span>
+                                        </button>
+                                        <button type="button" data-lancer-ligne="{{ $a->id }}" class="{{ ($a->pivot->mode ?? 'fixe') === 'enchere' ? '' : 'hidden' }} rounded-full bg-red-600 px-4 py-1.5 text-xs font-extrabold text-white active:scale-95">Lancer ▶</button>
+                                    </div>
+                                @endif
                         </li>
                     @endforeach
                 </ul>
@@ -864,7 +870,13 @@
         regleOk.textContent = 'Enregistrer ma carte et enchérir';
         if (elementsCarte) return;
         regleOk.disabled = true;
-        Promise.all([chargerStripe(), poster(racine.dataset.cartePreparer).then(function (r) { if (!r.ok) throw r; return r.json(); })])
+        var etape = 'serveur';
+        Promise.all([
+            chargerStripe().catch(function () { etape = 'stripe_js'; throw { code: 'stripe_js' }; }),
+            poster(racine.dataset.cartePreparer).then(function (r) {
+                return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { code: j.code || ('http_' + r.status) }; return j; });
+            })
+        ])
             .then(function (res) {
                 var j = res[1];
                 stripeCarte = Stripe(j.cle);
@@ -873,7 +885,10 @@
                 elementsCarte.create('payment', { wallets: { applePay: 'never', googlePay: 'never' } }).mount($e('[data-carte-element]'));
                 regleOk.disabled = false;
             })
-            .catch(function () { erreurCarte('Le paiement est indisponible pour le moment. Réessaie dans un instant.'); regleOk.disabled = false; elementsCarte = null; });
+            .catch(function (err) {
+                erreurCarte('Le paiement est indisponible pour le moment. Réessaie dans un instant. (code : ' + ((err && (err.code || err.message)) || 'inconnu') + ')');
+                regleOk.disabled = false; elementsCarte = null;
+            });
     }
     if (regleOk) regleOk.addEventListener('click', function () {
         if (refusEnchere !== 'carte') {
@@ -969,6 +984,8 @@
         b.addEventListener('click', function () {
             b.dataset.valeur = b.dataset.valeur === 'enchere' ? 'fixe' : 'enchere';
             poster(b.dataset.mode, { mode: b.dataset.valeur });
+            var l = racine.querySelector('[data-lancer-ligne="' + b.dataset.listing + '"]');
+            if (l) l.classList.toggle('hidden', b.dataset.valeur !== 'enchere');
         });
     });
     var formLancer = $e('[data-lancer-form]');
@@ -981,6 +998,9 @@
         $e('[data-lancer-erreur]').classList.add('hidden');
         ouvrir(feuilleLancer);
     }
+    racine.querySelectorAll('[data-lancer-ligne]').forEach(function (b) {
+        b.addEventListener('click', function () { ouvrirLancer(b.dataset.lancerLigne); });
+    });
     var bOuvrirLancer = $e('[data-ouvrir-lancer]');
     if (bOuvrirLancer) bOuvrirLancer.addEventListener('click', function () { if (pre) ouvrirLancer(pre.article_id); });
     if (formLancer) formLancer.addEventListener('submit', function (ev) {

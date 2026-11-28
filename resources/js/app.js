@@ -236,6 +236,7 @@ document.addEventListener('turbo:before-cache', () => {
     const filtres = document.querySelector('[data-filtres-panneau]');
     if (filtres && !window.matchMedia('(min-width: 1024px)').matches) {
         filtres.classList.add('hidden');
+        document.querySelector('[data-filtres-fond]')?.classList.add('hidden');
     }
 
     document.querySelectorAll('[data-report-modal]').forEach((m) => m.classList.add('hidden'));
@@ -325,3 +326,85 @@ window.addEventListener('pageshow', (event) => {
 });
 
 window.Turbo = Turbo;
+
+
+/**
+ * TIRER VERS LE BAS POUR RAFRAÎCHIR (listes : accueil, recherche, messages…).
+ *
+ * En haut de la page, tirer vers le bas fait descendre un rond ; relâché
+ * assez bas, la page est rechargée sans écran blanc. Seulement au doigt, et
+ * seulement sur les pages qui le permettent (repère [data-tirer-rafraichir]).
+ */
+(() => {
+    const SEUIL = 70;
+    let depart = null;
+    let tire = 0;
+    let rond = null;
+
+    function leRond() {
+        if (rond && document.body.contains(rond)) return rond;
+        rond = document.createElement('div');
+        rond.id = 'swp-tirer';
+        rond.setAttribute('aria-hidden', 'true');
+        rond.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>';
+        document.body.appendChild(rond);
+        return rond;
+    }
+
+    function poser(y, opacite, angle) {
+        const r = leRond();
+        r.style.transform = 'translateY(' + y + 'px)';
+        r.style.opacity = String(opacite);
+        r.querySelector('svg').style.transform = 'rotate(' + angle + 'deg)';
+    }
+
+    document.addEventListener('touchstart', (e) => {
+        depart = null;
+        if (e.touches.length !== 1 || window.scrollY > 0) return;
+        if (!document.querySelector('[data-tirer-rafraichir]')) return;
+        // Pas pendant un défilement horizontal (carrousels) ni dans une fenêtre ouverte.
+        if (e.target.closest('[data-carrousel], .overflow-x-auto, [role="dialog"], input, textarea, select')) return;
+        if (document.body.classList.contains('overflow-hidden')) return;
+        depart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        tire = 0;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+        if (!depart) return;
+        const dy = e.touches[0].clientY - depart.y;
+        const dx = Math.abs(e.touches[0].clientX - depart.x);
+        if (dy <= 0 || dx > dy || window.scrollY > 0) {
+            if (tire > 0) poser(0, 0, 0);
+            tire = 0;
+            return;
+        }
+        tire = Math.min(110, dy * 0.5);
+        leRond().classList.remove('retour', 'tourne');
+        poser(tire, Math.min(1, tire / SEUIL), tire * 3);
+    }, { passive: true });
+
+    document.addEventListener('touchend', () => {
+        if (!depart) return;
+        depart = null;
+        const r = leRond();
+        r.classList.add('retour');
+        if (tire >= SEUIL) {
+            poser(SEUIL, 1, 0);
+            r.classList.add('tourne');
+            Turbo.visit(window.location.href, { action: 'replace' });
+        } else {
+            poser(0, 0, 0);
+        }
+        tire = 0;
+    }, { passive: true });
+
+    // Nouvelle page affichée : le rond disparaît.
+    document.addEventListener('turbo:load', () => {
+        if (rond) {
+            rond.classList.remove('tourne');
+            rond.classList.add('retour');
+            rond.style.opacity = '0';
+            rond.style.transform = 'translateY(0)';
+        }
+    });
+})();

@@ -276,14 +276,17 @@
             @endif
 
 
-            {{-- Panneau : plein ecran sur telephone, colonne ordinaire sur grand ecran. --}}
-            <div id="panneau-filtres" data-filtres-panneau
-                 class="hidden lg:block fixed inset-0 z-[9998] overflow-y-auto bg-white p-5
-                        lg:static lg:inset-auto lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+            {{-- Panneau : feuille qui monte du bas sur telephone (comme les applis),
+                 colonne ordinaire sur grand ecran. --}}
+            <div data-filtres-fond class="hidden fixed inset-0 z-[9997] bg-black/40 lg:hidden" aria-hidden="true"></div>
+            <div id="panneau-filtres" data-filtres-panneau role="dialog" aria-label="Filtres"
+                 class="hidden lg:block fixed inset-x-0 bottom-0 z-[9998] max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-5 pb-0 pt-2 shadow-[0_-12px_40px_-10px_rgba(0,0,0,.35)]
+                        lg:static lg:inset-auto lg:z-auto lg:max-h-none lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none">
 
-                {{-- Dans l'application, le plein ecran passe sous la barre d'etat :
-                     on descend l'entete du panneau de la hauteur de l'encoche. --}}
-                <div class="lg:hidden" style="height: env(safe-area-inset-top)" aria-hidden="true"></div>
+                {{-- Poignée : glisser vers le bas pour fermer. --}}
+                <div data-filtres-poignee class="-mx-5 mb-1 flex justify-center pb-2 pt-1 lg:hidden" aria-hidden="true">
+                    <span class="h-1.5 w-10 rounded-full bg-gray-300"></span>
+                </div>
 
                 <div class="mb-4 flex items-center justify-between lg:hidden">
                     <span class="text-base font-bold text-gray-900">Filtres</span>
@@ -722,8 +725,17 @@ function resetLevel3AndSubmit() {
 
     const grandEcran = () => window.matchMedia('(min-width: 1024px)').matches;
 
+    const fond = document.querySelector('[data-filtres-fond]');
+
     function ouvre() {
         panneau.classList.remove('hidden');
+        panneau.style.transform = '';
+        if (! grandEcran()) {
+            panneau.classList.remove('swp-feuille-monte');
+            void panneau.offsetWidth;
+            panneau.classList.add('swp-feuille-monte');
+            if (fond) { fond.classList.remove('hidden'); }
+        }
         document.body.style.overflow = 'hidden';
         if (ouvrir) { ouvrir.setAttribute('aria-expanded', 'true'); }
         const premier = panneau.querySelector('select, input:not([type=hidden]):not(.hidden), button');
@@ -733,6 +745,8 @@ function resetLevel3AndSubmit() {
     function ferme() {
         // Sur grand ecran le panneau fait partie de la page : on ne le cache pas.
         if (! grandEcran()) { panneau.classList.add('hidden'); }
+        if (fond) { fond.classList.add('hidden'); }
+        panneau.style.transform = '';
         document.body.style.overflow = '';
         if (ouvrir) { ouvrir.setAttribute('aria-expanded', 'false'); }
         if (ouvrir) { ouvrir.focus({ preventScroll: true }); }
@@ -740,6 +754,35 @@ function resetLevel3AndSubmit() {
 
     if (ouvrir) { ouvrir.addEventListener('click', ouvre); }
     if (fermer) { fermer.addEventListener('click', ferme); }
+    if (fond) { fond.addEventListener('click', ferme); }
+
+    // Glisser la feuille vers le bas (depuis le haut) pour la fermer.
+    let departY = null;
+    let descente = 0;
+    panneau.addEventListener('touchstart', (e) => {
+        departY = (grandEcran() || panneau.scrollTop > 0) ? null : e.touches[0].clientY;
+        descente = 0;
+    }, { passive: true });
+    panneau.addEventListener('touchmove', (e) => {
+        if (departY === null) { return; }
+        descente = Math.max(0, e.touches[0].clientY - departY);
+        if (descente > 0 && panneau.scrollTop <= 0) {
+            panneau.style.transition = 'none';
+            panneau.style.transform = 'translateY(' + descente + 'px)';
+        }
+    }, { passive: true });
+    panneau.addEventListener('touchend', () => {
+        if (departY === null) { return; }
+        departY = null;
+        panneau.style.transition = 'transform .22s ease';
+        if (descente > 110) {
+            panneau.style.transform = 'translateY(100%)';
+            setTimeout(() => { panneau.style.transition = ''; ferme(); }, 200);
+        } else {
+            panneau.style.transform = '';
+            setTimeout(() => { panneau.style.transition = ''; }, 230);
+        }
+    }, { passive: true });
 
     // swpPage() : retirés au changement de page (voir le socle, layouts/app).
     document.addEventListener('keydown', (e) => {

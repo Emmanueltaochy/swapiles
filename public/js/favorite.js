@@ -49,8 +49,10 @@
 
         // On peint tout de suite : c'est ce qui donne la sensation d'instantané.
         peindre(bouton, !avant);
-        bouton.classList.add('scale-110');
-        setTimeout(function () { bouton.classList.remove('scale-110'); }, 180);
+        // Le cœur « saute » quand on l'ajoute, comme dans les applis.
+        bouton.classList.remove('swp-coeur-pop');
+        void bouton.offsetWidth;
+        if (!avant) bouton.classList.add('swp-coeur-pop');
 
         function envoyer() {
             return fetch(bouton.dataset.favoriUrl, {

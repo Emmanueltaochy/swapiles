@@ -132,6 +132,55 @@ html, body {
     padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* EFFETS « APPLI ».
+   Cœur des favoris qui saute ; pas de surlignage gris ni de sélection de
+   texte au toucher des boutons et du menu (comme une vraie appli). */
+@keyframes swp-coeur {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.38); }
+    55% { transform: scale(.88); }
+    75% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+}
+.swp-coeur-pop { animation: swp-coeur .5s cubic-bezier(.3,1.4,.5,1); }
+html { -webkit-tap-highlight-color: transparent; }
+/* Tirer pour rafraîchir : rond qui descend sous l'entête. */
+#swp-tirer {
+    position: fixed;
+    left: 50%;
+    top: calc(var(--swp-entete, 64px) - 44px);
+    z-index: 60;
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+    border-radius: 999px;
+    background: #fff;
+    color: #0f766e;
+    box-shadow: 0 6px 18px -4px rgba(15, 23, 42, .3);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(0);
+}
+#swp-tirer.retour { transition: transform .25s ease, opacity .25s ease; }
+#swp-tirer.tourne svg { animation: swp-tourne .7s linear infinite; }
+@keyframes swp-tourne { to { transform: rotate(360deg); } }
+html:has([data-tirer-rafraichir]), html:has([data-tirer-rafraichir]) body { overscroll-behavior-y: contain; }
+/* Feuille qui monte du bas (filtres…). */
+@keyframes swp-feuille { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.swp-feuille-monte { animation: swp-feuille .28s cubic-bezier(.2,.9,.3,1); }
+a, button, [role="button"], label, nav, summary {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+}
+img { -webkit-touch-callout: none; }
+@media (prefers-reduced-motion: reduce) {
+    .swp-coeur-pop { animation: none; }
+}
+
 /* PASSAGE D'UNE PAGE A L'AUTRE SANS ECRAN BLANC.
    Dans l'application, chaque changement d'onglet effacait l'ecran puis
    redessinait tout : c'est ce « flash » qui trahissait le site derriere
@@ -774,6 +823,10 @@ document.addEventListener('turbo:load', function () {
         </div>
     @endif
 
+    {{-- Listes : « tirer vers le bas pour rafraîchir » (resources/js/app.js). --}}
+    @if(request()->routeIs('home', 'search', 'account.messages.index', 'account.favorites.*', 'account.dashboard', 'profiles.show', 'account.transactions.index', 'account.notifications*', 'dressings.top', 'catalog.*'))
+        <span data-tirer-rafraichir hidden></span>
+    @endif
     <main>
         @yield('content')
     </main>

@@ -185,13 +185,25 @@
 
             {{-- GALERIE (gauche desktop / 1er mobile) --}}
             <div class="order-1 lg:col-span-7 space-y-3">
-                <div class="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
+                <div class="relative rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
                     @if($mainImage)
-                        <div class="flex items-center justify-center bg-white">
-                            <img loading="eager" fetchpriority="high" decoding="async" id="main-listing-image"
-                                 src="{{ $mainImage->url }}" alt="{{ $listing->title }}{{ $listing->marque ? ' — ' . $listing->marque : '' }}{{ $listing->territoire ? ' — ' . $listing->territoire : '' }}"
-                                 class="w-full max-h-[720px] object-contain cursor-zoom-in" data-gallery-main>
+                        {{-- Carrousel : la photo suit le doigt (défilement natif aimanté). --}}
+                        <div data-carrousel class="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-white">
+                            @foreach($images->values() as $i => $image)
+                                <img @if($i === 0) id="main-listing-image" loading="eager" fetchpriority="high" @else loading="lazy" @endif decoding="async"
+                                     src="{{ $image->url }}" data-gallery-main data-index="{{ $i }}"
+                                     alt="{{ $listing->title }}{{ $listing->marque ? ' — ' . $listing->marque : '' }}{{ $listing->territoire ? ' — ' . $listing->territoire : '' }}{{ $i > 0 ? ' — photo ' . ($i + 1) : '' }}"
+                                     class="aspect-[4/5] w-full shrink-0 snap-center snap-always object-contain cursor-zoom-in sm:aspect-square lg:max-h-[720px]">
+                            @endforeach
                         </div>
+                        @if($images->count() > 1)
+                            <div class="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-1.5" aria-hidden="true">
+                                @foreach($images->values() as $i => $image)
+                                    <span data-point class="h-1.5 rounded-full shadow transition-all duration-300 {{ $i === 0 ? 'w-4 bg-teal-600' : 'w-1.5 bg-white/90 ring-1 ring-black/10' }}"></span>
+                                @endforeach
+                            </div>
+                            <span data-compteur class="pointer-events-none absolute right-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white">1 / {{ $images->count() }}</span>
+                        @endif
                     @else
                         <div class="aspect-[4/5] flex items-center justify-center text-7xl text-gray-300" aria-hidden="true">📦</div>
                     @endif
@@ -875,16 +887,19 @@
     <button type="button" id="gallery-prev" class="absolute left-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-3xl" aria-label="Précédent">‹</button>
     <button type="button" id="gallery-next" class="absolute right-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-3xl" aria-label="Suivant">›</button>
     <div class="flex h-full w-full items-center justify-center px-4">
-        <img loading="lazy" decoding="async" id="gallery-modal-image" src="" alt="" class="max-h-full max-w-full object-contain">
+        <img loading="lazy" decoding="async" id="gallery-modal-image" src="" alt="" class="max-h-full max-w-full object-contain" style="touch-action:none;will-change:transform">
     </div>
     <div id="gallery-counter" class="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"></div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const mainImage = document.getElementById('main-listing-image');
+    const carrousel = document.querySelector('[data-carrousel]');
+    const slides = carrousel ? Array.from(carrousel.querySelectorAll('[data-gallery-main]')) : [];
     const thumbs = Array.from(document.querySelectorAll('.listing-thumb'));
-    const galleryImages = thumbs.map(t => t.dataset.src).filter(Boolean);
+    const points = Array.from(document.querySelectorAll('[data-point]'));
+    const compteur = document.querySelector('[data-compteur]');
+    const galleryImages = slides.map(s => s.getAttribute('src')).filter(Boolean);
 
     const modal = document.getElementById('listing-gallery-modal');
     const modalImage = document.getElementById('gallery-modal-image');
@@ -894,115 +909,139 @@ document.addEventListener('DOMContentLoaded', function () {
     const counter = document.getElementById('gallery-counter');
 
     let currentIndex = 0;
-    let touchStartX = 0;
 
-    function setActive(index) {
-        if (!mainImage || !galleryImages.length) return;
-
+    function setActive(index, defiler) {
+        if (!galleryImages.length) return;
         currentIndex = (index + galleryImages.length) % galleryImages.length;
-        mainImage.src = galleryImages[currentIndex];
+
+        points.forEach((p, i) => {
+            const actif = i === currentIndex;
+            p.classList.toggle('w-4', actif);
+            p.classList.toggle('bg-teal-600', actif);
+            p.classList.toggle('w-1.5', !actif);
+            p.classList.toggle('bg-white/90', !actif);
+        });
+        if (compteur) compteur.textContent = (currentIndex + 1) + ' / ' + galleryImages.length;
 
         thumbs.forEach(t => t.classList.remove('border-teal-600', 'ring-2', 'ring-teal-100'));
         thumbs[currentIndex]?.classList.add('border-teal-600', 'ring-2', 'ring-teal-100');
 
-        if (modalImage && !modal.classList.contains('hidden')) {
+        if (defiler && carrousel) {
+            carrousel.scrollTo({ left: currentIndex * carrousel.clientWidth, behavior: 'smooth' });
+        }
+
+        if (modalImage && modal && !modal.classList.contains('hidden')) {
             modalImage.src = galleryImages[currentIndex];
             counter.textContent = (currentIndex + 1) + ' / ' + galleryImages.length;
+            zoomInitial();
         }
     }
 
+    // La photo affichée suit le défilement du doigt.
+    let attente = null;
+    carrousel?.addEventListener('scroll', function () {
+        if (attente) cancelAnimationFrame(attente);
+        attente = requestAnimationFrame(function () {
+            const i = Math.round(carrousel.scrollLeft / Math.max(1, carrousel.clientWidth));
+            if (i !== currentIndex) setActive(i, false);
+        });
+    }, { passive: true });
+
+    // ---- Plein écran, avec zoom à deux doigts et double-toucher ----
+    let echelle = 1, dx = 0, dy = 0;
+    function appliquer() {
+        if (modalImage) modalImage.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + echelle + ')';
+    }
+    function zoomInitial() { echelle = 1; dx = 0; dy = 0; appliquer(); }
+
     function openModal(index) {
         if (!modal || !modalImage || !galleryImages.length) return;
-        setActive(index);
-        modalImage.src = galleryImages[currentIndex];
-        counter.textContent = (currentIndex + 1) + ' / ' + galleryImages.length;
         modal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
+        setActive(index, false);
+        modalImage.src = galleryImages[currentIndex];
+        counter.textContent = (currentIndex + 1) + ' / ' + galleryImages.length;
+        zoomInitial();
     }
 
     function closeModal() {
         modal?.classList.add('hidden');
         document.body.classList.remove('overflow-hidden');
+        zoomInitial();
+        if (carrousel) carrousel.scrollTo({ left: currentIndex * carrousel.clientWidth });
     }
 
     thumbs.forEach((thumb, index) => {
         thumb.addEventListener('click', function () {
-            setActive(index);
-            mainImage?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            setActive(index, true);
+            carrousel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
     });
+    slides.forEach((slide) => slide.addEventListener('click', () => openModal(Number(slide.dataset.index))));
 
-    let mainTouchStartX = 0;
-    let mainTouchStartY = 0;
-    let ignoreNextClick = false;
-
-    mainImage?.addEventListener('touchstart', function (e) {
-        mainTouchStartX = e.changedTouches[0].screenX;
-        mainTouchStartY = e.changedTouches[0].screenY;
-    }, { passive: true });
-
-    mainImage?.addEventListener('touchend', function (e) {
-        const touchEndX = e.changedTouches[0].screenX;
-        const touchEndY = e.changedTouches[0].screenY;
-
-        const diffX = mainTouchStartX - touchEndX;
-        const diffY = mainTouchStartY - touchEndY;
-
-        if (Math.abs(diffY) > 25) {
-            ignoreNextClick = true;
-            return;
-        }
-
-        if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY)) {
-            ignoreNextClick = true;
-            if (diffX > 0) {
-                setActive(currentIndex + 1);
-            } else {
-                setActive(currentIndex - 1);
-            }
-            return;
-        }
-    }, { passive: true });
-
-    mainImage?.addEventListener('click', function () {
-        if (ignoreNextClick) {
-            ignoreNextClick = false;
-            return;
-        }
-        openModal(currentIndex);
-    });
     closeBtn?.addEventListener('click', closeModal);
-    prevBtn?.addEventListener('click', () => setActive(currentIndex - 1));
-    nextBtn?.addEventListener('click', () => setActive(currentIndex + 1));
-
+    prevBtn?.addEventListener('click', () => setActive(currentIndex - 1, true));
+    nextBtn?.addEventListener('click', () => setActive(currentIndex + 1, true));
     modal?.addEventListener('click', function (e) {
         if (e.target === modal) closeModal();
     });
 
-    modal?.addEventListener('touchstart', function (e) {
-        touchStartX = e.changedTouches[0].screenX;
+    let depart = null, distance0 = 0, echelle0 = 1, glisseX = 0, glisseY = 0, dernierToucher = 0;
+    const ecart = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+    modalImage?.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 2) {
+            distance0 = ecart(e.touches);
+            echelle0 = echelle;
+        } else if (e.touches.length === 1) {
+            depart = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx, dy };
+            const maintenant = Date.now();
+            if (maintenant - dernierToucher < 280) {
+                // Double toucher : zoom x2,5 ou retour.
+                echelle = echelle > 1 ? 1 : 2.5;
+                dx = 0; dy = 0;
+                modalImage.style.transition = 'transform .2s';
+                appliquer();
+                setTimeout(() => { modalImage.style.transition = ''; }, 220);
+                depart = null;
+            }
+            dernierToucher = maintenant;
+        }
     }, { passive: true });
 
-    modal?.addEventListener('touchend', function (e) {
-        const touchEndX = e.changedTouches[0].screenX;
-        const diff = touchStartX - touchEndX;
-        if (Math.abs(diff) < 45) return;
-        if (diff > 0) {
-            setActive(currentIndex + 1);
-        } else {
-            setActive(currentIndex - 1);
+    modalImage?.addEventListener('touchmove', function (e) {
+        if (e.touches.length === 2 && distance0) {
+            e.preventDefault();
+            echelle = Math.min(4, Math.max(1, echelle0 * ecart(e.touches) / distance0));
+            if (echelle === 1) { dx = 0; dy = 0; }
+            appliquer();
+        } else if (e.touches.length === 1 && depart && echelle > 1) {
+            e.preventDefault();
+            dx = depart.dx + (e.touches[0].clientX - depart.x);
+            dy = depart.dy + (e.touches[0].clientY - depart.y);
+            appliquer();
         }
+    }, { passive: false });
+
+    modalImage?.addEventListener('touchend', function (e) {
+        if (e.touches.length < 2) distance0 = 0;
+        // Pas de zoom : glisser à gauche / à droite change de photo.
+        if (echelle === 1 && depart && e.changedTouches.length) {
+            const diff = depart.x - e.changedTouches[0].clientX;
+            if (Math.abs(diff) > 45) setActive(currentIndex + (diff > 0 ? 1 : -1), true);
+        }
+        if (e.touches.length === 0) depart = null;
     }, { passive: true });
 
     // swpPage() : retiré au changement de page (voir le socle, layouts/app).
     document.addEventListener('keydown', function (e) {
         if (!modal || modal.classList.contains('hidden')) return;
         if (e.key === 'Escape') closeModal();
-        if (e.key === 'ArrowLeft') setActive(currentIndex - 1);
-        if (e.key === 'ArrowRight') setActive(currentIndex + 1);
+        if (e.key === 'ArrowLeft') setActive(currentIndex - 1, true);
+        if (e.key === 'ArrowRight') setActive(currentIndex + 1, true);
     }, { signal: window.swpPage() });
 
-    setActive(0);
+    setActive(0, false);
 });
 </script>
 
@@ -1035,6 +1074,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const data = await response.json();
 
             btn.textContent = data.favorited ? '❤️' : '🤍';
+            btn.classList.remove('swp-coeur-pop');
+            void btn.offsetWidth;
+            if (data.favorited) btn.classList.add('swp-coeur-pop');
             btn.dataset.favorited = data.favorited ? '1' : '0';
 
             if (countEl) countEl.textContent = new Intl.NumberFormat('fr-FR').format(data.count);

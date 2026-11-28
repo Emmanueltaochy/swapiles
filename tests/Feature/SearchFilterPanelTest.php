@@ -62,8 +62,10 @@ class SearchFilterPanelTest extends TestCase
 
         $reponse = $this->get(route('search'));
 
-        // « hidden lg:block » : caché sur téléphone, colonne ordinaire au-delà.
-        $reponse->assertOk()->assertSee('hidden lg:block fixed inset-0', false);
+        // « hidden lg:block » : caché sur téléphone (feuille qui monte du bas),
+        // colonne ordinaire au-delà.
+        $reponse->assertOk()->assertSee('hidden lg:block fixed inset-x-0 bottom-0', false)
+            ->assertSee('data-filtres-poignee', false)->assertSee('data-filtres-fond', false);
     }
 
     public function test_sans_filtre_actif_le_bouton_n_affiche_aucun_compteur(): void

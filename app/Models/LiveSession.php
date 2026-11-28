@@ -46,7 +46,7 @@ class LiveSession extends Model
 
     public function articles(): BelongsToMany
     {
-        return $this->belongsToMany(Listing::class, 'live_session_listing')->withPivot('ordre', 'visible')->orderByPivot('ordre');
+        return $this->belongsToMany(Listing::class, 'live_session_listing')->withPivot('ordre', 'visible', 'mode')->orderByPivot('ordre');
     }
 
     /** Articles que le vendeur a déjà dévoilés aux spectateurs. */

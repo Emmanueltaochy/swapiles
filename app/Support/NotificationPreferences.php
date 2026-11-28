@@ -99,6 +99,7 @@ class NotificationPreferences
         'cash_sale_confirm',
         'cash_sale_confirm_reminder',
         'cash_sale_confirmed',
+        'live_enchere_gagnee',
         'relay_incoming',
         'transaction_shipped',
         'relay_ready',

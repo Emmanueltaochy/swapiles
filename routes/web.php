@@ -215,6 +215,15 @@ Route::prefix('live')->middleware(\App\Http\Middleware\LiveVisible::class)->name
         Route::post('/{live}/replay', [\App\Http\Controllers\LiveController::class, 'publierReplay'])->name('replay');
         Route::post('/{live}/replay/supprimer', [\App\Http\Controllers\LiveController::class, 'supprimerReplay'])->name('replay.supprimer');
         Route::post('/{live}/rappel', [\App\Http\Controllers\LiveController::class, 'rappel'])->middleware('throttle:30,1')->name('rappel');
+
+        // Enchères (courtage en ligne : le vendeur valide la meilleure offre).
+        Route::post('/{live}/articles/{listing}/mode', [\App\Http\Controllers\LiveEnchereController::class, 'mode'])->name('enchere.mode');
+        Route::post('/{live}/encheres', [\App\Http\Controllers\LiveEnchereController::class, 'lancer'])->name('enchere.lancer');
+        Route::post('/{live}/encheres/{enchere}/accepter', [\App\Http\Controllers\LiveEnchereController::class, 'accepter'])->name('enchere.accepter');
+        Route::post('/{live}/encheres/{enchere}/refuser', [\App\Http\Controllers\LiveEnchereController::class, 'refuser'])->name('enchere.refuser');
+        Route::post('/{live}/encheres/{enchere}/offre', [\App\Http\Controllers\LiveEnchereController::class, 'encherir'])->middleware('throttle:60,1')->name('enchere.offre');
+        Route::post('/{live}/articles/{listing}/pre-enchere', [\App\Http\Controllers\LiveEnchereController::class, 'preEncherir'])->middleware('throttle:20,1')->name('enchere.pre');
+        Route::post('/encheres/conditions', [\App\Http\Controllers\LiveEnchereController::class, 'conditions'])->name('enchere.conditions');
     });
 
     Route::get('/{live}', [\App\Http\Controllers\LiveController::class, 'show'])->whereNumber('live')->name('show');

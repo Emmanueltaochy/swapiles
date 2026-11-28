@@ -1,0 +1,262 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Listing;
+use App\Models\LiveEnchere;
+use App\Models\LiveSession;
+use App\Models\Notification;
+use App\Models\User;
+use App\Support\LiveEncheres;
+use App\Support\LiveService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+/**
+ * Enchères en live : règles d'argent (centimes), chrono, validation par le
+ * vendeur, paiement du gagnant et 2e chance.
+ */
+class LiveEncheresTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $vendeuse;
+
+    private Listing $baskets;
+
+    private LiveSession $live;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+        config(['live.ouvert_a_tous' => true]);
+        Carbon::setTestNow(Carbon::parse('2026-11-28 18:00:00'));
+        $this->vendeuse = $this->membre('melissa@ex.com', 'Mélissa', false);
+        $this->baskets = Listing::create([
+            'user_id' => $this->vendeuse->id, 'title' => 'Baskets cuir', 'description' => 'Description de test assez longue.',
+            'price' => 30, 'currency' => 'EUR', 'listing_type' => 'achat', 'status' => 'published', 'territoire' => 'La Réunion',
+        ]);
+        config(['features.defer_kyc' => true]);
+        $this->baskets->forceFill(['requires_online_payment' => true])->save();
+        $this->live = LiveSession::create(['user_id' => $this->vendeuse->id, 'titre' => 'Vide-dressing', 'statut' => 'en_direct', 'demarre_at' => now()]);
+        $this->live->articles()->attach($this->baskets->id, ['ordre' => 0, 'visible' => true, 'mode' => 'enchere']);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function membre(string $email, string $nom, bool $conditions = true): User
+    {
+        $u = User::create(['name' => $nom, 'email' => $email, 'password' => bcrypt('secret1234'), 'territoire' => 'La Réunion']);
+        if ($conditions) {
+            $u->forceFill(['encheres_conditions_at' => now()])->save();
+        }
+
+        return $u;
+    }
+
+    private function lancer(int $depart = 1000, int $pas = 200, int $duree = 30, bool $mortSubite = false): LiveEnchere
+    {
+        return LiveEncheres::lancer($this->live, $this->baskets, $depart, $pas, $duree, $mortSubite);
+    }
+
+    public function test_offres_minimales_et_meneur(): void
+    {
+        $kevin = $this->membre('kevin@ex.com', 'Kevin');
+        $sarah = $this->membre('sarah@ex.com', 'Sarah');
+        $e = $this->lancer(1000, 200);
+
+        $this->assertSame(1000, $e->offreMinimale(), 'La 1re offre peut être le prix de départ.');
+        $this->assertTrue(LiveEncheres::encherir($e, $kevin)['ok']);
+        $e->refresh();
+        $this->assertSame(1000, $e->prix_actuel);
+        $this->assertSame(1200, $e->offreMinimale());
+
+        $this->assertSame('deja_en_tete', LiveEncheres::encherir($e, $kevin)['erreur']);
+        $this->assertSame('trop_bas', LiveEncheres::encherir($e, $sarah, 1100)['erreur']);
+        $this->assertSame('trop_haut', LiveEncheres::encherir($e, $sarah, 1200000)['erreur']);
+        $this->assertTrue(LiveEncheres::encherir($e, $sarah, 1550)['ok']);
+        $e->refresh();
+        $this->assertSame(1550, $e->prix_actuel);
+        $this->assertSame($sarah->id, $e->meneur_id);
+        $this->assertSame(2, $e->nb_offres);
+        $this->assertSame('15,50 €', LiveEncheres::euros($e->prix_actuel));
+
+        // Le vendeur et un membre qui n'a pas accepté la règle ne peuvent pas enchérir.
+        $this->assertSame('vendeur', LiveEncheres::encherir($e, $this->vendeuse)['erreur']);
+        $nouveau = $this->membre('nouveau@ex.com', 'Nouveau', false);
+        $this->assertSame('conditions', LiveEncheres::encherir($e, $nouveau)['erreur']);
+    }
+
+    public function test_conversion_euros_centimes(): void
+    {
+        $this->assertSame(1550, LiveEncheres::centimes('15,50'));
+        $this->assertSame(1550, LiveEncheres::centimes(15.5));
+        $this->assertSame(1999, LiveEncheres::centimes('19.99'));
+        $this->assertSame(100, LiveEncheres::centimes(1));
+    }
+
+    public function test_derniere_chance_rallonge_le_chrono_sauf_mort_subite(): void
+    {
+        $kevin = $this->membre('kevin@ex.com', 'Kevin');
+        $e = $this->lancer(1000, 200, 30);
+
+        Carbon::setTestNow(now()->addSeconds(25)); // 5 s restantes
+        LiveEncheres::encherir($e, $kevin);
+        $this->assertTrue($e->fresh()->fin_at->equalTo(now()->addSeconds(LiveEncheres::PROLONGATION)), 'Offre dans les 10 dernières secondes : +10 s.');
+
+        $this->live->forceFill(['article_epingle_id' => null])->save();
+        LiveEnchere::query()->update(['statut' => 'sans_offre']);
+        $e2 = LiveEncheres::lancer($this->live, $this->baskets, 1000, 200, 30, true);
+        $finPrevue = $e2->fin_at->copy();
+        Carbon::setTestNow(now()->addSeconds(25));
+        LiveEncheres::encherir($e2, $kevin);
+        $this->assertTrue($e2->fresh()->fin_at->equalTo($finPrevue), 'Mort subite : pas de prolongation.');
+    }
+
+    public function test_fin_puis_le_vendeur_accepte_et_le_gagnant_paie(): void
+    {
+        $kevin = $this->membre('kevin@ex.com', 'Kevin');
+        $sarah = $this->membre('sarah@ex.com', 'Sarah');
+        $e = $this->lancer(1000, 200, 30);
+        LiveEncheres::encherir($e, $kevin);
+        LiveEncheres::encherir($e, $sarah, 2400);
+
+        // Avant la fin, l'offre reste ouverte ; après, la meilleure offre attend le vendeur.
+        Carbon::setTestNow(now()->addSeconds(31));
+        $this->assertSame('terminee', ($e = LiveEncheres::cloturerSiFini($e))->statut);
+        $this->assertSame($sarah->id, $e->gagnant_id);
+        $this->assertSame('terminee', LiveEncheres::encherir($e, $kevin, 3000)['erreur']);
+
+        LiveEncheres::accepter($e);
+        $e->refresh();
+        $this->assertSame('acceptee', $e->statut);
+        $this->assertEquals(24.00, (float) $this->baskets->fresh()->price, 'L’annonce passe au prix gagnant.');
+        $this->assertFalse(LiveService::reservePourUnAutre($this->baskets, $sarah));
+        $this->assertTrue(LiveService::reservePourUnAutre($this->baskets, $kevin), 'Réservé à la gagnante.');
+        $this->assertSame(1, Notification::where('user_id', $sarah->id)->where('type', 'live_enchere_gagnee')->count());
+
+        $etat = LiveEncheres::etat($this->live, $sarah);
+        $this->assertTrue($etat['moi_gagnant']);
+        $this->assertStringContainsString('/checkout', (string) $etat['payer_url']);
+
+        // Payé : l'enchère est close.
+        $this->baskets->forceFill(['status' => 'sold'])->save();
+        LiveEncheres::suivrePaiements();
+        $this->assertSame('payee', $e->fresh()->statut);
+    }
+
+    public function test_sans_offre_et_refus_du_vendeur(): void
+    {
+        $e = $this->lancer();
+        Carbon::setTestNow(now()->addSeconds(31));
+        $this->assertSame('sans_offre', LiveEncheres::cloturerSiFini($e)->statut);
+
+        $kevin = $this->membre('kevin@ex.com', 'Kevin');
+        $e2 = $this->lancer();
+        LiveEncheres::encherir($e2, $kevin);
+        Carbon::setTestNow(now()->addSeconds(31));
+        LiveEncheres::refuser($e2);
+        $this->assertSame('refusee', $e2->fresh()->statut);
+        $this->assertEquals(30.00, (float) $this->baskets->fresh()->price, 'Refusée : le prix ne change pas.');
+    }
+
+    public function test_impaye_deuxieme_chance_puis_prix_retabli(): void
+    {
+        $kevin = $this->membre('kevin@ex.com', 'Kevin');
+        $sarah = $this->membre('sarah@ex.com', 'Sarah');
+        $e = $this->lancer(1000, 200);
+        LiveEncheres::encherir($e, $kevin, 1800);
+        LiveEncheres::encherir($e, $sarah, 2600);
+        Carbon::setTestNow(now()->addSeconds(31));
+        LiveEncheres::accepter($e);
+
+        // Sarah ne paie pas : impayé compté, Kevin a sa 2e chance à SON offre.
+        Carbon::setTestNow(now()->addMinutes(16));
+        LiveEncheres::suivrePaiements();
+        $e->refresh();
+        $this->assertSame(1, $sarah->fresh()->encheres_impayees);
+        $this->assertSame('acceptee', $e->statut);
+        $this->assertSame($kevin->id, $e->gagnant_id);
+        $this->assertSame(1800, $e->prix_gagnant);
+        $this->assertEquals(18.00, (float) $this->baskets->fresh()->price);
+
+        // Kevin non plus : fin, l'annonce reprend son prix d'origine.
+        Carbon::setTestNow(now()->addMinutes(16));
+        LiveEncheres::suivrePaiements();
+        $this->assertSame('impayee', $e->fresh()->statut);
+        $this->assertSame(1, $kevin->fresh()->encheres_impayees);
+        $this->assertEquals(30.00, (float) $this->baskets->fresh()->price);
+
+        // Deux impayés : plus d'enchères.
+        $sarah->forceFill(['encheres_impayees' => 2])->save();
+        $this->assertSame('impayes', LiveEncheres::refus($sarah->fresh(), $this->live));
+    }
+
+    public function test_pre_encheres_la_plus_haute_prend_la_tete(): void
+    {
+        $kevin = $this->membre('kevin@ex.com', 'Kevin');
+        $sarah = $this->membre('sarah@ex.com', 'Sarah');
+        $this->assertTrue(LiveEncheres::preEncherir($this->live, $this->baskets, $kevin, 1500)['ok']);
+        $this->assertTrue(LiveEncheres::preEncherir($this->live, $this->baskets, $sarah, 2000)['ok']);
+        $this->assertTrue(LiveEncheres::preEncherir($this->live, $this->baskets, $kevin, 1700)['ok'], 'La nouvelle pré-enchère remplace l’ancienne.');
+
+        $pre = LiveEncheres::preEtat($this->live, $this->baskets->id, $kevin);
+        $this->assertSame(2, $pre['nb']);
+        $this->assertSame(2000, $pre['max']);
+        $this->assertSame(1700, $pre['moi']);
+
+        $e = $this->lancer(1000, 200);
+        $this->assertSame(2000, $e->prix_actuel);
+        $this->assertSame($sarah->id, $e->meneur_id);
+        $this->assertSame(2200, $e->offreMinimale());
+        $this->assertNull(LiveEncheres::preEtat($this->live, $this->baskets->id, $kevin));
+    }
+
+    public function test_parcours_http_vendeur_et_spectateur(): void
+    {
+        $kevin = $this->membre('kevin@ex.com', 'Kevin', false);
+
+        $this->actingAs($this->vendeuse)->postJson(route('live.enchere.lancer', $this->live), [
+            'listing_id' => $this->baskets->id, 'depart' => '10', 'pas' => 200, 'duree' => 60,
+        ])->assertOk();
+        $e = LiveEnchere::sole();
+        $this->assertSame(60, $e->duree_secondes);
+        $this->assertSame($this->baskets->id, $this->live->fresh()->article_epingle_id);
+
+        // Règle pas encore acceptée → refus clair, puis acceptation et offre.
+        $this->actingAs($kevin)->postJson(route('live.enchere.offre', [$this->live, $e]))->assertStatus(422)->assertJsonPath('erreur', 'conditions');
+        $this->actingAs($kevin)->postJson(route('live.enchere.conditions'))->assertOk();
+        $this->actingAs($kevin)->postJson(route('live.enchere.offre', [$this->live, $e]))->assertOk()->assertJsonPath('etat.moi_en_tete', true);
+
+        $etat = $this->actingAs($kevin)->getJson(route('live.etat', $this->live))->assertOk()->json();
+        $this->assertSame('en_cours', $etat['enchere']['statut']);
+        $this->assertSame('10,00 €', $etat['enchere']['prix_texte']);
+        $this->assertSame(1000, $etat['intervalle']);
+        $offre = collect($etat['messages'])->firstWhere('type', 'offre');
+        $this->assertSame('Kevin', $offre['auteur'], 'Le chat montre le prénom de celui qui enchérit.');
+        $this->assertGreaterThan(50000, $etat['enchere']['fin_dans_ms']);
+
+        // Un spectateur ne peut pas valider ; la vendeuse oui, après la fin.
+        Carbon::setTestNow(now()->addSeconds(61));
+        $this->actingAs($kevin)->postJson(route('live.enchere.accepter', [$this->live, $e]))->assertForbidden();
+        $this->actingAs($this->vendeuse)->postJson(route('live.enchere.accepter', [$this->live, $e]))->assertOk();
+        $this->assertSame('acceptee', $e->fresh()->statut);
+    }
+
+    public function test_pas_d_enchere_sans_paiement_en_ligne(): void
+    {
+        $this->baskets->forceFill(['requires_online_payment' => false])->save();
+
+        $this->actingAs($this->vendeuse)->postJson(route('live.enchere.lancer', $this->live), [
+            'listing_id' => $this->baskets->id, 'depart' => '10', 'pas' => 200, 'duree' => 30,
+        ])->assertStatus(409);
+        $this->assertSame(0, LiveEnchere::count());
+    }
+}

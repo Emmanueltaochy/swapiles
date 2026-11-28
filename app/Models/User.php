@@ -135,6 +135,8 @@ class User extends Authenticatable implements FilamentUser
         'live_demande_at' => 'datetime',
         'is_pro' => 'boolean',
         'is_banned' => 'boolean',
+        'encheres_conditions_at' => 'datetime',
+        'encheres_impayees' => 'integer',
         'rating' => 'decimal:2',
     ];
 

@@ -108,3 +108,6 @@ Schedule::call(fn () => \App\Support\ConseilsPrix::envoyer())->dailyAt('10:40')-
 
 // Vignettes WebP des photos d'annonces (listes plus légères dans l'appli).
 Schedule::command('vignettes:generer --secondes=50')->everyFiveMinutes()->withoutOverlapping();
+
+// Enchères des lives : paiement reçu, ou délai dépassé (2e chance au suivant).
+Schedule::call(fn () => \App\Support\LiveEncheres::suivrePaiements())->everyMinute()->name('live:encheres-paiements')->withoutOverlapping();

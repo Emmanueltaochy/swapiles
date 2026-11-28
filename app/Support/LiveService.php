@@ -151,7 +151,7 @@ class LiveService
             ->orderBy('id')->limit(3000)->get()
             ->map(fn (LiveMessage $m) => [
                 't' => $t($m->created_at),
-                'auteur' => $m->type === 'message' ? ($m->user->name ?? 'Membre') : null,
+                'auteur' => in_array($m->type, ['message', 'offre'], true) ? ($m->user->name ?? 'Membre') : null,
                 'vendeur' => (int) $m->user_id === (int) $live->user_id,
                 'texte' => $m->body,
                 'type' => $m->type,
@@ -198,7 +198,14 @@ class LiveService
 
         $n = (int) $commun['spectateurs'];
 
+        // Enchères : jamais mises en cache (le chrono et le meneur changent sans cesse).
+        $enchere = LiveEncheres::etat($live, $user);
+        $pre = $enchere ? null : LiveEncheres::preEtat($live, $epingle['id'] ?? null, $user);
+
         return [
+            'enchere' => $enchere,
+            'pre_enchere' => $pre,
+            'refus_enchere' => LiveEncheres::refus($user, $live),
             'statut' => $commun['statut'],
             'articles' => $commun['articles'],
             'spectateurs' => $n,
@@ -206,7 +213,8 @@ class LiveService
             'messages' => $messages->all(),
             'epingle' => $epingle,
             // Beaucoup de monde : on interroge un peu moins souvent (le serveur tient la charge).
-            'intervalle' => $n < 60 ? 2500 : ($n < 250 ? 4000 : 6000),
+            // Enchère en cours : tout le monde suit le chrono à la seconde près.
+            'intervalle' => ($enchere['statut'] ?? null) === 'en_cours' ? 1000 : ($n < 60 ? 2500 : ($n < 250 ? 4000 : 6000)),
         ];
     }
 
@@ -221,7 +229,7 @@ class LiveService
             ->get()->sortBy('id')->values()
             ->map(fn (LiveMessage $m) => [
                 'id' => $m->id,
-                'auteur' => $m->type === 'message' ? ($m->user->name ?? 'Membre') : null,
+                'auteur' => in_array($m->type, ['message', 'offre'], true) ? ($m->user->name ?? 'Membre') : null,
                 'vendeur' => (int) $m->user_id === (int) $live->user_id,
                 'texte' => $m->body,
                 'type' => $m->type,
@@ -257,6 +265,7 @@ class LiveService
                 'vendu' => $epingle->status === 'sold',
                 'achetable' => $epingle->isOnlinePayable(),
                 'lien' => route('listings.show', $epingle),
+                'mode' => DB::table('live_session_listing')->where('live_session_id', $live->id)->where('listing_id', $epingle->id)->value('mode') ?? 'fixe',
             ] : null,
         ];
     }

@@ -51,6 +51,11 @@
          data-enregistrer-url="{{ $estVendeur ? route('live.enregistrer', $live, false) : '' }}"
          data-acheter-base="{{ url('/live/' . $live->id . '/acheter') }}"
          data-coeurs-initial="{{ (int) $live->coeurs }}"
+         data-enchere-base="{{ url('/live/' . $live->id . '/encheres') }}"
+         data-pre-base="{{ url('/live/' . $live->id . '/articles') }}"
+         data-conditions-url="{{ auth()->check() ? route('live.enchere.conditions', [], false) : '' }}"
+         data-connexion-url="{{ route('login') }}"
+         data-moi="{{ auth()->user()?->name }}"
          data-vendeur="{{ $estVendeur ? '1' : '0' }}">
 
     <div class="relative h-full w-full max-w-[480px] overflow-hidden bg-gray-900 lg:rounded-3xl lg:shadow-2xl">
@@ -237,6 +242,48 @@
                     @endunless
                 </div>
                 <p data-epingle-info class="mt-1.5 hidden px-1 text-xs font-semibold text-amber-700"></p>
+                <div data-pre class="mt-2 hidden items-center gap-2 border-t border-gray-100 px-1 pt-2">
+                    <p class="min-w-0 flex-1 text-xs font-bold text-gray-700">🔨 <span data-pre-texte>L’enchère n’a pas encore commencé</span></p>
+                    @if($estVendeur)
+                        <button type="button" data-ouvrir-lancer class="shrink-0 rounded-xl bg-gray-900 px-3 py-2 text-xs font-extrabold text-white active:scale-95">Lancer l’enchère</button>
+                    @else
+                        <button type="button" data-pre-bouton class="shrink-0 rounded-xl border-2 border-teal-600 px-3 py-2 text-xs font-extrabold text-teal-800 active:scale-95">Pré-enchérir</button>
+                    @endif
+                </div>
+            </div>
+
+            {{-- ENCHÈRE (meilleure offre en direct ; le vendeur valide la vente) --}}
+            <div data-enchere class="mb-2 mr-16 hidden">
+                <div class="mb-1.5 flex items-center gap-2">
+                    <span data-ench-tete class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/45 py-1 pl-1 pr-3 text-xs font-bold backdrop-blur">
+                        <span data-ench-avatar class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-amber-500 text-[10px] font-extrabold">?</span>
+                        <span data-ench-tete-texte class="truncate"></span>
+                    </span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <img data-ench-photo src="" alt="" class="h-14 w-14 shrink-0 rounded-xl bg-white object-cover">
+                    <div class="min-w-0 flex-1 leading-tight">
+                        <p data-ench-titre class="truncate text-[15px] font-extrabold drop-shadow"></p>
+                        <p data-ench-sous class="truncate text-xs text-white/80"></p>
+                    </div>
+                    <div class="shrink-0 text-right leading-tight">
+                        <p data-ench-prix class="text-2xl font-black tabular-nums transition-transform"></p>
+                        <p data-ench-chrono class="text-sm font-extrabold tabular-nums text-white/90"></p>
+                    </div>
+                </div>
+                <div class="mt-2 flex gap-2">
+                    <button type="button" data-ench-offre class="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-teal-400 px-4 text-base font-black text-teal-950 shadow-lg shadow-teal-900/40 active:scale-[.97] disabled:bg-white/25 disabled:text-white disabled:shadow-none">
+                        <span data-ench-offre-texte>Enchérir</span><span aria-hidden="true" class="tracking-[-3px]">››</span>
+                    </button>
+                    <button type="button" data-ench-perso class="shrink-0 rounded-full border-2 border-white/60 bg-black/25 px-4 text-sm font-extrabold active:scale-95">Mon offre</button>
+                    <a data-ench-payer href="#" class="hidden min-h-[48px] flex-1 items-center justify-center rounded-full bg-teal-400 px-4 text-base font-black text-teal-950 shadow-lg">Payer</a>
+                </div>
+                @if($estVendeur)
+                    <div data-ench-vendeur class="mt-2 hidden gap-2">
+                        <button type="button" data-ench-accepter class="flex-1 rounded-full bg-teal-400 px-4 py-3 text-sm font-black text-teal-950 active:scale-95">✅ Accepter</button>
+                        <button type="button" data-ench-refuser class="rounded-full border-2 border-white/60 px-4 py-3 text-sm font-extrabold active:scale-95">Garder l’article</button>
+                    </div>
+                @endif
             </div>
 
             @auth
@@ -266,6 +313,88 @@
         </div>
     </div>
 
+    {{-- ENCHÈRES : règle à accepter une fois --}}
+    <div data-feuille-regle class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-label="Règle des enchères">
+        <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
+        <div class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white p-5 text-gray-900" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
+            <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
+            <p class="text-center text-lg font-extrabold">🔨 Avant ta première offre</p>
+            <ul class="mt-3 space-y-2 text-sm text-gray-700">
+                <li>✅ Ton offre <b>t’engage</b> : si tu as la meilleure offre et que le vendeur accepte, tu paies dans les <b>{{ \App\Support\LiveEncheres::MINUTES_PAIEMENT }} minutes</b>.</li>
+                <li>💳 Rien n’est débité avant : tu paies seulement si tu gagnes, par carte, avec la protection acheteur.</li>
+                <li>⚠️ Deux enchères gagnées sans payer = plus d’enchères possibles.</li>
+            </ul>
+            <button type="button" data-regle-ok class="mt-5 w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98]">J’ai compris, j’enchéris</button>
+        </div>
+    </div>
+
+    {{-- ENCHÈRES : mon offre / pré-enchère --}}
+    <div data-feuille-offre class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-label="Mon offre">
+        <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
+        <form data-offre-form class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white p-5 text-gray-900" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
+            <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
+            <p data-offre-titre class="text-center text-lg font-extrabold">Mon offre</p>
+            <p data-offre-aide class="mt-1 text-center text-sm text-gray-500"></p>
+            <label for="live-offre" class="sr-only">Montant en euros</label>
+            <div class="mt-4 flex items-center justify-center gap-2">
+                <input id="live-offre" data-offre-montant type="number" inputmode="decimal" step="0.5" min="1" class="w-40 rounded-2xl border-2 border-gray-200 px-4 py-3 text-center text-3xl font-black focus:border-teal-500 focus:ring-0">
+                <span class="text-3xl font-black">€</span>
+            </div>
+            <div class="mt-3 flex justify-center gap-2">
+                @foreach([1, 2, 5, 10] as $plus)
+                    <button type="button" data-offre-plus="{{ $plus }}" class="rounded-full bg-gray-100 px-3.5 py-2 text-sm font-extrabold active:scale-95">+{{ $plus }} €</button>
+                @endforeach
+            </div>
+            <p data-offre-erreur class="mt-3 hidden text-center text-sm font-bold text-red-600"></p>
+            <button class="mt-4 w-full rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white active:scale-[.98]">Valider mon offre</button>
+        </form>
+    </div>
+
+    @if($estVendeur)
+        {{-- ENCHÈRES : le vendeur lance le compte à rebours --}}
+        <div data-feuille-lancer class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-label="Lancer l’enchère">
+            <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
+            <form data-lancer-form class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white p-5 text-gray-900" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
+                <div class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-gray-300"></div>
+                <p class="text-center text-lg font-extrabold">🔨 Lancer l’enchère</p>
+                <p data-lancer-article class="mt-1 truncate text-center text-sm font-semibold text-gray-500"></p>
+                <input type="hidden" name="listing_id">
+                <label class="mt-4 block text-sm font-bold" for="lancer-depart">Prix de départ</label>
+                <div class="mt-1 flex items-center gap-2"><input id="lancer-depart" name="depart" type="number" inputmode="decimal" min="1" step="0.5" required class="w-32 rounded-xl border-2 border-gray-200 px-3 py-2.5 text-xl font-black focus:border-teal-500 focus:ring-0"><span class="text-xl font-black">€</span></div>
+                <p class="mt-4 text-sm font-bold">Chaque offre ajoute</p>
+                <div class="mt-1 flex gap-2" data-choix="pas">
+                    @foreach(\App\Support\LiveEncheres::PAS as $i => $pas)
+                        <label class="flex-1"><input type="radio" name="pas" value="{{ $pas }}" class="peer sr-only" @checked($i === 1)><span class="block rounded-xl border-2 border-gray-200 py-2 text-center text-sm font-extrabold peer-checked:border-teal-600 peer-checked:bg-teal-50">+{{ $pas / 100 }} €</span></label>
+                    @endforeach
+                </div>
+                <p class="mt-4 text-sm font-bold">Durée</p>
+                <div class="mt-1 flex gap-2">
+                    @foreach(\App\Support\LiveEncheres::DUREES as $i => $duree)
+                        <label class="flex-1"><input type="radio" name="duree" value="{{ $duree }}" class="peer sr-only" @checked($i === 0)><span class="block rounded-xl border-2 border-gray-200 py-2 text-center text-sm font-extrabold peer-checked:border-teal-600 peer-checked:bg-teal-50">{{ $duree < 60 ? $duree . ' s' : ($duree / 60) . ' min' }}</span></label>
+                    @endforeach
+                </div>
+                <label class="mt-4 flex items-start gap-3 rounded-xl bg-gray-50 p-3 text-sm">
+                    <input type="checkbox" name="mort_subite" value="1" class="mt-0.5 h-5 w-5 rounded text-teal-600">
+                    <span><b>Mort subite</b> : pas de prolongation. Sinon, une offre dans les {{ \App\Support\LiveEncheres::PROLONGATION }} dernières secondes rajoute {{ \App\Support\LiveEncheres::PROLONGATION }} s.</span>
+                </label>
+                <p data-lancer-erreur class="mt-3 hidden text-center text-sm font-bold text-red-600"></p>
+                <button class="mt-4 w-full rounded-full bg-red-600 py-3.5 text-base font-extrabold text-white active:scale-[.98]">🔨 Lancer maintenant</button>
+                <p class="mt-2 text-center text-xs text-gray-500">À la fin, c’est vous qui acceptez la meilleure offre.</p>
+            </form>
+        </div>
+    @endif
+
+    {{-- ENCHÈRES : gagné ! --}}
+    <div data-gagne class="fixed inset-0 z-[88] hidden items-center justify-center bg-black/55 p-6" role="alertdialog" aria-modal="true">
+        <div class="w-full max-w-xs rounded-3xl bg-white p-6 text-center text-gray-900 shadow-2xl">
+            <p class="text-5xl" aria-hidden="true">🏆</p>
+            <p class="mt-2 text-2xl font-black">Tu as remporté !</p>
+            <p data-gagne-texte class="mt-1 text-sm text-gray-600"></p>
+            <a data-gagne-payer href="#" class="mt-4 block rounded-full bg-teal-600 py-3.5 text-base font-extrabold text-white">Payer maintenant</a>
+            <button type="button" data-fermer class="mt-2 w-full rounded-full bg-gray-100 py-3 text-sm font-bold">Plus tard (dans le live)</button>
+        </div>
+    </div>
+
     {{-- Articles du live (panneau du bas) --}}
     <div data-feuille class="fixed inset-0 z-[70] hidden" role="dialog" aria-modal="true" aria-label="Articles du live">
         <button type="button" data-fermer-articles class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
@@ -291,6 +420,11 @@
                                 <span class="in-data-[visible=1]:hidden">🙈 Masqué</span><span class="hidden in-data-[visible=1]:inline">👁 Visible</span>
                             </button>
                             @unless($vendu || $termine)
+                                <button type="button" data-mode="{{ route('live.enchere.mode', [$live, $a], false) }}" data-valeur="{{ $a->pivot->mode ?? 'fixe' }}" data-listing="{{ $a->id }}" data-titre="{{ $a->title }}" data-prix="{{ (float) $a->price }}"
+                                        class="shrink-0 rounded-xl border px-2 py-2 text-xs font-extrabold data-[valeur=fixe]:border-gray-300 data-[valeur=fixe]:text-gray-600 data-[valeur=enchere]:border-amber-500 data-[valeur=enchere]:bg-amber-50 data-[valeur=enchere]:text-amber-800"
+                                        aria-label="Prix fixe ou enchère">
+                                    <span class="in-data-[valeur=enchere]:hidden">💶 Fixe</span><span class="hidden in-data-[valeur=enchere]:inline">🔨 Enchère</span>
+                                </button>
                                 <button type="button" data-epingler="{{ route('live.epingler', $live, false) }}" data-listing="{{ $a->id }}"
                                         @if($live->article_epingle_id === $a->id) data-actif="1" @endif
                                         class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-teal-600 text-base data-[actif=1]:bg-teal-600" aria-label="Mettre en avant à l’écran">📌</button>
@@ -416,21 +550,32 @@
     racine.querySelectorAll('[data-partager]').forEach(function (b) { b.addEventListener('click', partager); });
 
     // --- Chat ----------------------------------------------------------------
+    var couleurs = ['#f59e0b', '#8b5cf6', '#ec4899', '#3b82f6', '#22c55e', '#ef4444', '#14b8a6'];
+    function couleurDe(nom) { var h = 0; for (var i = 0; i < nom.length; i++) h = (h * 31 + nom.charCodeAt(i)) % 997; return couleurs[h % couleurs.length]; }
     function ajouterMessage(m) {
         var ligne = document.createElement('div');
         ligne.dataset.message = m.id;
-        if (m.type !== 'message') {
+        if (m.type !== 'message' && m.type !== 'offre') {
             ligne.className = 'w-max max-w-full rounded-xl bg-black/35 px-2.5 py-1 text-xs font-bold text-amber-200';
             ligne.textContent = m.texte;
         } else {
-            ligne.className = 'leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,.8)]';
+            // Photo de profil (initiale colorée), pseudo, puis message ; les offres en vert.
+            ligne.className = 'flex items-start gap-2 leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,.8)]';
+            var auteur = m.auteur || 'Membre';
+            var pp = document.createElement('span');
+            pp.className = 'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-extrabold text-white';
+            pp.style.background = couleurDe(auteur);
+            pp.textContent = auteur.charAt(0).toUpperCase();
+            var corps = document.createElement('span');
+            corps.className = 'min-w-0';
             var nom = document.createElement('span');
-            nom.className = 'mr-1 font-extrabold ' + (m.vendeur ? 'text-teal-300' : 'text-white/75');
-            nom.textContent = (m.auteur || 'Membre') + (m.vendeur ? ' ⭐' : '');
+            nom.className = 'block text-xs font-semibold ' + (m.vendeur ? 'text-teal-300' : 'text-white/70');
+            nom.textContent = auteur + (m.vendeur ? ' ⭐' : '');
             var texte = document.createElement('span');
-            texte.className = 'text-white';
+            texte.className = m.type === 'offre' ? 'font-extrabold text-teal-300' : 'font-semibold text-white';
             texte.textContent = m.texte;
-            ligne.appendChild(nom); ligne.appendChild(texte);
+            corps.appendChild(nom); corps.appendChild(texte);
+            ligne.appendChild(pp); ligne.appendChild(corps);
             if (vendeur && !m.vendeur) {
                 var outils = document.createElement('span');
                 outils.className = 'ml-2 whitespace-nowrap text-[11px]';
@@ -441,7 +586,7 @@
                         if (ok) poster(location.pathname + '/messages/' + m.id + '/exclure').then(function () { ligne.remove(); });
                     });
                 };
-                ligne.appendChild(outils);
+                corps.appendChild(outils);
             }
         }
         var enBas = chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 40;
@@ -472,7 +617,7 @@
         var info = racine.querySelector('[data-epingle-info]');
         var bouton = racine.querySelector('[data-acheter]');
         var formAchat = racine.querySelector('[data-acheter-form]');
-        var texte = e.vendu ? '✅ Vendu !' : (e.reserve ? '⏳ Quelqu’un est en train de l’acheter…' : (!e.achetable ? 'Paiement en ligne non disponible pour cet article.' : ''));
+        var texte = e.vendu ? '✅ Vendu !' : (e.reserve ? '⏳ Quelqu’un est en train de l’acheter…' : (!e.achetable && e.mode !== 'enchere' ? 'Paiement en ligne non disponible pour cet article.' : ''));
         info.textContent = texte;
         info.classList.toggle('hidden', !texte);
         if (bouton && formAchat) {
@@ -543,7 +688,228 @@
     var initiaux = racine.querySelector('[data-articles-initiaux]');
     if (initiaux) { try { majArticles(JSON.parse(initiaux.textContent)); } catch (e) {} }
 
-    // --- État du live (toutes les 2,5 s) -------------------------------------
+    // --- ENCHÈRES ------------------------------------------------------------
+    var blocEnch = racine.querySelector('[data-enchere]');
+    var blocEpingle = racine.querySelector('[data-epingle]');
+    var ench = null, fin = 0, pre = null, refus = null, refusEnchere = null, attenteRegle = null, dejaFete = {};
+    var $e = function (sel) { return racine.querySelector(sel); };
+    var feuilleRegle = $e('[data-feuille-regle]'), feuilleOffre = $e('[data-feuille-offre]'), feuilleLancer = $e('[data-feuille-lancer]'), gagne = $e('[data-gagne]');
+    function ouvrir(f) { if (f) { f.classList.remove('hidden'); if (f === gagne) f.classList.add('flex'); } }
+    function fermer(f) { if (f) { f.classList.add('hidden'); f.classList.remove('flex'); } }
+    [feuilleRegle, feuilleOffre, feuilleLancer, gagne].forEach(function (f) {
+        if (f) f.querySelectorAll('[data-fermer]').forEach(function (b) { b.addEventListener('click', function () { fermer(f); }); });
+    });
+    function euros(c) { return (c / 100).toFixed(2).replace('.', ',').replace(',00', '') + ' €'; }
+    function mmss(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+
+    // Avant toute offre : connexion, puis la règle (une seule fois).
+    function avecRegle(action) {
+        if (refusEnchere === 'connexion') { location.href = racine.dataset.connexionUrl; return; }
+        if (refusEnchere === 'conditions') { attenteRegle = action; ouvrir(feuilleRegle); return; }
+        if (refusEnchere) { bulle(messageRefus(refusEnchere)); return; }
+        action();
+    }
+    function messageRefus(cle) {
+        return { vendeur: 'Tu ne peux pas enchérir sur tes propres articles.', impayes: 'Tu as gagné deux enchères sans payer : tu ne peux plus enchérir.', interdit: 'Ton compte ne peut pas enchérir.' }[cle] || 'Offre impossible.';
+    }
+    var regleOk = $e('[data-regle-ok]');
+    if (regleOk) regleOk.addEventListener('click', function () {
+        poster(racine.dataset.conditionsUrl).then(function () {
+            refusEnchere = null; fermer(feuilleRegle);
+            if (attenteRegle) { var a = attenteRegle; attenteRegle = null; a(); }
+        });
+    });
+
+    function envoyerOffre(montant) {
+        if (!ench) return;
+        var bouton = $e('[data-ench-offre]');
+        bouton.disabled = true;
+        poster(racine.dataset.enchereBase + '/' + ench.id + '/offre', montant ? { montant: montant } : {})
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (j.etat) { afficherEnchere(j.etat); }
+                if (!j.ok) bulle(j.message || 'Offre impossible.');
+                else if (navigator.vibrate) navigator.vibrate(15);
+                fermer(feuilleOffre);
+            })
+            .catch(function () { bulle('Pas de connexion, réessaie.'); })
+            .finally(function () { if (ench && ench.statut === 'en_cours' && !ench.moi_en_tete) bouton.disabled = false; });
+    }
+
+    // « Mon offre » : enchère en cours, ou pré-enchère avant le lancement.
+    var formOffre = $e('[data-offre-form]'), champOffre = $e('[data-offre-montant]'), erreurOffre = $e('[data-offre-erreur]');
+    var modeOffre = 'offre';
+    function ouvrirOffre(mode) {
+        modeOffre = mode;
+        var min = mode === 'pre' ? Math.max(100, (pre && pre.max ? pre.max + 100 : 100)) : ench.minimum;
+        $e('[data-offre-titre]').textContent = mode === 'pre' ? '🔨 Pré-enchère' : 'Mon offre';
+        $e('[data-offre-aide]').textContent = mode === 'pre'
+            ? 'Ton offre compte dès le lancement de l’enchère. Tu peux la changer avant.'
+            : 'Minimum ' + euros(ench.minimum) + '. Tu peux proposer plus pour prendre de l’avance.';
+        champOffre.value = (min / 100).toFixed(2).replace('.00', '');
+        champOffre.min = min / 100;
+        erreurOffre.classList.add('hidden');
+        ouvrir(feuilleOffre);
+        setTimeout(function () { champOffre.focus(); }, 300);
+    }
+    if (formOffre) {
+        formOffre.querySelectorAll('[data-offre-plus]').forEach(function (b) {
+            b.addEventListener('click', function () { champOffre.value = (parseFloat(champOffre.value || '0') + parseFloat(b.dataset.offrePlus)).toString(); });
+        });
+        formOffre.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var v = parseFloat(String(champOffre.value).replace(',', '.'));
+            if (!v || v < 1) return;
+            if (modeOffre === 'offre') { envoyerOffre(v); return; }
+            poster(racine.dataset.preBase + '/' + pre.article_id + '/pre-enchere', { montant: v })
+                .then(function (r) { return r.json(); })
+                .then(function (j) {
+                    if (!j.ok) { erreurOffre.textContent = j.message || 'Impossible.'; erreurOffre.classList.remove('hidden'); return; }
+                    fermer(feuilleOffre); bulle('✅ Pré-enchère enregistrée : ' + euros(Math.round(v * 100)));
+                });
+        });
+    }
+    var bOffre = $e('[data-ench-offre]');
+    if (bOffre) bOffre.addEventListener('click', function () { avecRegle(function () { envoyerOffre(null); }); });
+    var bPerso = $e('[data-ench-perso]');
+    if (bPerso) bPerso.addEventListener('click', function () { avecRegle(function () { ouvrirOffre('offre'); }); });
+    var bPre = $e('[data-pre-bouton]');
+    if (bPre) bPre.addEventListener('click', function () { avecRegle(function () { ouvrirOffre('pre'); }); });
+
+    // Vendeur : accepter / garder, mode d'un article, lancer.
+    var bAcc = $e('[data-ench-accepter]'), bRef = $e('[data-ench-refuser]');
+    if (bAcc) bAcc.addEventListener('click', function () { if (ench) poster(racine.dataset.enchereBase + '/' + ench.id + '/accepter').then(function () { bulle('✅ Vente acceptée, l’acheteur a 15 min pour payer'); }); });
+    if (bRef) bRef.addEventListener('click', function () {
+        demander('Garder l’article et refuser la meilleure offre ?', 'Garder').then(function (ok) { if (ok && ench) poster(racine.dataset.enchereBase + '/' + ench.id + '/refuser'); });
+    });
+    racine.querySelectorAll('[data-mode]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            b.dataset.valeur = b.dataset.valeur === 'enchere' ? 'fixe' : 'enchere';
+            poster(b.dataset.mode, { mode: b.dataset.valeur });
+        });
+    });
+    var formLancer = $e('[data-lancer-form]');
+    function ouvrirLancer(listingId) {
+        var b = racine.querySelector('[data-mode][data-listing="' + listingId + '"]');
+        if (!formLancer || !b) return;
+        formLancer.listing_id.value = listingId;
+        formLancer.depart.value = Math.max(1, Math.round(parseFloat(b.dataset.prix || '1') * 0.5));
+        $e('[data-lancer-article]').textContent = b.dataset.titre;
+        $e('[data-lancer-erreur]').classList.add('hidden');
+        ouvrir(feuilleLancer);
+    }
+    var bOuvrirLancer = $e('[data-ouvrir-lancer]');
+    if (bOuvrirLancer) bOuvrirLancer.addEventListener('click', function () { if (pre) ouvrirLancer(pre.article_id); });
+    if (formLancer) formLancer.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var d = new FormData(formLancer);
+        poster(racine.dataset.enchereBase, {
+            listing_id: d.get('listing_id'), depart: d.get('depart'), pas: parseInt(d.get('pas'), 10),
+            duree: parseInt(d.get('duree'), 10), mort_subite: d.get('mort_subite') === '1',
+        }).then(function (r) { return r.json(); }).then(function (j) {
+            if (!j.ok) { var e = $e('[data-lancer-erreur]'); e.textContent = j.message || 'Impossible de lancer.'; e.classList.remove('hidden'); return; }
+            fermer(feuilleLancer); feuille.classList.add('hidden');
+            setTimeout(rafraichir, 150);
+        });
+    });
+
+    function confettis() {
+        var c2 = ['#14b8a6', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7', '#22c55e'];
+        for (var i = 0; i < 70; i++) {
+            var c = document.createElement('i');
+            c.style.cssText = 'position:fixed;top:-12px;z-index:95;width:8px;height:14px;border-radius:2px;pointer-events:none;left:' + (Math.random() * 100) + 'vw;background:' + c2[i % c2.length]
+                + ';transition:transform ' + (1.6 + Math.random() * 1.6).toFixed(2) + 's linear, opacity .4s ' + '2.6s;';
+            document.body.appendChild(c);
+            requestAnimationFrame(function (el) { return function () { el.style.transform = 'translateY(110vh) rotate(720deg)'; el.style.opacity = '0'; }; }(c));
+            setTimeout(function (el) { el.remove(); }, 3600, c);
+        }
+    }
+
+    function afficherEnchere(e) {
+        var ancien = ench;
+        ench = e;
+        var actif = e && ['en_cours', 'terminee', 'acceptee'].indexOf(e.statut) !== -1;
+        blocEnch.classList.toggle('hidden', !actif);
+        if (blocEpingle && actif) blocEpingle.classList.add('hidden');
+        if (!actif) return;
+
+        fin = performance.now() + (e.fin_dans_ms || 0);
+        if (e.article) {
+            var photo = $e('[data-ench-photo]');
+            if (photo.getAttribute('src') !== (e.article.photo || '')) photo.src = e.article.photo || '';
+            $e('[data-ench-titre]').textContent = e.article.titre;
+            $e('[data-ench-sous]').textContent = (e.article.etat ? e.article.etat + ' · ' : '') + e.nb_offres + ' offre' + (e.nb_offres > 1 ? 's' : '') + ' · protection acheteur';
+        }
+        var prix = $e('[data-ench-prix]');
+        if (prix.textContent !== e.prix_texte) {
+            prix.textContent = e.prix_texte;
+            if (ancien && ancien.id === e.id) { prix.style.transform = 'scale(1.3)'; prix.style.color = '#5eead4'; setTimeout(function () { prix.style.transform = ''; prix.style.color = ''; }, 260); }
+        }
+
+        var nom = e.moi_en_tete ? 'Toi' : (e.meneur || '');
+        var avatar = $e('[data-ench-avatar]');
+        avatar.textContent = e.statut === 'acceptee' ? '🏆' : (nom ? nom.charAt(0).toUpperCase() : '🔨');
+        avatar.style.background = e.moi_en_tete ? '#14b8a6' : couleurDe(nom || '?');
+        var tete = $e('[data-ench-tete-texte]');
+        if (e.statut === 'en_cours') tete.textContent = e.nb_offres ? (e.moi_en_tete ? 'Tu es en tête !' : nom + ' est en tête !') : 'Sois le premier à enchérir !';
+        else if (e.statut === 'terminee') tete.textContent = 'Meilleure offre : ' + (e.moi_gagnant ? 'toi' : e.gagnant) + ' · le vendeur valide…';
+        else tete.textContent = 'Vendu à ' + (e.moi_gagnant ? 'toi' : e.gagnant) + ' pour ' + e.prix_gagnant_texte;
+
+        var bO = $e('[data-ench-offre]'), bP = $e('[data-ench-perso]'), payer = $e('[data-ench-payer]');
+        var enCours = e.statut === 'en_cours';
+        if (bO) {
+            bO.classList.toggle('hidden', vendeur || !!e.payer_url);
+            bO.disabled = !enCours || e.moi_en_tete;
+            $e('[data-ench-offre-texte]').textContent = !enCours ? (e.statut === 'terminee' ? 'Le vendeur valide la vente…' : 'Vendu') : (e.moi_en_tete ? 'Tu es en tête ✓' : 'Enchérir ' + e.minimum_texte);
+        }
+        if (bP) bP.classList.toggle('hidden', vendeur || !enCours);
+        if (payer) {
+            payer.classList.toggle('hidden', !e.payer_url); payer.classList.toggle('flex', !!e.payer_url);
+            if (e.payer_url) { payer.href = e.payer_url; payer.textContent = 'Payer ' + e.prix_gagnant_texte; }
+        }
+        var bv = $e('[data-ench-vendeur]');
+        if (bv) { bv.classList.toggle('hidden', e.statut !== 'terminee'); bv.classList.toggle('flex', e.statut === 'terminee'); }
+
+        // Gagné : confettis et invitation à payer (une seule fois).
+        if (e.payer_url && !dejaFete[e.id]) {
+            dejaFete[e.id] = true;
+            $e('[data-gagne-texte]').textContent = (e.article ? e.article.titre : 'L’article') + ' pour ' + e.prix_gagnant_texte + '. Paie dans les 15 minutes pour le garder.';
+            $e('[data-gagne-payer]').href = e.payer_url;
+            ouvrir(gagne); confettis();
+            if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+        }
+    }
+
+    // Chrono local, recalé à chaque réponse du serveur.
+    setInterval(function () {
+        if (!ench || !blocEnch || blocEnch.classList.contains('hidden')) return;
+        var c = $e('[data-ench-chrono]');
+        if (ench.statut === 'en_cours') {
+            var reste = fin - performance.now();
+            c.textContent = mmss(reste);
+            var urgent = reste <= 10000;
+            c.style.color = urgent ? '#fca5a5' : ''; c.style.transform = urgent ? 'scale(1.15)' : ''; c.classList.toggle('animate-pulse', urgent);
+        } else if (ench.statut === 'acceptee' && ench.payer_url && ench.paiement_limite_ms != null) {
+            c.textContent = 'à payer · ' + mmss(ench.paiement_limite_ms);
+            c.classList.remove('animate-pulse');
+        } else { c.textContent = ench.statut === 'terminee' ? 'Terminé' : ''; c.classList.remove('animate-pulse'); c.style.color = ''; c.style.transform = ''; }
+    }, 200);
+
+    function majPre(p, epingle) {
+        pre = p;
+        var bloc = $e('[data-pre]');
+        if (!bloc) return;
+        bloc.classList.toggle('hidden', !p); bloc.classList.toggle('flex', !!p);
+        // Article aux enchères : pas d'achat immédiat.
+        var formAchat = racine.querySelector('[data-acheter-form]');
+        if (formAchat) formAchat.classList.toggle('hidden', !!(epingle && epingle.mode === 'enchere'));
+        if (!p) return;
+        $e('[data-pre-texte]').textContent = p.nb
+            ? p.nb + ' pré-enchère' + (p.nb > 1 ? 's' : '') + ' · max ' + p.max_texte + (p.moi ? ' · la tienne : ' + euros(p.moi) : '')
+            : 'L’enchère n’a pas encore commencé';
+    }
+
+    // --- État du live (toutes les 2,5 s) -------------------------------------    // --- État du live (toutes les 2,5 s) -------------------------------------
     function rafraichir() {
         if (!actif || !document.body.contains(racine)) return;
         fetch(racine.dataset.etatUrl + '?apres=' + dernier, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
@@ -559,6 +925,9 @@
                 coeursConnus = Math.max(coeursConnus, etat.coeurs);
                 etat.messages.forEach(function (m) { ajouterMessage(m); dernier = Math.max(dernier, m.id); });
                 majEpingle(etat.epingle);
+                refusEnchere = etat.refus_enchere || null;
+                afficherEnchere(etat.enchere);
+                majPre(etat.pre_enchere, etat.epingle);
                 majArticles(etat.articles);
             })
             .catch(function () {})

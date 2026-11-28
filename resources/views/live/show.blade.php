@@ -501,6 +501,7 @@
                 <input type="hidden" name="listing_id">
                 <label class="mt-4 block text-sm font-bold" for="lancer-depart">Prix de départ</label>
                 <div class="mt-1 flex items-center gap-2"><input id="lancer-depart" name="depart" type="number" inputmode="decimal" min="1" step="0.5" required class="w-32 rounded-xl border-2 border-gray-200 px-3 py-2.5 text-xl font-black focus:border-teal-500 focus:ring-0"><span class="text-xl font-black">€</span></div>
+                <p class="mt-1 text-xs text-gray-500">Prix de l’annonce : <b data-lancer-prix-annonce></b>. C’est le prix minimum : la 1re offre se fait à ce prix, puis chaque offre ajoute le montant ci-dessous.</p>
                 <p class="mt-4 text-sm font-bold">Chaque offre ajoute</p>
                 <div class="mt-1 flex gap-2" data-choix="pas">
                     @foreach(\App\Support\LiveEncheres::PAS as $i => $pas)
@@ -1037,7 +1038,10 @@
         var b = racine.querySelector('[data-mode][data-listing="' + listingId + '"]');
         if (!formLancer || !b) return;
         formLancer.listing_id.value = listingId;
-        formLancer.depart.value = Math.max(1, Math.round(parseFloat(b.dataset.prix || '1') * 0.5));
+        // Prix de départ proposé = prix de l'annonce (le vendeur peut le baisser pour attirer).
+        var prixAnnonce = Math.max(1, parseFloat(b.dataset.prix || '1'));
+        formLancer.depart.value = Math.round(prixAnnonce * 2) / 2;
+        $e('[data-lancer-prix-annonce]').textContent = prixAnnonce.toFixed(2).replace('.', ',').replace(',00', '') + ' €';
         $e('[data-lancer-article]').textContent = b.dataset.titre;
         $e('[data-lancer-erreur]').classList.add('hidden');
         ouvrir(feuilleLancer);

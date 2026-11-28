@@ -2,8 +2,6 @@
 
 @section('title', 'Vendre en live sur Swap’Îles — particuliers et pros')
 @section('meta_description', 'Lancez votre live depuis votre téléphone : vos articles en vidéo, des enchères en direct, le paiement sécurisé et la remise près de chez vous. Pour les particuliers comme pour les pros.')
-{{-- Les lives sont encore en test : la page reste hors de Google pour l'instant. --}}
-@section('robots', 'noindex, nofollow')
 
 @section('content')
 @php

@@ -77,8 +77,8 @@ class AccountSettingsTest extends TestCase
         $reponse->assertOk()->assertSee('Préférences de notification');
 
         foreach (\App\Support\NotificationPreferences::CATEGORIES as $cle => $categorie) {
-            // Ventes en direct : réglage caché tant que le live est en test.
-            in_array($cle, ['lives', 'parrainage'], true)
+            // Lives ouverts à tous : leur réglage est affiché. Parrainage : caché hors test.
+            $cle === 'parrainage'
                 ? $reponse->assertDontSee($categorie['label'], false)
                 : $reponse->assertSee($categorie['label'], false);
         }

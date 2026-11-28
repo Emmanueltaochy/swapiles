@@ -963,6 +963,9 @@ document.addEventListener('turbo:load', function () {
                 <a href="{{ route('search') }}" class="block text-gray-500 hover:text-teal-700">Catégories</a>
                 <a href="{{ route('faq') }}" class="block text-gray-500 hover:text-teal-700">FAQ</a>
                 <a href="{{ route('dressings.top') }}" class="block text-gray-500 hover:text-teal-700">🏆 Meilleurs dressings</a>
+                @if(\App\Support\LiveAcces::visible(auth()->user()))
+                    <a href="{{ route('live.index') }}" class="block text-gray-500 hover:text-teal-700">📺 Voir les lives</a>
+                @endif
                 <a href="{{ route('live-shopping') }}" class="block text-gray-500 hover:text-teal-700">🔴 Vendre en live</a>
                 <a href="{{ route('relay.points') }}" class="block text-gray-500 hover:text-teal-700">📍 Nos points relais</a>
                 <a href="{{ route('relay.partner') }}" class="block text-gray-500 hover:text-teal-700">🏪 Devenir point relais</a>

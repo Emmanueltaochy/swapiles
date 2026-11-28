@@ -146,4 +146,17 @@ class LiveCadeauxEtFondateursTest extends TestCase
         VendeurFondateur::retirer($part->fresh());
         $this->assertFalse(VendeurFondateur::est($part->fresh()));
     }
+
+    public function test_page_des_lives_onglets_particuliers_et_pros(): void
+    {
+        $pro = $this->membre('Boutique');
+        $pro->forceFill(['is_pro' => true, 'pro_valide_at' => now(), 'pro_siret' => '12345678901234', 'pro_raison_sociale' => 'Boutique SARL'])->save();
+        LiveSession::create(['user_id' => $pro->id, 'titre' => 'Nouveautés boutique', 'statut' => 'en_direct', 'demarre_at' => now()]);
+
+        $this->get(route('live.index'))->assertOk()
+            ->assertSee('Particuliers')->assertSee('Pros')
+            ->assertSee('Vide-dressing')->assertDontSee('Nouveautés boutique');
+        $this->get(route('live.index', ['vendeurs' => 'pros']))->assertOk()
+            ->assertSee('Nouveautés boutique')->assertDontSee('Vide-dressing');
+    }
 }

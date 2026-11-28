@@ -3,19 +3,18 @@
 /*
 | Vente en direct (live shopping).
 |
-| Tant que LIVE_OUVERT n'est pas à true, le live n'existe que pour les
-| administrateurs et les testeurs listés : pour tous les autres, les pages
-| répondent « introuvable » et aucun lien n'apparaît.
+| Ouvert à tous par défaut. LIVE_OUVERT=false le réserve de nouveau aux
+| administrateurs et aux testeurs listés (les autres voient « introuvable »).
 */
 return [
-    'ouvert_a_tous' => (bool) env('LIVE_OUVERT', false),
+    'ouvert_a_tous' => (bool) env('LIVE_OUVERT', true),
 
     // E-mails de testeurs (séparés par des virgules), en plus des admins.
     'testeurs' => array_filter(array_map('trim', explode(',', (string) env('LIVE_TESTEURS', '')))),
 
-    // Enchères en test : réservées aux comptes autorisés (admins, testeurs,
-    // vendeurs autorisés) tant que LIVE_ENCHERES_OUVERT n'est pas à true.
-    'encheres_ouvert' => (bool) env('LIVE_ENCHERES_OUVERT', false),
+    // Enchères et cadeaux : ouverts à tous (LIVE_ENCHERES_OUVERT=false pour
+    // les réserver de nouveau aux comptes autorisés).
+    'encheres_ouvert' => (bool) env('LIVE_ENCHERES_OUVERT', true),
 
     // Enchères : carte enregistrée avant la 1re offre, débitée automatiquement
     // quand le vendeur accepte la meilleure offre.

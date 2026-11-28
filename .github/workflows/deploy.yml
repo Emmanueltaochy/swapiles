@@ -97,7 +97,7 @@ jobs:
             [ -n "${LIVEKIT_API_KEY:-}" ] && ./scripts/set-env.sh LIVEKIT_API_KEY "$LIVEKIT_API_KEY"
             [ -n "${LIVEKIT_API_SECRET:-}" ] && ./scripts/set-env.sh LIVEKIT_API_SECRET "$LIVEKIT_API_SECRET"
             ./scripts/set-env.sh LIVE_TESTEURS "${LIVE_TESTEURS:-}"
-            ./scripts/set-env.sh LIVE_OUVERT "${LIVE_OUVERT:-false}"
+            ./scripts/set-env.sh LIVE_OUVERT "${LIVE_OUVERT:-true}"
             # Enregistrement des lives (replay) : stockage compatible S3.
             [ -n "${LIVE_S3_KEY:-}" ] && ./scripts/set-env.sh LIVE_S3_KEY "$LIVE_S3_KEY"
             [ -n "${LIVE_S3_SECRET:-}" ] && ./scripts/set-env.sh LIVE_S3_SECRET "$LIVE_S3_SECRET"

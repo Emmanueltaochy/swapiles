@@ -130,7 +130,7 @@ class SendTransactionStatusEmails implements ShouldQueue
             'paid' => [
                 'buyer' => [
                     "✅ Paiement confirmé — {$title}",
-                    "Bonjour,\n\nVotre paiement de {$amount} € pour « {$title} » est bien confirmé. Le vendeur va préparer votre colis.",
+                    "Bonjour,\n\nVotre paiement de {$amount} € pour « {$title} » est bien confirmé. Le vendeur prépare votre article et organise la remise avec vous.",
                 ],
                 'seller' => [
                     "🎉 Vous avez vendu {$title} !",

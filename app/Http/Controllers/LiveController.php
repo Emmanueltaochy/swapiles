@@ -15,15 +15,27 @@ class LiveController extends Controller
 {
     public function index(Request $request)
     {
+        // Deux onglets : lives des particuliers / lives des pros.
+        $onglet = $request->query('vendeurs') === 'pros' ? 'pros' : 'particuliers';
+        $filtre = fn ($lives) => $lives->filter(fn (LiveSession $l) => \App\Support\ComptePro::estPro($l->vendeur) === ($onglet === 'pros'))->values();
+        $enDirect = LiveSession::with(['vendeur', 'articles.images'])->where('statut', 'en_direct')->latest('demarre_at')->get();
+        $programmes = LiveSession::with(['vendeur', 'articles.images'])->where('statut', 'programme')
+            ->where(fn ($q) => $q->whereNull('debut_prevu_at')->orWhere('debut_prevu_at', '>=', now()->subHours(6)))
+            ->orderBy('debut_prevu_at')->get();
+        $nbEnDirect = [
+            'particuliers' => $enDirect->filter(fn ($l) => ! \App\Support\ComptePro::estPro($l->vendeur))->count(),
+            'pros' => $enDirect->filter(fn ($l) => \App\Support\ComptePro::estPro($l->vendeur))->count(),
+        ];
+
         return view('live.index', [
-            'enDirect' => LiveSession::with(['vendeur', 'articles.images'])->where('statut', 'en_direct')->latest('demarre_at')->get(),
-            'programmes' => LiveSession::with(['vendeur', 'articles.images'])->where('statut', 'programme')
-                ->where(fn ($q) => $q->whereNull('debut_prevu_at')->orWhere('debut_prevu_at', '>=', now()->subHours(6)))
-                ->orderBy('debut_prevu_at')->get(),
+            'onglet' => $onglet,
+            'nbEnDirect' => $nbEnDirect,
+            'enDirect' => $filtre($enDirect),
+            'programmes' => $filtre($programmes),
             'mesLives' => $request->user() ? LiveSession::where('user_id', $request->user()->id)->latest()->limit(10)->get() : collect(),
-            'replays' => LiveSession::with(['vendeur', 'articles.images'])->where('statut', 'termine')
+            'replays' => $filtre(LiveSession::with(['vendeur', 'articles.images'])->where('statut', 'termine')
                 ->whereNotNull('replay_publie_at')->whereNotNull('replay_chemin')->whereNull('replay_supprime_at')
-                ->latest('replay_publie_at')->limit(12)->get(),
+                ->latest('replay_publie_at')->limit(30)->get())->take(12),
             'mesRappels' => $request->user() ? \Illuminate\Support\Facades\DB::table('live_rappels')->where('user_id', $request->user()->id)->pluck('live_session_id')->all() : [],
         ]);
     }

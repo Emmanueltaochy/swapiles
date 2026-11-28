@@ -20,16 +20,28 @@
         @endif
     </div>
 
-    <h2 class="mt-8 mb-3 text-lg font-extrabold text-gray-900">En ce moment</h2>
+    {{-- Onglets : lives des particuliers / des pros --}}
+    <nav class="mt-6 grid grid-cols-2 rounded-2xl bg-gray-100 p-1" aria-label="Type de vendeurs">
+        @foreach(['particuliers' => '👗 Particuliers', 'pros' => '🏪 Pros'] as $cle => $libelle)
+            <a href="{{ route('live.index', $cle === 'pros' ? ['vendeurs' => 'pros'] : []) }}" @if($onglet === $cle) aria-current="page" @endif
+               class="flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-extrabold {{ $onglet === $cle ? 'bg-white text-gray-900 shadow' : 'text-gray-500' }}">
+                {{ $libelle }}
+                @if($nbEnDirect[$cle] > 0)<span class="rounded-full bg-red-600 px-1.5 py-px text-[10px] font-extrabold text-white">{{ $nbEnDirect[$cle] }} LIVE</span>@endif
+            </a>
+        @endforeach
+    </nav>
+
+    <h2 class="mt-6 mb-3 text-lg font-extrabold text-gray-900">En ce moment</h2>
     @if($enDirect->isEmpty())
         <div class="rounded-2xl border border-dashed border-gray-200 bg-white px-4 py-8 text-center">
             <p class="text-3xl">📺</p>
-            <p class="mt-2 text-sm font-semibold text-gray-600">Aucun live en cours pour l’instant.</p>
+            <p class="mt-2 text-sm font-semibold text-gray-600">Aucun live {{ $onglet === 'pros' ? 'de pro' : 'de particulier' }} en cours pour l’instant.</p>
         </div>
     @else
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
             @foreach($enDirect as $live)
                 <a href="{{ route('live.show', $live) }}" class="group relative block aspect-[3/4] overflow-hidden rounded-2xl bg-gray-900 shadow-sm">
+                    @if(\App\Support\VendeurFondateur::est($live->vendeur))<span class="absolute right-2 top-2 z-10 rounded-full bg-amber-300 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">🌟</span>@endif
                     @if($image = $couverture($live))
                         <img src="{{ $image }}" alt="" class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105">
                     @else
@@ -82,7 +94,7 @@
         @endif
         </div>
     @empty
-        <p class="text-sm text-gray-500">Aucun live programmé.</p>
+        <p class="text-sm text-gray-500">Aucun live {{ $onglet === 'pros' ? 'de pro' : 'de particulier' }} programmé.</p>
     @endforelse
 
     @if($replays->isNotEmpty())

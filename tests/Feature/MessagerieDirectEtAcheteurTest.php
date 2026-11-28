@@ -164,7 +164,7 @@ class MessagerieDirectEtAcheteurTest extends TestCase
         $this->artisan('live:diagnostic')->expectsOutputToContain('Enregistrement des replays configuré')->assertExitCode(0);
     }
 
-    public function test_page_pro_live_shopping_cachee_de_google(): void
+    public function test_page_vendre_en_live_pour_tous(): void
     {
         // Ancienne adresse des pros → nouvelle page pour tous.
         $this->get('/pro/live-shopping')->assertRedirect('/vendre-en-live');
@@ -173,8 +173,9 @@ class MessagerieDirectEtAcheteurTest extends TestCase
             ->assertSee('Particuliers', false)
             ->assertSee('Boutiques et pros', false)
             ->assertSee('Créer mon compte et vendre en live', false)
-            ->assertSee('noindex, nofollow', false);
-        $this->get('/sitemap.xml')->assertDontSee('vendre-en-live');
+            ->assertDontSee('noindex, nofollow', false);
+        // Lives ouverts à tous : la page est dans le plan du site.
+        $this->get('/sitemap.xml')->assertSee('vendre-en-live');
         // Lien dans le pied de page de toutes les pages.
         $this->get('/faq')->assertSee('🔴 Vendre en live', false)->assertSee('/vendre-en-live', false);
 

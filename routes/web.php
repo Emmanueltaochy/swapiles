@@ -145,7 +145,6 @@ Route::get('/confidentialite', [\App\Http\Controllers\LegalController::class, 'c
 Route::get('/faq', [\App\Http\Controllers\LegalController::class, 'faq'])->name('faq');
 Route::view('/comment-ca-marche', 'comment-ca-marche')->name('comment-ca-marche');
 // Vendre en live : présentation pour les particuliers ET les pros.
-// Hors du plan du site et de Google (noindex) tant que les lives sont en test.
 Route::get('/vendre-en-live', function () {
     $chiffres = \Illuminate\Support\Facades\Cache::remember('pro:live-shopping:chiffres', 600, fn () => [
         'membres' => \App\Models\User::count(),
@@ -574,6 +573,7 @@ Route::get('/sitemap.xml', function () {
 
     // Classement « Meilleurs dressings »
     $urls->push(['loc' => route('dressings.top'), 'priority' => '0.6', 'changefreq' => 'weekly']);
+    $urls->push(['loc' => route('live-shopping'), 'priority' => '0.7', 'changefreq' => 'monthly']);
 
     // Pages de destination par territoire + catégorie (fort levier SEO)
     $territoiresMap = [

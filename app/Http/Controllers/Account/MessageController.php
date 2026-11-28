@@ -94,7 +94,51 @@ class MessageController extends Controller
             ->latest()
             ->get();
 
-        return view('account.messages.show', compact('listing', 'user', 'messages', 'pendingOffers', 'exchangeProposals'));
+        $reponsesRapides = self::reponsesRapides($listing, $authId, $messages->count());
+
+        return view('account.messages.show', compact('listing', 'user', 'messages', 'pendingOffers', 'exchangeProposals', 'reponsesRapides'));
+    }
+
+    /** Au-delà de ce nombre de messages, la conversation est lancée : plus de réponses rapides. */
+    public const REPONSES_RAPIDES_MAX_MESSAGES = 6;
+
+    /**
+     * Réponses rapides proposées au-dessus de la saisie (une puce = un message
+     * envoyé par le formulaire normal, donc mêmes règles que s'il était tapé).
+     * Dépend du rôle dans la conversation : acheteur, vendeur, ou message direct.
+     *
+     * @return array<int,string>
+     */
+    public static function reponsesRapides(?Listing $listing, int $authId, int $nbMessages): array
+    {
+        if ($nbMessages > self::REPONSES_RAPIDES_MAX_MESSAGES) {
+            return [];
+        }
+
+        if (! $listing) {
+            return ['Bonjour !', 'Merci !'];
+        }
+
+        $vendu = $listing->status === 'sold';
+
+        if ($listing->user_id === $authId) {
+            return array_values(array_filter([
+                $vendu ? null : 'Oui, toujours disponible ✅',
+                'Désolé, c’est vendu',
+                'Je vous envoie le lien pour payer',
+                'On se voit où ?',
+                'Merci !',
+            ]));
+        }
+
+        return array_values(array_filter([
+            $vendu ? null : 'Toujours disponible ?',
+            $vendu ? null : 'Je le prends !',
+            'C’est votre dernier prix ?',
+            'On peut se voir où ?',
+            $listing->allows_colissimo ? 'Vous envoyez par Colissimo ?' : null,
+            'Merci !',
+        ]));
     }
 
 
@@ -126,8 +170,9 @@ class MessageController extends Controller
         $listing = null;
         $pendingOffers = collect();
         $exchangeProposals = collect();
+        $reponsesRapides = self::reponsesRapides(null, $authId, $messages->count());
 
-        return view('account.messages.show', compact('listing', 'user', 'messages', 'pendingOffers', 'exchangeProposals'));
+        return view('account.messages.show', compact('listing', 'user', 'messages', 'pendingOffers', 'exchangeProposals', 'reponsesRapides'));
     }
 
     public function storeGeneral(Request $request, User $user)

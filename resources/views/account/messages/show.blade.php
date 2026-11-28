@@ -359,6 +359,18 @@
             <input type="hidden" name="moderation_confirm" id="moderation_confirm" value="">
             <input type="hidden" name="reply_to_id" id="reply_to_id" value="{{ old('reply_to_id') }}">
 
+            {{-- Réponses rapides : un appui envoie le message par ce même formulaire
+                 (mêmes contrôles, modération et notifications que s'il était tapé). --}}
+            @if(! empty($reponsesRapides ?? []))
+                <div data-reponses-rapides role="group" aria-label="Réponses rapides"
+                     class="-mx-2 mb-2 flex gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    @foreach($reponsesRapides as $reponse)
+                        <button type="button" data-reponse-rapide="{{ $reponse }}"
+                                class="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-teal-600 bg-white px-4 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 active:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50">{{ $reponse }}</button>
+                    @endforeach
+                </div>
+            @endif
+
             {{-- Réponse en cours (après avoir glissé un message) --}}
             <div data-reponse class="mx-1 mb-2 hidden items-start gap-2 rounded-2xl border-l-4 border-teal-500 bg-gray-50 px-3 py-2">
                 <div class="min-w-0 flex-1">
@@ -444,6 +456,40 @@
         }
     });
     form.addEventListener('submit', function () { envoyer.disabled = true; });
+
+    // Réponses rapides : un appui remplit le champ et envoie par le formulaire
+    // normal. Puces désactivées dès l'envoi (pas de double message sur double
+    // appui) ; masquées dès qu'on tape un message ou qu'on joint un fichier.
+    var rapides = form.querySelector('[data-reponses-rapides]');
+    if (rapides) {
+        var puces = rapides.querySelectorAll('[data-reponse-rapide]');
+        var envoiEnCours = false;
+        function majRapides() {
+            rapides.hidden = !!body.value.trim() || !!(input.files && input.files.length);
+        }
+        body.addEventListener('input', majRapides);
+        input.addEventListener('change', majRapides);
+        document.getElementById('attachment-remove').addEventListener('click', majRapides);
+        majRapides();
+        form.addEventListener('submit', function () {
+            envoiEnCours = true;
+            puces.forEach(function (p) { p.disabled = true; });
+        });
+        // Retour arrière (cache du navigateur) : on réactive les puces.
+        window.addEventListener('pageshow', function (e) {
+            if (!e.persisted) return;
+            envoiEnCours = false;
+            puces.forEach(function (p) { p.disabled = false; });
+        });
+        puces.forEach(function (puce) {
+            puce.addEventListener('click', function () {
+                if (envoiEnCours || puce.disabled) return;
+                body.value = puce.dataset.reponseRapide;
+                majSaisie();
+                form.requestSubmit ? form.requestSubmit() : (form.dispatchEvent(new Event('submit')), form.submit());
+            });
+        });
+    }
 
     // Pièce jointe
     var preview = document.getElementById('attachment-preview');

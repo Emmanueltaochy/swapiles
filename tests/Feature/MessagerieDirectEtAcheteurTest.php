@@ -175,6 +175,8 @@ class MessagerieDirectEtAcheteurTest extends TestCase
             ->assertSee('Créer mon compte et vendre en live', false)
             ->assertSee('noindex, nofollow', false);
         $this->get('/sitemap.xml')->assertDontSee('vendre-en-live');
+        // Lien dans le pied de page de toutes les pages.
+        $this->get('/faq')->assertSee('🔴 Vendre en live', false)->assertSee('/vendre-en-live', false);
 
         // Membre autorisé : bouton direct vers la création du live ; sinon, demande d'accès.
         $lea = $this->membre('Lea');

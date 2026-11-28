@@ -184,10 +184,17 @@
 
             {{-- GALERIE (gauche desktop / 1er mobile) --}}
             <div class="order-1 lg:col-span-7 space-y-3">
-                <div class="relative rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
+                <div class="relative rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden"
+                     @if($mainImage)
+                         data-fiche-photos data-nb-photos="{{ $images->count() }}"
+                         @auth data-favori-url="{{ route('account.favorites.toggle', $listing) }}" @else data-connexion-url="{{ route('login') }}" @endauth
+                     @endif>
                     @if($mainImage)
-                        {{-- Carrousel : la photo suit le doigt (défilement natif aimanté). --}}
-                        <div data-carrousel class="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-white">
+                        {{-- Carrousel : la photo suit le doigt (défilement natif aimanté).
+                             Toucher : plein écran. Double toucher : favori ❤️ (public/js/fiche-photos.js).
+                             touch-action pan-x pan-y : défilement horizontal ET vertical natifs, sans zoom de la page. --}}
+                        <div data-carrousel class="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-white select-none"
+                             style="touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent">
                             @foreach($images->values() as $i => $image)
                                 <img @if($i === 0) id="main-listing-image" loading="eager" fetchpriority="high" @else loading="lazy" @endif decoding="async"
                                      src="{{ $image->url }}" data-gallery-main data-index="{{ $i }}"
@@ -238,6 +245,7 @@
                                         data-url="{{ route('account.favorites.toggle', $listing) }}"
                                         data-favorited="{{ auth()->user()->favorites()->where('listing_id', $listing->id)->exists() ? '1' : '0' }}"
                                         aria-label="Ajouter aux favoris"
+                                        aria-pressed="{{ auth()->user()->favorites()->where('listing_id', $listing->id)->exists() ? 'true' : 'false' }}"
                                         class="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-gray-200 text-xl shadow-sm transition hover:bg-gray-50 active:scale-90">
                                     {{ auth()->user()->favorites()->where('listing_id', $listing->id)->exists() ? '❤️' : '🤍' }}
                                 </button>
@@ -881,236 +889,12 @@
     </div>
 </section>
 
-{{-- Galerie plein écran --}}
-<div id="listing-gallery-modal" class="fixed inset-0 z-[9999] hidden bg-black/95 text-white">
-    <button type="button" id="gallery-close" class="absolute top-4 right-4 z-20 grid h-12 w-12 place-items-center rounded-full bg-white/10 text-2xl font-bold" aria-label="Fermer">×</button>
-    <button type="button" id="gallery-prev" class="absolute left-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-3xl" aria-label="Précédent">‹</button>
-    <button type="button" id="gallery-next" class="absolute right-3 top-1/2 z-20 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-3xl" aria-label="Suivant">›</button>
-    <div class="flex h-full w-full items-center justify-center px-4">
-        <img loading="lazy" decoding="async" id="gallery-modal-image" src="" alt="" class="max-h-full max-w-full object-contain" style="touch-action:none;will-change:transform">
-    </div>
-    <div id="gallery-counter" class="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold"></div>
-</div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const carrousel = document.querySelector('[data-carrousel]');
-    const slides = carrousel ? Array.from(carrousel.querySelectorAll('[data-gallery-main]')) : [];
-    const thumbs = Array.from(document.querySelectorAll('.listing-thumb'));
-    const points = Array.from(document.querySelectorAll('[data-point]'));
-    const compteur = document.querySelector('[data-compteur]');
-    const galleryImages = slides.map(s => s.getAttribute('src')).filter(Boolean);
-
-    const modal = document.getElementById('listing-gallery-modal');
-    const modalImage = document.getElementById('gallery-modal-image');
-    const closeBtn = document.getElementById('gallery-close');
-    const prevBtn = document.getElementById('gallery-prev');
-    const nextBtn = document.getElementById('gallery-next');
-    const counter = document.getElementById('gallery-counter');
-
-    let currentIndex = 0;
-
-    function setActive(index, defiler) {
-        if (!galleryImages.length) return;
-        currentIndex = (index + galleryImages.length) % galleryImages.length;
-
-        points.forEach((p, i) => {
-            const actif = i === currentIndex;
-            p.classList.toggle('w-4', actif);
-            p.classList.toggle('bg-teal-600', actif);
-            p.classList.toggle('w-1.5', !actif);
-            p.classList.toggle('bg-white/90', !actif);
-        });
-        if (compteur) compteur.textContent = (currentIndex + 1) + ' / ' + galleryImages.length;
-
-        thumbs.forEach(t => t.classList.remove('border-teal-600', 'ring-2', 'ring-teal-100'));
-        thumbs[currentIndex]?.classList.add('border-teal-600', 'ring-2', 'ring-teal-100');
-
-        if (defiler && carrousel) {
-            carrousel.scrollTo({ left: currentIndex * carrousel.clientWidth, behavior: 'smooth' });
-        }
-
-        if (modalImage && modal && !modal.classList.contains('hidden')) {
-            modalImage.src = galleryImages[currentIndex];
-            counter.textContent = (currentIndex + 1) + ' / ' + galleryImages.length;
-            zoomInitial();
-        }
-    }
-
-    // La photo affichée suit le défilement du doigt.
-    let attente = null;
-    carrousel?.addEventListener('scroll', function () {
-        if (attente) cancelAnimationFrame(attente);
-        attente = requestAnimationFrame(function () {
-            const i = Math.round(carrousel.scrollLeft / Math.max(1, carrousel.clientWidth));
-            if (i !== currentIndex) setActive(i, false);
-        });
-    }, { passive: true });
-
-    // ---- Plein écran, avec zoom à deux doigts et double-toucher ----
-    let echelle = 1, dx = 0, dy = 0;
-    function appliquer() {
-        if (modalImage) modalImage.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + echelle + ')';
-    }
-    function zoomInitial() { echelle = 1; dx = 0; dy = 0; appliquer(); }
-
-    function openModal(index) {
-        if (!modal || !modalImage || !galleryImages.length) return;
-        modal.classList.remove('hidden');
-        document.body.classList.add('overflow-hidden');
-        setActive(index, false);
-        modalImage.src = galleryImages[currentIndex];
-        counter.textContent = (currentIndex + 1) + ' / ' + galleryImages.length;
-        zoomInitial();
-    }
-
-    function closeModal() {
-        modal?.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
-        zoomInitial();
-        if (carrousel) carrousel.scrollTo({ left: currentIndex * carrousel.clientWidth });
-    }
-
-    thumbs.forEach((thumb, index) => {
-        thumb.addEventListener('click', function () {
-            setActive(index, true);
-            carrousel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-    });
-    slides.forEach((slide) => slide.addEventListener('click', () => openModal(Number(slide.dataset.index))));
-
-    closeBtn?.addEventListener('click', closeModal);
-    prevBtn?.addEventListener('click', () => setActive(currentIndex - 1, true));
-    nextBtn?.addEventListener('click', () => setActive(currentIndex + 1, true));
-    modal?.addEventListener('click', function (e) {
-        if (e.target === modal) closeModal();
-    });
-
-    let depart = null, distance0 = 0, echelle0 = 1, glisseX = 0, glisseY = 0, dernierToucher = 0;
-    const ecart = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-
-    modalImage?.addEventListener('touchstart', function (e) {
-        if (e.touches.length === 2) {
-            distance0 = ecart(e.touches);
-            echelle0 = echelle;
-        } else if (e.touches.length === 1) {
-            depart = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx, dy };
-            const maintenant = Date.now();
-            if (maintenant - dernierToucher < 280) {
-                // Double toucher : zoom x2,5 ou retour.
-                echelle = echelle > 1 ? 1 : 2.5;
-                dx = 0; dy = 0;
-                modalImage.style.transition = 'transform .2s';
-                appliquer();
-                setTimeout(() => { modalImage.style.transition = ''; }, 220);
-                depart = null;
-            }
-            dernierToucher = maintenant;
-        }
-    }, { passive: true });
-
-    modalImage?.addEventListener('touchmove', function (e) {
-        if (e.touches.length === 2 && distance0) {
-            e.preventDefault();
-            echelle = Math.min(4, Math.max(1, echelle0 * ecart(e.touches) / distance0));
-            if (echelle === 1) { dx = 0; dy = 0; }
-            appliquer();
-        } else if (e.touches.length === 1 && depart && echelle > 1) {
-            e.preventDefault();
-            dx = depart.dx + (e.touches[0].clientX - depart.x);
-            dy = depart.dy + (e.touches[0].clientY - depart.y);
-            appliquer();
-        }
-    }, { passive: false });
-
-    modalImage?.addEventListener('touchend', function (e) {
-        if (e.touches.length < 2) distance0 = 0;
-        // Pas de zoom : glisser à gauche / à droite change de photo.
-        if (echelle === 1 && depart && e.changedTouches.length) {
-            const diff = depart.x - e.changedTouches[0].clientX;
-            if (Math.abs(diff) > 45) setActive(currentIndex + (diff > 0 ? 1 : -1), true);
-        }
-        if (e.touches.length === 0) depart = null;
-    }, { passive: true });
-
-    // swpPage() : retiré au changement de page (voir le socle, layouts/app).
-    document.addEventListener('keydown', function (e) {
-        if (!modal || modal.classList.contains('hidden')) return;
-        if (e.key === 'Escape') closeModal();
-        if (e.key === 'ArrowLeft') setActive(currentIndex - 1, true);
-        if (e.key === 'ArrowRight') setActive(currentIndex + 1, true);
-    }, { signal: window.swpPage() });
-
-    setActive(0, false);
-});
-</script>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const btn = document.getElementById('favorite-toggle');
-    const countEl = document.getElementById('favorite-count');
-    const pluralEl = document.getElementById('favorite-plural');
-
-    if (!btn) return;
-
-    btn.addEventListener('click', async function () {
-        const url = btn.dataset.url;
-        if (!url) return;
-
-        btn.disabled = true;
-        btn.classList.add('scale-110');
-
-        try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}',
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({}),
-            });
-
-            const data = await response.json();
-
-            btn.textContent = data.favorited ? '❤️' : '🤍';
-            btn.classList.remove('swp-coeur-pop');
-            void btn.offsetWidth;
-            if (data.favorited) btn.classList.add('swp-coeur-pop');
-            btn.dataset.favorited = data.favorited ? '1' : '0';
-
-            if (countEl) countEl.textContent = new Intl.NumberFormat('fr-FR').format(data.count);
-            if (pluralEl) pluralEl.textContent = data.count > 1 ? 's' : '';
-
-            const pop = document.createElement('div');
-            pop.textContent = data.favorited ? '❤️ Ajouté aux favoris' : 'Favori retiré';
-            pop.className = 'fixed left-1/2 bottom-8 -translate-x-1/2 z-[9999] rounded-full bg-gray-950 text-white px-5 py-3 text-sm font-semibold shadow-2xl';
-            document.body.appendChild(pop);
-
-            btn.animate([
-                { transform: 'scale(1)' },
-                { transform: 'scale(1.35)' },
-                { transform: 'scale(1)' }
-            ], { duration: 320, easing: 'ease-out' });
-
-            pop.animate([
-                { opacity: 0, transform: 'translate(-50%, 16px) scale(.95)' },
-                { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
-                { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
-                { opacity: 0, transform: 'translate(-50%, -12px) scale(.98)' }
-            ], { duration: 1500, easing: 'ease-out' });
-
-            setTimeout(() => pop.remove(), 1500);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            btn.disabled = false;
-            btn.classList.remove('scale-110');
-        }
-    });
-});
-</script>
-
+{{-- Photos : carrousel de la fiche, double toucher = favori, visionneuse plein écran (zoom, glisser). --}}
+@if($mainImage)
+    @include('listings.partials.visionneuse')
+@endif
+{{-- Toujours chargé : il gère aussi le bouton cœur, même sans photo. --}}
+<script defer src="{{ asset('js/fiche-photos.js') }}?v={{ @filemtime(public_path('js/fiche-photos.js')) }}"></script>
 
 {{-- GA4 e-commerce : consultation d'une annonce (point 11) --}}
 <script>

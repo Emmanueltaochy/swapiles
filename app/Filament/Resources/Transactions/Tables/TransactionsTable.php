@@ -54,6 +54,13 @@ class TransactionsTable
                         ->orWhereHas('seller', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
                         ->orWhereHas('buyer', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))))
                     ->description(fn (Transaction $record) => ($record->lot_id ? '🛍️ Lot n° ' . $record->lot_id . ' · ' : '') . ($record->seller->name ?? '?') . ' → ' . ($record->buyer->name ?? ($record->estDeclaree() ? 'acheteur inconnu' : '?'))),
+                TextColumn::make('origine')
+                    ->label('Origine')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state) => \App\Support\OrigineVente::LIBELLES[$state ?? 'normale'] ?? $state)
+                    ->color(fn (?string $state) => \App\Support\OrigineVente::COULEURS[$state ?? 'normale'] ?? 'gray')
+                    ->url(fn (Transaction $record) => $record->live_session_id ? route('live.show', $record->live_session_id) : null, true)
+                    ->tooltip(fn (Transaction $record) => $record->live_session_id ? 'Voir le live n° ' . $record->live_session_id : null),
                 TextColumn::make('amount')
                     ->label('Montant')
                     ->formatStateUsing(fn ($state) => number_format((float) $state, 2, ',', ' ') . ' €')
@@ -93,6 +100,9 @@ class TransactionsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('origine')
+                    ->label('Origine de la vente')
+                    ->options(\App\Support\OrigineVente::LIBELLES),
                 SelectFilter::make('fiabilite')
                     ->label('Fiabilité')
                     ->options(array_map(fn ($f) => $f[0], Transaction::FIABILITES))

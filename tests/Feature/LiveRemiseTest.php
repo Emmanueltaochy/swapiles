@@ -230,4 +230,31 @@ class LiveRemiseTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(['enchere'], LiveSession::where('titre', 'Tout aux enchères')->sole()->articles()->get()->pluck('pivot.mode')->unique()->values()->all());
     }
+
+    public function test_origine_des_ventes_normale_live_enchere(): void
+    {
+        $this->live->forceFill(['remise_rdv_lieu' => 'Parking du port', 'remise_rdv_quand' => 'Samedi 10h'])->save();
+        $kevin = $this->acheteur();
+        LiveRemise::choisir($this->live, $kevin, ['mode' => 'rdv']);
+
+        // Enchère payée automatiquement.
+        $t = $this->gagner($this->article('Sac'), $kevin, 2000);
+        $this->assertSame('enchere', $t->origine);
+        $this->assertSame($this->live->id, $t->live_session_id);
+
+        // Achat pendant le live : réservation du live → « live » ; sans réservation → « normale ».
+        $robe = $this->article('Robe');
+        $this->assertSame('normale', \App\Support\OrigineVente::pour($robe, $kevin)['origine']);
+        \App\Support\LiveService::reserver($this->live, $robe, $kevin);
+        $this->assertSame(['origine' => 'live', 'live_session_id' => $this->live->id], \App\Support\OrigineVente::pour($robe, $kevin));
+
+        // L'admin voit l'origine et peut filtrer.
+        $admin = User::create(['name' => 'Admin', 'email' => 'cabinet@taochyconsulting.fr', 'password' => bcrypt('x'), 'territoire' => 'La Réunion']);
+        \Livewire\Livewire::actingAs($admin)
+            ->test(\App\Filament\Resources\Transactions\Pages\ListTransactions::class)
+            ->set('activeTab', 'reussies')
+            ->assertSee('🔨 Enchère')
+            ->filterTable('origine', 'normale')
+            ->assertCanNotSeeTableRecords([$t]);
+    }
 }

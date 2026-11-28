@@ -72,12 +72,12 @@ class LiveShoppingTest extends TestCase
         $this->actingAs($this->membre)->get('/live/' . $live->id)->assertNotFound();
         $this->actingAs($this->membre)->postJson('/live/' . $live->id . '/messages', ['texte' => 'Coucou'])->assertNotFound();
 
-        $this->actingAs($this->membre)->get('/')->assertDontSee('Ventes en direct');
+        $this->actingAs($this->membre)->get('/')->assertDontSee('Voir les lives');
     }
 
     public function test_visible_pour_l_admin_avec_le_lien_de_menu(): void
     {
-        $this->actingAs($this->admin)->get('/')->assertSee('🔴 Ventes en direct (test)');
+        $this->actingAs($this->admin)->get('/')->assertSee('📺 Voir les lives (test)')->assertSee('🔴 Vendre en live');
         $this->actingAs($this->admin)->get('/live')->assertOk()->assertSee('Mode test');
     }
 

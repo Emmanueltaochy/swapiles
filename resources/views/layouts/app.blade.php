@@ -783,8 +783,9 @@ document.addEventListener('turbo:load', function () {
             <a href="{{ route('parrainage.index') }}" class="{{ $menuLien }}"><span>💚 Inviter des amis{{ (float) config('referral.reward_amount') > 0 ? ' · ' . \App\Support\ParrainageService::montantCourt((float) config('referral.reward_amount')) . ' offerts' : '' }}{{ config('referral.enabled') ? '' : ' (test)' }}</span></a>
         @endif
         @if(\App\Support\LiveAcces::visible(auth()->user()))
-            <a href="{{ route('live.index') }}" class="{{ $menuLien }}"><span>🔴 Ventes en direct{{ config('live.ouvert_a_tous') ? '' : ' (test)' }}</span></a>
+            <a href="{{ route('live.index') }}" class="{{ $menuLien }}"><span>📺 Voir les lives{{ config('live.ouvert_a_tous') ? '' : ' (test)' }}</span></a>
         @endif
+        <a href="{{ route('live-shopping') }}" class="{{ $menuLien }}"><span>🔴 Vendre en live</span></a>
         <a href="{{ route('relay.points') }}" class="{{ $menuLien }}"><span>📍 Nos points relais</span></a>
         <a href="{{ route('relay.partner') }}" class="{{ $menuLien }}"><span>🏪 Devenir point relais</span></a>
         {{-- Conditions generales et Confidentialite ne sont plus dans le menu :

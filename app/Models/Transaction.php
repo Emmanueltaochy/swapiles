@@ -12,6 +12,8 @@ class Transaction extends Model
     use HasFactory;
 
     protected $fillable = [
+        'origine',
+        'live_session_id',
         'sharetribe_id',
         'listing_id',
         'listing_offer_id',

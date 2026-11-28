@@ -323,6 +323,8 @@ class LiveEncheres
             'payment_method' => 'cb',
             'shipping_status' => 'pending',
             'status' => 'pending',
+            'origine' => 'enchere',
+            'live_session_id' => $e->live_session_id,
         ] + ($remise['champs'] ?? [
             'delivery_method' => 'hand_delivery',
             'hand_delivery_location' => $boutique ? $vendeurPro->pro_adresse : ($article->hand_delivery_location ?: $article->location_address),

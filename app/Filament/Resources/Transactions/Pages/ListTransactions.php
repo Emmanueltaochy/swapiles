@@ -45,6 +45,7 @@ class ListTransactions extends ListRecords
             CreateAction::make(),
             CsvExport::action('transactions', [
                 'ID' => fn ($t) => $t->id,
+                'Origine' => fn ($t) => $t->origine,
                 'Date' => fn ($t) => $t->created_at,
                 'Annonce' => fn ($t) => $t->listing?->title,
                 'Acheteur' => fn ($t) => $t->buyer?->name,

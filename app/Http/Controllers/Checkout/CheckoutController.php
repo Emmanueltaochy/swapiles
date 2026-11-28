@@ -312,7 +312,7 @@ class CheckoutController extends Controller
             'relay_pickup_code' => $deliveryMethod === 'relay' ? $this->generatePickupCode() : null,
             'shipping_status' => 'pending',
             'status' => 'pending',
-        ]);
+        ] + \App\Support\OrigineVente::pour($listing, $buyer));
 
         $metadata = [
             'transaction_id' => $transaction->id,

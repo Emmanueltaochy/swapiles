@@ -37,9 +37,10 @@
 @endphp
 
 {{-- 1. Accueil : l'écran d'un live, tel que le voient les acheteurs --}}
-<section class="relative overflow-hidden bg-gradient-to-b from-teal-950 via-teal-900 to-teal-800 text-white">
-    <div class="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-teal-500/20 blur-3xl" aria-hidden="true"></div>
-    <div class="pointer-events-none absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl" aria-hidden="true"></div>
+<section class="relative overflow-hidden bg-teal-950 text-white">
+    {{-- Les montagnes de La Réunion, sous un voile bleu-vert pour lire le texte --}}
+    <img src="{{ asset('images/pro/hero-montagnes.webp') }}" alt="" class="absolute inset-0 h-full w-full object-cover" aria-hidden="true">
+    <div class="absolute inset-0 bg-gradient-to-br from-teal-950/90 via-teal-900/75 to-emerald-950/80" aria-hidden="true"></div>
 
     <div class="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:py-20 lg:grid-cols-[1.1fr_1fr]">
         <div class="text-center lg:text-left">

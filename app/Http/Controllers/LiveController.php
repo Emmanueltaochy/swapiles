@@ -63,10 +63,12 @@ class LiveController extends Controller
         ], [
             'articles.required' => 'Choisissez au moins un article à présenter.',
         ]);
-        // Avant le lancement officiel : les lives se programment à partir de la date de lancement.
-        if (\App\Support\LancementLive::avant() && ! \App\Support\LancementLive::peutDemarrer($request->user())) {
+        // Avant le lancement officiel : aucun live programmé avant la date de lancement,
+        // pour personne. Sans date (live d'essai immédiat) : seulement admins et testeurs.
+        if (\App\Support\LancementLive::avant()) {
             $debut = filled($data['debut_prevu_at'] ?? null) ? \Illuminate\Support\Carbon::parse($data['debut_prevu_at'], \App\Support\LancementLive::FUSEAU) : null;
-            if (! $debut || $debut->lt(\App\Support\LancementLive::date())) {
+            $essai = ! $debut && \App\Support\LancementLive::peutDemarrer($request->user());
+            if (! $essai && (! $debut || $debut->lt(\App\Support\LancementLive::date()))) {
                 return back()->withInput()->withErrors(['debut_prevu_at' => 'Les lives commencent ' . \App\Support\LancementLive::texte() . ' : choisis une date à partir de là.']);
             }
         }

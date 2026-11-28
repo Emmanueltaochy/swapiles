@@ -17,8 +17,16 @@
             @error('titre')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
         </div>
         <div>
-            <label for="debut" class="mb-1 block text-sm font-semibold text-gray-700">Date et heure prévues <span class="font-normal text-gray-400">(facultatif)</span></label>
-            <input id="debut" name="debut_prevu_at" type="datetime-local" value="{{ old('debut_prevu_at') }}" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-base">
+            @php $lancementAvant = \App\Support\LancementLive::avant(); @endphp
+            <label for="debut" class="mb-1 block text-sm font-semibold text-gray-700">Date et heure prévues
+                @if($lancementAvant)<span class="text-red-600">*</span>@else<span class="font-normal text-gray-400">(facultatif)</span>@endif</label>
+            <input id="debut" name="debut_prevu_at" type="datetime-local" value="{{ old('debut_prevu_at') }}"
+                   @if($lancementAvant) min="{{ \App\Support\LancementLive::date()->copy()->setTimezone(\App\Support\LancementLive::FUSEAU)->format('Y-m-d\TH:i') }}" @unless(\App\Support\LancementLive::peutDemarrer(auth()->user())) required @endunless @endif
+                   class="w-full rounded-xl border border-gray-200 px-4 py-3 text-base">
+            @if($lancementAvant)
+                <p class="mt-1 text-xs font-semibold text-teal-800">🚀 Les lives commencent {{ \App\Support\LancementLive::texte() }} : choisis une date à partir de là.</p>
+            @endif
+            @error('debut_prevu_at')<p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
         </div>
         <div>
             <label for="description" class="mb-1 block text-sm font-semibold text-gray-700">Description <span class="font-normal text-gray-400">(facultatif)</span></label>

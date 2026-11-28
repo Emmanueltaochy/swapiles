@@ -82,6 +82,15 @@ class LancementLiveTest extends TestCase
         $this->assertSame('programme', $live->fresh()->statut);
         $this->assertTrue(LancementLive::peutDemarrer($this->membre('Admin', ['email' => 'cabinet@taochyconsulting.fr'])));
 
+        // Même l'admin ne programme rien avant la date ; sans date = live d'essai immédiat, permis à l'admin.
+        $admin = User::where('email', 'cabinet@taochyconsulting.fr')->first();
+        $b = Listing::create(['user_id' => $admin->id, 'title' => 'Robe', 'description' => 'Description de test assez longue.',
+            'price' => 20, 'currency' => 'EUR', 'listing_type' => 'achat', 'status' => 'published', 'territoire' => 'La Réunion']);
+        $this->actingAs($admin)->post(route('live.store'), ['titre' => 'Admin trop tôt', 'articles' => [$b->id], 'debut_prevu_at' => '2026-12-05T19:00'])
+            ->assertSessionHasErrors('debut_prevu_at');
+        $this->actingAs($admin)->post(route('live.store'), ['titre' => 'Essai admin', 'articles' => [$b->id]])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get(route('live.create'))->assertSee('min="2026-12-12T19:00"', false)->assertSee('Les lives commencent');
+
         Carbon::setTestNow(Carbon::parse('2026-12-12 19:31:00'));
         $this->actingAs($vendeuse)->post(route('live.demarrer', $live));
         $this->assertSame('en_direct', $live->fresh()->statut);

@@ -56,7 +56,7 @@
             </p>
             <div class="mt-8 flex flex-col items-center gap-3 sm:flex-row lg:justify-start sm:justify-center">
                 {!! $cta('inline-flex w-full items-center justify-center rounded-2xl bg-white px-7 py-4 text-base font-extrabold text-teal-900 shadow-xl hover:bg-teal-50 sm:w-auto sm:whitespace-nowrap') !!}
-                <a href="#comment" class="w-full rounded-2xl border border-white/30 px-7 py-4 text-center font-bold text-white hover:bg-white/10 sm:w-auto">Comment ça marche</a>
+                <a href="{{ route('live.index') }}" class="w-full rounded-2xl border border-white/30 px-7 py-4 text-center font-bold text-white hover:bg-white/10 sm:w-auto sm:whitespace-nowrap">📅 Voir les prochains lives</a>
             </div>
             @include('live.partials.compte-a-rebours', ['classe' => 'mt-8'])
             <p class="mt-4 text-sm text-teal-100/80">Particuliers : 0 € de commission · Pros : {{ str_replace('.', ',', $tauxPro) }} % seulement sur les ventes</p>
@@ -115,6 +115,10 @@
     <div class="mx-auto max-w-3xl px-4 pb-4 pt-8">
         <p class="mb-2 text-center text-sm font-extrabold uppercase tracking-wider text-gray-500">Tu viens pour acheter ?</p>
         @include('live.partials.prepare-toi')
+        <a href="{{ route('live.index') }}" class="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-teal-700 px-6 py-3.5 font-extrabold text-teal-800 hover:bg-teal-50">
+            📅 Voir les prochains lives
+            @if(\App\Support\LancementLive::avant())<span class="rounded-full bg-amber-300 px-2 py-0.5 text-[11px] font-extrabold text-amber-950">bientôt disponibles</span>@endif
+        </a>
     </div>
 </section>
 

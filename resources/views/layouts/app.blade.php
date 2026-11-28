@@ -24,6 +24,36 @@
         <meta name="turbo-cache-control" content="no-preview">
     @endunless
 
+    {{-- Pages ouvertes par rechargement complet (messages, conversations…) :
+         même glissement qu'une appli, via la transition du navigateur.
+         Ouvrir = arrive par la droite ; retour = par la gauche ; onglet du
+         menu du bas ou rechargement = simple fondu. --}}
+    <script>
+        window.addEventListener('pagereveal', function (e) {
+            if (!e.viewTransition || window.matchMedia('(min-width: 1024px)').matches) return;
+            var onglet = false;
+            try { onglet = sessionStorage.getItem('swp-onglet') === '1'; sessionStorage.removeItem('swp-onglet'); } catch (x) {}
+            var type = null;
+            if (window.navigation && navigation.activation) {
+                type = navigation.activation.navigationType;
+            } else {
+                var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+                type = nav ? (nav.type === 'back_forward' ? 'traverse' : nav.type) : null;
+            }
+            if (onglet || type === 'reload' || !type) return;
+            e.viewTransition.types.add(type === 'traverse' ? 'arriere' : 'avant');
+        });
+        document.addEventListener('click', function (e) {
+            if (e.target.closest && e.target.closest('[data-onglet]')) {
+                try { sessionStorage.setItem('swp-onglet', '1'); } catch (x) {}
+            }
+        }, true);
+        // Onglet ouvert sans rechargement (Turbo) : le repère ne doit pas traîner.
+        document.addEventListener('turbo:load', function () {
+            try { sessionStorage.removeItem('swp-onglet'); } catch (x) {}
+        });
+    </script>
+
     {{-- SOCLE — doit passer avant tout autre script.
          Avec Turbo, la page n'est plus rechargée : seul son contenu est
          remplacé, et ses scripts sont réexécutés. Deux conséquences que ce
@@ -167,6 +197,29 @@ html { -webkit-tap-highlight-color: transparent; }
 #swp-tirer.tourne svg { animation: swp-tourne .7s linear infinite; }
 @keyframes swp-tourne { to { transform: rotate(360deg); } }
 html:has([data-tirer-rafraichir]), html:has([data-tirer-rafraichir]) body { overscroll-behavior-y: contain; }
+/* ÉCRANS QUI GLISSENT (téléphone) : une page ouverte arrive par la droite,
+   le retour arrière revient par la gauche ; changer d'onglet ne glisse pas.
+   L'entête et le menu du bas restent immobiles (ils sont hors de <main>). */
+@media (max-width: 1023px) {
+    @keyframes swp-arrive-droite { from { transform: translateX(34%); opacity: .35; } to { transform: none; opacity: 1; } }
+    @keyframes swp-arrive-gauche { from { transform: translateX(-26%); opacity: .35; } to { transform: none; opacity: 1; } }
+    html[data-sens="avant"] main { animation: swp-arrive-droite .3s cubic-bezier(.2,.85,.25,1); }
+    html[data-sens="arriere"] main { animation: swp-arrive-gauche .3s cubic-bezier(.2,.85,.25,1); }
+    html.swp-glisse-retour main { box-shadow: -18px 0 30px -18px rgba(15, 23, 42, .35); }
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-sens] main { animation: none !important; }
+}
+@media (max-width: 1023px) {
+    @keyframes swp-vt-entre-droite { from { transform: translateX(100%); } }
+    @keyframes swp-vt-sort-gauche { to { transform: translateX(-30%); opacity: .6; } }
+    @keyframes swp-vt-entre-gauche { from { transform: translateX(-30%); opacity: .6; } }
+    @keyframes swp-vt-sort-droite { to { transform: translateX(100%); } }
+    html:active-view-transition-type(avant)::view-transition-old(root) { animation: swp-vt-sort-gauche .3s cubic-bezier(.2,.85,.25,1) both; }
+    html:active-view-transition-type(avant)::view-transition-new(root) { animation: swp-vt-entre-droite .3s cubic-bezier(.2,.85,.25,1) both; box-shadow: -18px 0 30px -18px rgba(15, 23, 42, .4); }
+    html:active-view-transition-type(arriere)::view-transition-old(root) { animation: swp-vt-sort-droite .3s cubic-bezier(.2,.85,.25,1) both; z-index: 2; box-shadow: -18px 0 30px -18px rgba(15, 23, 42, .4); }
+    html:active-view-transition-type(arriere)::view-transition-new(root) { animation: swp-vt-entre-gauche .3s cubic-bezier(.2,.85,.25,1) both; }
+}
 /* Feuille qui monte du bas (filtres…). */
 @keyframes swp-feuille { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .swp-feuille-monte { animation: swp-feuille .28s cubic-bezier(.2,.9,.3,1); }

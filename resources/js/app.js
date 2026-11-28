@@ -408,3 +408,110 @@ window.Turbo = Turbo;
         }
     });
 })();
+
+
+/**
+ * ÉCRANS QUI GLISSENT, COMME DANS LES APPLIS.
+ *
+ * - Ouvrir une page (conversation, annonce, profil…) : elle arrive par la
+ *   droite. Revenir en arrière : elle revient par la gauche. Changer
+ *   d'onglet du menu du bas : pas de glissement (comme Instagram).
+ * - Glisser le doigt depuis le bord gauche de l'écran : retour arrière.
+ * - Toucher l'onglet sur lequel on est déjà : retour en haut de la page.
+ *
+ * L'animation est jouée APRÈS l'affichage de la nouvelle page : elle ne
+ * retarde jamais son arrivée.
+ */
+(() => {
+    let sens = null;
+
+    document.addEventListener('turbo:click', (event) => {
+        const lien = event.target;
+        sens = lien && lien.hasAttribute && lien.hasAttribute('data-onglet') ? null : 'avant';
+    });
+
+    document.addEventListener('turbo:visit', (event) => {
+        if (event.detail.action === 'restore') sens = 'arriere';
+    });
+
+    document.addEventListener('turbo:render', () => {
+        const html = document.documentElement;
+        delete html.dataset.sens;
+        if (!sens || window.matchMedia('(min-width: 1024px)').matches) {
+            sens = null;
+            return;
+        }
+        void html.offsetWidth;
+        html.dataset.sens = sens;
+        sens = null;
+        setTimeout(() => { delete html.dataset.sens; }, 360);
+    });
+
+    // Onglet déjà ouvert touché une 2e fois : on remonte en haut, sans recharger.
+    document.addEventListener('click', (event) => {
+        const lien = event.target.closest && event.target.closest('[data-onglet][aria-current="page"]');
+        if (!lien || window.scrollY < 40) return;
+        const cible = new URL(lien.href, window.location.href);
+        if (cible.pathname !== window.location.pathname) return;
+        event.preventDefault();
+        event.stopPropagation();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, true);
+
+    // Glisser depuis le bord gauche : retour arrière (la page suit le doigt).
+    const BORD = 22;
+    let depart = null;
+    let main = null;
+
+    document.addEventListener('touchstart', (e) => {
+        depart = null;
+        if (e.touches.length !== 1 || window.history.length < 2) return;
+        const t = e.touches[0];
+        if (t.clientX > BORD || document.body.classList.contains('overflow-hidden')) return;
+        if (document.body.style.overflow === 'hidden') return;
+        main = document.querySelector('main');
+        if (!main) return;
+        depart = { x: t.clientX, y: t.clientY, dx: 0, suivi: false };
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+        if (!depart) return;
+        const t = e.touches[0];
+        const dx = t.clientX - depart.x;
+        const dy = Math.abs(t.clientY - depart.y);
+        if (!depart.suivi) {
+            if (dy > 12 && dy > dx) { depart = null; return; }
+            if (dx < 10) return;
+            depart.suivi = true;
+            document.documentElement.classList.add('swp-glisse-retour');
+            main.style.transition = 'none';
+        }
+        depart.dx = Math.max(0, dx);
+        main.style.transform = 'translateX(' + depart.dx + 'px)';
+    }, { passive: true });
+
+    document.addEventListener('touchend', () => {
+        if (!depart || !depart.suivi) { depart = null; return; }
+        const largeur = window.innerWidth;
+        const valide = depart.dx > largeur * 0.3;
+        main.style.transition = 'transform .2s ease';
+        main.style.transform = valide ? 'translateX(' + largeur + 'px)' : '';
+        const m = main;
+        setTimeout(() => {
+            document.documentElement.classList.remove('swp-glisse-retour');
+            if (valide) {
+                // La page précédente reviendra par la gauche.
+                window.history.back();
+            } else {
+                m.style.transition = '';
+            }
+        }, valide ? 160 : 210);
+        depart = null;
+    }, { passive: true });
+
+    // Après un retour par glissement, la page restaurée repart d'une position nette.
+    document.addEventListener('turbo:load', () => {
+        const m = document.querySelector('main');
+        if (m) { m.style.transform = ''; m.style.transition = ''; }
+    });
+})();

@@ -22,6 +22,7 @@ class LiveEnchereController extends Controller
     public function mode(Request $request, LiveSession $live, Listing $listing)
     {
         abort_unless($live->estVendeur($request->user()), 403);
+        abort_unless(\App\Support\LiveAcces::encheres($request->user()), 403, 'Les enchères sont en test.');
         abort_unless($live->articles()->whereKey($listing->id)->exists(), 404);
         $data = $request->validate(['mode' => ['required', 'in:fixe,enchere']]);
         $live->articles()->updateExistingPivot($listing->id, ['mode' => $data['mode']]);

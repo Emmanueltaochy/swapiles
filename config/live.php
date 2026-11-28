@@ -13,6 +13,10 @@ return [
     // E-mails de testeurs (séparés par des virgules), en plus des admins.
     'testeurs' => array_filter(array_map('trim', explode(',', (string) env('LIVE_TESTEURS', '')))),
 
+    // Enchères en test : réservées aux comptes autorisés (admins, testeurs,
+    // vendeurs autorisés) tant que LIVE_ENCHERES_OUVERT n'est pas à true.
+    'encheres_ouvert' => (bool) env('LIVE_ENCHERES_OUVERT', false),
+
     // Enchères : carte enregistrée avant la 1re offre, débitée automatiquement
     // quand le vendeur accepte la meilleure offre.
     'encheres_carte' => (bool) env('LIVE_ENCHERES_CARTE', true),

@@ -16,6 +16,8 @@
     $vendeurNom = $live->vendeur->name ?? 'Vendeur';
     $termine = $live->statut === 'termine';
     // Remise des articles gagnés (rendez-vous, point relais, livraison du vendeur).
+    // Enchères en test : réservées aux comptes autorisés.
+    $encheresOk = \App\Support\LiveAcces::encheres(auth()->user());
     $remiseModes = \App\Support\LiveRemise::modes($live);
     $remiseResume = \App\Support\LiveRemise::resume($live);
     $remisePoints = isset($remiseModes['relais']) ? \App\Support\LiveRemise::pointsRelais($live) : collect();
@@ -234,7 +236,7 @@
                 </div>
             @endif
 
-            @if(! $termine && ($remiseResume || $estVendeur))
+            @if(! $termine && $encheresOk && ($remiseResume || $estVendeur))
                 <button type="button" data-ouvrir-remise class="mb-2 flex max-w-[calc(100%-4rem)] items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-left text-xs font-bold text-white backdrop-blur">
                     <span class="truncate" data-remise-pill>{{ $remiseResume ?: '⚙️ Régler la remise des articles' }}</span><span aria-hidden="true">›</span>
                 </button>
@@ -513,7 +515,7 @@
                                     class="shrink-0 rounded-xl border px-2.5 py-2 text-xs font-extrabold data-[visible=0]:border-gray-300 data-[visible=0]:text-gray-500 data-[visible=1]:border-teal-600 data-[visible=1]:bg-teal-50 data-[visible=1]:text-teal-800">
                                 <span class="in-data-[visible=1]:hidden">🙈 Masqué</span><span class="hidden in-data-[visible=1]:inline">👁 Visible</span>
                             </button>
-                            @unless($vendu || $termine)
+                            @unless($vendu || $termine || ! $encheresOk)
                                 <button type="button" data-mode="{{ route('live.enchere.mode', [$live, $a], false) }}" data-valeur="{{ $a->pivot->mode ?? 'fixe' }}" data-listing="{{ $a->id }}" data-titre="{{ $a->title }}" data-prix="{{ (float) $a->price }}"
                                         class="shrink-0 rounded-xl border px-2 py-2 text-xs font-extrabold data-[valeur=fixe]:border-gray-300 data-[valeur=fixe]:text-gray-600 data-[valeur=enchere]:border-amber-500 data-[valeur=enchere]:bg-amber-50 data-[valeur=enchere]:text-amber-800"
                                         aria-label="Prix fixe ou enchère">

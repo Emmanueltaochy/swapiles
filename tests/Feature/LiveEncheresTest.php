@@ -58,7 +58,7 @@ class LiveEncheresTest extends TestCase
             }
         };
         $this->app->instance(\App\Services\StripePaymentIntentService::class, $this->banque);
-        config(['live.ouvert_a_tous' => true]);
+        config(['live.encheres_ouvert' => true, 'live.ouvert_a_tous' => true]);
         Carbon::setTestNow(Carbon::parse('2026-11-28 18:00:00'));
         $this->vendeuse = $this->membre('melissa@ex.com', 'Mélissa', false);
         $this->baskets = Listing::create([
@@ -408,5 +408,24 @@ class LiveEncheresTest extends TestCase
 
         config(['live.encheres_carte' => false]);
         $this->assertNull(LiveEncheres::refus($zoe, $this->live), 'Réglage coupé : la règle suffit.');
+    }
+
+    public function test_encheres_en_test_reservees_aux_comptes_autorises(): void
+    {
+        config(['live.encheres_ouvert' => false, 'live.testeurs' => ['testeur@ex.com']]);
+        $kevin = $this->membre('kevin@ex.com', 'Kevin');
+        $testeur = $this->membre('testeur@ex.com', 'Testeur');
+
+        $this->assertSame('test', LiveEncheres::refus($kevin, $this->live), 'Un membre ordinaire ne peut pas encore enchérir.');
+        $this->assertNull(LiveEncheres::refus($testeur, $this->live));
+
+        // La vendeuse n'est pas autorisée : elle ne peut pas lancer d'enchère ; autorisée, oui.
+        $this->actingAs($this->vendeuse)->postJson(route('live.enchere.lancer', $this->live), [
+            'listing_id' => $this->baskets->id, 'depart' => '10', 'pas' => 200, 'duree' => 30,
+        ])->assertForbidden();
+        $this->vendeuse->forceFill(['live_autorise' => true])->save();
+        $this->actingAs($this->vendeuse->fresh())->postJson(route('live.enchere.lancer', $this->live), [
+            'listing_id' => $this->baskets->id, 'depart' => '10', 'pas' => 200, 'duree' => 30,
+        ])->assertOk();
     }
 }

@@ -20,6 +20,12 @@ class LiveAcces
         return config('live.ouvert_a_tous') || self::peutAnimer($user);
     }
 
+    /** Enchères en live : tout le monde une fois ouvertes, sinon les comptes autorisés. */
+    public static function encheres(?User $user): bool
+    {
+        return config('live.encheres_ouvert') || self::peutAnimer($user);
+    }
+
     public static function peutAnimer(?User $user): bool
     {
         if (! $user || $user->is_banned) {

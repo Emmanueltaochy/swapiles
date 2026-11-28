@@ -33,7 +33,7 @@ class LiveRemiseTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
-        config(['live.ouvert_a_tous' => true, 'features.defer_kyc' => true, 'features.relay_points' => true,
+        config(['live.encheres_ouvert' => true, 'live.ouvert_a_tous' => true, 'features.defer_kyc' => true, 'features.relay_points' => true,
             'pricing.relay_fee' => 3.00, 'pricing.relay_merchant_fee' => 1.00]);
         Carbon::setTestNow(Carbon::parse('2026-11-28 18:00:00'));
 

@@ -53,6 +53,7 @@ class LiveEncheres
         return match (true) {
             ! $user => 'connexion',
             $user->is_banned => 'interdit',
+            ! LiveAcces::encheres($user) => 'test',
             $live->estVendeur($user) => 'vendeur',
             (int) $user->encheres_impayees >= self::IMPAYES_MAX => 'impayes',
             self::carteObligatoire() && blank($user->encheres_carte_pm) => 'carte',
@@ -65,6 +66,7 @@ class LiveEncheres
     public const MESSAGES_REFUS = [
         'connexion' => 'Connecte-toi pour enchérir.',
         'interdit' => 'Ton compte ne peut pas enchérir.',
+        'test' => 'Les enchères sont en test : elles arrivent très bientôt pour tout le monde 🔨',
         'vendeur' => 'Tu ne peux pas enchérir sur tes propres articles.',
         'impayes' => 'Tu as gagné deux enchères sans payer : tu ne peux plus enchérir.',
         'conditions' => 'Accepte d’abord la règle des enchères.',
@@ -90,6 +92,7 @@ class LiveEncheres
     public static function lancer(LiveSession $live, Listing $article, int $depart, int $pas, int $duree, bool $mortSubite = false): LiveEnchere
     {
         abort_unless($live->enDirect(), 409, 'Le live n’est pas en direct.');
+        abort_unless(LiveAcces::encheres($live->vendeur), 403, 'Les enchères sont en test.');
         abort_unless($live->articles()->whereKey($article->id)->exists(), 404);
         abort_unless($article->status === 'published', 409, 'Article déjà vendu.');
         // Le gagnant paie en ligne : sans paiement en ligne, il ne pourrait pas régler.

@@ -40,6 +40,21 @@ class GenererVignettes extends Command
             Vignette::generer($chemin) ? $faites++ : $echecs++;
         }
 
+        if ($this->option('compter')) {
+            $racine = \Illuminate\Support\Facades\Storage::disk('public')->path('');
+            $this->line('Dossier des photos : ' . (is_writable($racine) ? 'inscriptible' : 'NON inscriptible') . ' | WebP : ' . (function_exists('imagewebp') ? 'oui' : 'NON')
+                . ' | utilisateur : ' . (function_exists('posix_geteuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? '?') : '?'));
+            // Essai réel sur la photo la plus récente sans vignette.
+            foreach (ListingImage::query()->select('id', 'url')->orderByDesc('id')->limit(50)->get() as $img) {
+                $chemin = Vignette::cheminSource($img->url);
+                if ($chemin && ! is_file(\Illuminate\Support\Facades\Storage::disk('public')->path(Vignette::cheminVignette($chemin)))) {
+                    $ok = Vignette::generer($chemin);
+                    $this->line('Essai sur une photo : ' . ($ok ? 'vignette fabriquée' : 'ÉCHEC — ' . Vignette::$raison));
+                    break;
+                }
+            }
+        }
+
         $this->line("Vignettes : {$total} photo(s) · {$faites} fabriquée(s) maintenant · " . ($manquantes - $faites) . ' encore à faire'
             . ($echecs ? " · {$echecs} photo(s) illisible(s) ou absente(s)" : ''));
 

@@ -204,6 +204,7 @@ timeout 60 php artisan live:diagnostic 2>&1 | sed 's/^/    /' || true
 
 echo "==> Vignettes des photos (listes plus légères)"
 $COMME_WEB timeout 30 php artisan vignettes:generer --compter 2>&1 | sed 's/^/    /' || true
+$COMME_WEB timeout 90 php artisan vignettes:generer --secondes=60 2>&1 | sed 's/^/    /' || true
 # Rattrapage en arrière-plan (10 min max) ; ensuite toutes les 5 min par le planificateur.
 setsid nohup $COMME_WEB php artisan vignettes:generer --secondes=600 >/dev/null 2>&1 < /dev/null &
 # Lecture seule : règles de cache navigateur du site (pour accélérer l'appli).

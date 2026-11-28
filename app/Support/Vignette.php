@@ -23,6 +23,9 @@ class Vignette
     /** @var array<string,bool> */
     private static array $existe = [];
 
+    /** Raison du dernier échec de fabrication (diagnostic). */
+    public static ?string $raison = null;
+
     /** Adresse de la vignette si elle est prête, sinon l'adresse d'origine. */
     public static function url(?string $url, int $largeur = self::LARGEUR): ?string
     {
@@ -76,13 +79,22 @@ class Vignette
         }
 
         $source = $disque->path($chemin);
-        if (! is_file($source) || ! function_exists('imagewebp')) {
+        if (! function_exists('imagewebp')) {
+            self::$raison = 'WebP non disponible dans PHP (GD)';
+
+            return false;
+        }
+        if (! is_file($source)) {
+            self::$raison = 'photo d’origine introuvable';
+
             return false;
         }
 
         $contenu = @file_get_contents($source);
         $image = $contenu !== false ? @imagecreatefromstring($contenu) : false;
         if (! $image) {
+            self::$raison = 'photo illisible';
+
             return false;
         }
 
@@ -107,13 +119,19 @@ class Vignette
         }
 
         $dossier = dirname($disque->path($cible));
-        if (! is_dir($dossier)) {
-            @mkdir($dossier, 0775, true);
+        if (! is_dir($dossier) && ! @mkdir($dossier, 0775, true) && ! is_dir($dossier)) {
+            self::$raison = 'dossier des vignettes non inscriptible';
+            imagedestroy($image);
+
+            return false;
         }
 
         $temporaire = $disque->path($cible) . '.tmp';
-        $ok = imagewebp($image, $temporaire, 72);
+        $ok = @imagewebp($image, $temporaire, 72);
         imagedestroy($image);
+        if (! $ok) {
+            self::$raison = 'écriture de la vignette impossible';
+        }
 
         // Écriture en deux temps : jamais de vignette à moitié écrite servie.
         return self::$existe[$cible] = $ok && @rename($temporaire, $disque->path($cible));

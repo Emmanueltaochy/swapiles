@@ -474,6 +474,14 @@ Route::get('/mon-compte/transactions/{transaction}', [TransactionDetailControlle
 // Vendeurs professionnels : ventes du mois, bon de commande de chaque vente.
 Route::get('/mon-compte/ventes-pro', [\App\Http\Controllers\Account\ProController::class, 'ventes'])->middleware('auth')->name('account.pro.ventes');
 Route::get('/mon-compte/transactions/{transaction}/bon-de-commande', [\App\Http\Controllers\Account\ProController::class, 'bonDeCommande'])->middleware('auth')->name('transactions.bon-de-commande');
+// Espace pro : boutique Shopify (connexion, import du catalogue, commandes).
+Route::middleware('auth')->prefix('/mon-compte/shopify')->controller(\App\Http\Controllers\Account\ShopifyController::class)->group(function () {
+    Route::get('/', 'show')->name('account.pro.shopify');
+    Route::post('/', 'connecter')->middleware('throttle:10,1')->name('account.pro.shopify.connecter');
+    Route::delete('/', 'deconnecter')->name('account.pro.shopify.deconnecter');
+    Route::post('/importer', 'importer')->middleware('throttle:6,1')->name('account.pro.shopify.importer');
+    Route::post('/ventes/{transaction}/renvoyer', 'renvoyer')->middleware('throttle:10,1')->name('account.pro.shopify.renvoyer');
+});
 // Vente en main propre déclarée par le vendeur : l'acheteur désigné confirme ou conteste.
 Route::patch('/mon-compte/transactions/{transaction}/confirmer-achat', [TransactionDetailController::class, 'confirmerAchat'])->middleware('auth')->name('account.transactions.confirm-purchase');
 Route::patch('/mon-compte/transactions/{transaction}/contester-achat', [TransactionDetailController::class, 'contesterAchat'])->middleware('auth')->name('account.transactions.dispute-purchase');

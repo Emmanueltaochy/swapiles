@@ -14,6 +14,22 @@ return [
     |
     */
 
+    // Intégration Shopify des vendeurs pros (Admin GraphQL API ; app du Dev
+    // Dashboard par boutique, jeton obtenu par « client credentials grant »).
+    'shopify' => [
+        'api_version' => env('SHOPIFY_API_VERSION', '2026-10'),
+        'timeout' => 8,
+        // Vérification du stock au moment de l'achat : rapide, et jamais bloquante.
+        'timeout_achat' => 2,
+        'cache_dispo_secondes' => 30,
+        // Pause de base entre deux essais (429 / 5xx / THROTTLED), doublée à chaque essai.
+        'pause_ms' => 1000,
+        'essais' => 3,
+        'produits_par_page' => 5,
+        'variantes_par_produit' => 100,
+        'photos_max' => 8,
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

@@ -42,6 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Secret client Shopify : jamais remis en session après une erreur de saisie.
+        $exceptions->dontFlash(['client_secret']);
+
         // JETON DE SÉCURITÉ PÉRIMÉ (erreur 419).
         //
         // Une page restée ouverte des jours dans l'appli garde un jeton
@@ -74,7 +77,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return redirect()->back()
-                ->withInput($request->except(['password', 'password_confirmation', '_token']))
+                ->withInput($request->except(['password', 'password_confirmation', '_token', 'client_secret']))
                 ->with('swp_info', 'Votre page était ouverte depuis longtemps : par sécurité, rien n\'a été envoyé. Vérifiez et renvoyez.');
         });
     })->create();

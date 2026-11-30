@@ -82,6 +82,9 @@ class Transaction extends Model
         'vendeur_pro',
         'code_retrait',
         'retrait_valide_at',
+        'shopify_order_id',
+        'shopify_statut',
+        'shopify_erreur',
     ];
 
     /**
@@ -297,6 +300,8 @@ class Transaction extends Model
             // (crédit rendu). Ne bloque jamais la commande.
             if ($transaction->wasChanged('status')) {
                 \App\Support\ParrainageService::surStatut($transaction);
+                // Shopify : vente remboursée / annulée -> commande annulée, stock rendu.
+                \App\Support\Shopify\ShopifyCommandes::surChangementStatut($transaction);
             }
         });
     }

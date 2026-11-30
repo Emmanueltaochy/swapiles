@@ -104,6 +104,10 @@ class LiveEnchereController extends Controller
             return response()->json(['ok' => false, 'message' => 'Il est déjà dans ton panier du live 🧺'], 409);
         }
 
+        if (! \App\Support\Shopify\ShopifyStock::disponible($listing)) {
+            return response()->json(['ok' => false, 'message' => \App\Support\Shopify\ShopifyStock::MESSAGE], 409);
+        }
+
         if (! LiveService::reserver($live, $listing, $user)) {
             return response()->json(['ok' => false, 'message' => $listing->fresh()->status === 'sold'
                 ? 'Trop tard, cet article vient d’être vendu 😔'

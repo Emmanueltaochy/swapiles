@@ -112,3 +112,6 @@ Schedule::command('vignettes:generer --secondes=50')->everyFiveMinutes()->withou
 // Enchères des lives : paiement reçu, ou délai dépassé (2e chance au suivant).
 Schedule::call(fn () => \App\Support\LiveEncheres::suivrePaiements())->everyMinute()->name('live:encheres-paiements')->withoutOverlapping();
 Schedule::call(fn () => \App\Support\AchatCarteLive::payerPaniersEnAttente())->everyMinute()->name('live:paniers')->withoutOverlapping();
+
+// Boutiques Shopify des pros : stock, prix et nouvelles annonces toutes les 15 minutes.
+Schedule::call(fn () => \App\Support\Shopify\ShopifyCatalogue::synchroniserTout())->everyFifteenMinutes()->name('shopify:synchro')->withoutOverlapping(30);

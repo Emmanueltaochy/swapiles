@@ -686,6 +686,7 @@ document.addEventListener('turbo:load', function () {
                             <a href="{{ route('account.transactions.index') }}" class="block px-4 py-2 hover:bg-gray-50">Transactions</a>
                             @if(\App\Support\ComptePro::estPro(auth()->user()))
                                 <a href="{{ route('account.pro.ventes') }}" class="block px-4 py-2 font-semibold text-indigo-700 hover:bg-gray-50">🏬 Mes ventes pro</a>
+                                <a href="{{ route('account.pro.shopify') }}" class="block px-4 py-2 hover:bg-gray-50">🛍️ Shopify</a>
                             @endif
                             <a href="/mon-wallet" class="block px-4 py-2 hover:bg-gray-50">Mon argent</a>
                             @if(auth()->user()->managesAnyRelay())
@@ -797,6 +798,7 @@ document.addEventListener('turbo:load', function () {
             <a href="{{ route('account.transactions.index') }}" class="{{ $menuLien }}"><span>📦 Mes transactions</span></a>
             @if(\App\Support\ComptePro::estPro(auth()->user()))
                 <a href="{{ route('account.pro.ventes') }}" class="{{ $menuLien }}"><span>🏬 Mes ventes pro</span></a>
+                <a href="{{ route('account.pro.shopify') }}" class="{{ $menuLien }}"><span>🛍️ Shopify</span></a>
             @endif
             <a href="/mon-wallet" class="{{ $menuLien }}"><span>💶 Mon argent</span></a>
             <a href="{{ route('account.notifications.preferences') }}" class="{{ $menuLien }}"><span>🔇 Préférences de notification</span></a>

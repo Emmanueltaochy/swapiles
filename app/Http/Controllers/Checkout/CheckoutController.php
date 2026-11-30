@@ -35,6 +35,12 @@ class CheckoutController extends Controller
                 ->with('status', "Cet article vient d'être vendu. 😔");
         }
 
+        // Article relié à une boutique Shopify : vendu entre-temps en magasin ?
+        if (! \App\Support\Shopify\ShopifyStock::disponible($listing)) {
+            return redirect()->route('listings.show', $listing)
+                ->with('status', \App\Support\Shopify\ShopifyStock::MESSAGE);
+        }
+
         // Vendeur en vacances : pas d'achat avant son retour.
         if ($listing->status === \App\Support\Vacances::STATUT) {
             return redirect()->route('listings.show', $listing)

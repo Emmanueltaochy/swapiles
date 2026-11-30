@@ -135,8 +135,11 @@ class StripeWebhookController extends Controller
                         'status' => 'refunded',
                     ]);
 
-                    // Parrainage : crédit rendu, pas de récompense.
-                    Transaction::whereIn('id', $concernees)->get()->each(fn ($t) => \App\Support\ParrainageService::surStatut($t));
+                    // Parrainage : crédit rendu, pas de récompense. Shopify : commande annulée.
+                    Transaction::whereIn('id', $concernees)->get()->each(function ($t) {
+                        \App\Support\ParrainageService::surStatut($t);
+                        \App\Support\Shopify\ShopifyCommandes::surChangementStatut($t);
+                    });
                 }
 
                 break;

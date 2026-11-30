@@ -33,6 +33,16 @@ class ViewTransaction extends ViewRecord
                 ->color('gray')
                 ->url(fn () => $this->record->listing ? route('listings.show', $this->record->listing) : null, shouldOpenInNewTab: true)
                 ->visible(fn () => $this->record->listing !== null),
+            Action::make('renvoyerShopify')
+                ->label('Renvoyer vers Shopify')
+                ->icon('heroicon-o-arrow-path')
+                ->color('warning')
+                ->requiresConfirmation()
+                ->visible(fn () => $this->record->shopify_statut === 'erreur' && blank($this->record->shopify_order_id))
+                ->action(function () {
+                    \App\Jobs\EnvoyerCommandeShopify::dispatch($this->record->id);
+                    \Filament\Notifications\Notification::make()->title('Vente renvoyée vers Shopify')->success()->send();
+                }),
             TransactionsTable::refundAction()->record($this->record)->outlined(),
             EditAction::make()->color('gray'),
         ];

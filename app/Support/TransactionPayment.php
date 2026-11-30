@@ -96,6 +96,9 @@ class TransactionPayment
         // Parrainage (mise à jour directe en base : pas d'événement du modèle).
         \App\Support\ParrainageService::surStatut($fresh);
 
+        // Boutique Shopify connectée : commande créée là-bas (après le commit), stock décompté.
+        \App\Support\Shopify\ShopifyCommandes::apresPaiement($fresh);
+
         // Article d'un lot (hors principal) : la notification du lot suffit.
         if (! $notifier) {
             $fresh->forceFill(['seller_paid_email_sent_at' => now()])->saveQuietly();

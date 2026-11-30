@@ -99,6 +99,8 @@ class LiveEncheres
         abort_unless($article->isOnlinePayable(), 409, 'Cet article n’accepte pas le paiement en ligne : impossible de le mettre aux enchères.');
         abort_if(LiveService::reservePourUnAutre($article, null), 409, 'Article en cours d’achat.');
         abort_if(self::active($live) !== null, 409, 'Une enchère est déjà en cours.');
+        // Boutique Shopify : l'article a pu partir en magasin entre-temps.
+        abort_unless(\App\Support\Shopify\ShopifyStock::disponible($article), 409, \App\Support\Shopify\ShopifyStock::MESSAGE);
 
         $depart = max(100, $depart);
         $pas = in_array($pas, self::PAS, true) ? $pas : 100;

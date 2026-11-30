@@ -147,6 +147,22 @@
                 </div>
             </div>
 
+            @if(auth()->id() === $transaction->seller_id && $transaction->shopify_statut)
+                {{-- Boutique Shopify du pro : état de la commande créée là-bas. --}}
+                <div class="mt-6 flex flex-wrap items-center gap-3 rounded-3xl border p-4 {{ $transaction->shopify_statut === 'erreur' ? 'border-red-200 bg-red-50' : 'border-gray-100 bg-gray-50' }}">
+                    <p class="min-w-0 flex-1 text-sm text-gray-700">🛍️ Shopify :
+                        <strong>{{ ['envoyee' => 'commande créée ✅', 'annulee' => 'commande annulée, article remis en stock', 'erreur' => 'commande non créée ⚠️'][$transaction->shopify_statut] ?? $transaction->shopify_statut }}</strong>
+                        @if($transaction->shopify_statut === 'erreur')<span class="block text-xs text-red-800">{{ \App\Services\ShopifyException::libelle($transaction->shopify_erreur) }}</span>@endif
+                    </p>
+                    @if($transaction->shopify_statut === 'erreur' && ! $transaction->shopify_order_id)
+                        <form method="POST" action="{{ route('account.pro.shopify.renvoyer', $transaction) }}">
+                            @csrf
+                            <button type="submit" class="min-h-11 rounded-xl bg-gray-900 px-3 py-2 text-sm font-bold text-white">Renvoyer vers Shopify</button>
+                        </form>
+                    @endif
+                </div>
+            @endif
+
             <div class="mt-6 rounded-3xl bg-gray-50 border border-gray-100 p-5">
                 <h2 class="font-extrabold text-gray-900 mb-3">Mode de remise</h2>
 

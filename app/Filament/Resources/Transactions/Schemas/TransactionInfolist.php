@@ -37,6 +37,16 @@ class TransactionInfolist
                                 ->icon('heroicon-o-truck')
                                 ->schema([$vue('livraison', 'filament.transactions.livraison')]),
 
+                            Section::make('Boutique Shopify du vendeur')
+                                ->icon('heroicon-o-building-storefront')
+                                ->visible(fn (Transaction $record) => filled($record->shopify_statut))
+                                ->schema([
+                                    \Filament\Infolists\Components\TextEntry::make('shopify_statut')->label('Commande Shopify')
+                                        ->formatStateUsing(fn ($state) => ['envoyee' => 'Créée', 'erreur' => 'Non créée (erreur)', 'annulee' => 'Annulée, stock rendu'][$state] ?? $state)
+                                        ->badge()->color(fn ($state) => ['envoyee' => 'success', 'erreur' => 'danger', 'annulee' => 'gray'][$state] ?? 'gray'),
+                                    \Filament\Infolists\Components\TextEntry::make('shopify_erreur')->label('Erreur')->placeholder('—'),
+                                ])->columns(2),
+
                             Section::make('Parcours de la vente')
                                 ->description('Achat → paiement → expédition / remise → réception → versement')
                                 ->icon('heroicon-o-map')

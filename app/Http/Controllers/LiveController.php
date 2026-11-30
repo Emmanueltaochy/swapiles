@@ -388,6 +388,10 @@ class LiveController extends Controller
             404
         );
 
+        if ($listing->status === 'published' && ! \App\Support\Shopify\ShopifyStock::disponible($listing)) {
+            return back()->with('status', \App\Support\Shopify\ShopifyStock::MESSAGE);
+        }
+
         if (! LiveService::reserver($live, $listing, $request->user())) {
             return back()->with('status', $listing->status === 'sold'
                 ? 'Trop tard, cet article vient d’être vendu 😔'

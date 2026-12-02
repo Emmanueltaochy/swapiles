@@ -720,10 +720,10 @@ document.addEventListener('turbo:load', function () {
     <div data-menu-fond class="absolute inset-0 bg-black/50"></div>
 
     <div class="swp-safe-top absolute right-0 top-0 h-full w-[85%] max-w-sm overflow-y-auto bg-white shadow-2xl">
-        <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+        <div class="flex items-center justify-between border-b border-gray-100 px-5 py-2.5">
             <span class="text-base font-bold text-gray-900">Menu</span>
             <button type="button" data-menu-fermer aria-label="Fermer le menu"
-                    class="grid h-9 w-9 place-items-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-700">✕</button>
+                    class="-mr-2 grid h-11 w-11 place-items-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-700">✕</button>
         </div>
 
         @auth
@@ -736,8 +736,8 @@ document.addEventListener('turbo:load', function () {
             </a>
         @else
             <div class="flex gap-2 border-b border-gray-100 px-5 py-4">
-                <a href="{{ route('login') }}" class="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-center text-sm font-semibold text-gray-700">Se connecter</a>
-                <a href="{{ route('register') }}" class="flex-1 rounded-xl bg-teal-600 px-4 py-2.5 text-center text-sm font-semibold text-white">S'inscrire</a>
+                <a href="{{ route('login') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-gray-200 px-4 text-center text-sm font-semibold text-gray-700">Se connecter</a>
+                <a href="{{ route('register') }}" class="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-teal-600 px-4 text-center text-sm font-semibold text-white">S'inscrire</a>
             </div>
         @endauth
 
@@ -746,42 +746,11 @@ document.addEventListener('turbo:load', function () {
             $menuTitre = 'px-5 pt-5 pb-1 text-xs font-bold uppercase tracking-wide text-gray-400';
         @endphp
 
-        {{-- Parcourir : chaque categorie deplie ses sous-categories.
-             Elles n'existaient que dans le formulaire de depot et sur la page
-             de recherche une fois une categorie choisie : depuis le menu, on
-             ne pouvait viser qu'une categorie entiere. « details » suffit, pas
-             de JavaScript, et le clavier fonctionne tout seul.
-             « Accessoires » quitte cette liste : ce n'est pas une categorie
-             mais une sous-categorie, presente sous chacune des trois. On la
-             trouve maintenant a sa vraie place, dans chaque sous-menu. --}}
-        <p class="{{ $menuTitre }}">Parcourir</p>
-        <a href="{{ route('search') }}" class="{{ $menuLien }}"><span>🔍 Tous les produits</span></a>
-
-        @foreach(\App\Support\Categories::ARBRE as $cleCategorie => $categorie)
-            <details class="group border-b border-gray-50 last:border-b-0">
-                <summary class="{{ $menuLien }} cursor-pointer list-none marker:content-['']">
-                    <span>{{ $categorie['emoji'] }} {{ $categorie['label'] }}</span>
-                    <span class="text-gray-300 transition-transform group-open:rotate-90" aria-hidden="true">›</span>
-                </summary>
-
-                <div class="bg-gray-50/70 pb-2">
-                    <a href="{{ route('search', ['category' => $cleCategorie]) }}"
-                       class="block px-5 py-2.5 pl-12 text-[15px] font-semibold text-teal-700 active:bg-gray-100">
-                        Tout {{ $categorie['label'] }}
-                    </a>
-
-                    @foreach($categorie['enfants'] as $cleSous => $sousCategorie)
-                        <a href="{{ route('search', ['category' => $cleCategorie, 'category_level2' => $cleSous]) }}"
-                           class="block px-5 py-2.5 pl-12 text-[15px] text-gray-700 active:bg-gray-100">
-                            {{ $sousCategorie['label'] }}
-                        </a>
-                    @endforeach
-                </div>
-            </details>
-        @endforeach
-
+        {{-- Ordre du menu (lois de Hick et de Fitts) : d'abord ce qui sert tous
+             les jours (le compte), puis UNE entrée « Catégories » repliée, puis
+             le reste derrière « Plus ». Le menu reste instantané : « details »
+             s'ouvre sans animation ni JavaScript. --}}
         @auth
-            <p class="{{ $menuTitre }}">Mon compte</p>
             <a href="{{ route('account.notifications.index') }}" class="{{ $menuLien }}">
                 <span>🔔 Notifications</span>
                 @if(($unreadNotificationsCount ?? 0) > 0)
@@ -794,32 +763,78 @@ document.addEventListener('turbo:load', function () {
                     <span class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{{ $favoriteAlertCount }}</span>
                 @endif
             </a>
-            <a href="{{ route('account.recommendations') }}" class="{{ $menuLien }}"><span>✨ Pour vous</span></a>
             <a href="{{ route('account.transactions.index') }}" class="{{ $menuLien }}"><span>📦 Mes transactions</span></a>
+            <a href="/mon-wallet" class="{{ $menuLien }}"><span>💶 Mon argent</span></a>
+            <a href="{{ route('account.settings') }}" class="{{ $menuLien }}"><span>⚙️ Réglages</span></a>
             @if(\App\Support\ComptePro::estPro(auth()->user()))
                 <a href="{{ route('account.pro.ventes') }}" class="{{ $menuLien }}"><span>🏬 Mes ventes pro</span></a>
                 <a href="{{ route('account.pro.shopify') }}" class="{{ $menuLien }}"><span>🛍️ Shopify</span></a>
             @endif
-            <a href="/mon-wallet" class="{{ $menuLien }}"><span>💶 Mon argent</span></a>
-            <a href="{{ route('account.notifications.preferences') }}" class="{{ $menuLien }}"><span>🔇 Préférences de notification</span></a>
-            <a href="{{ route('account.settings') }}" class="{{ $menuLien }}"><span>⚙️ Réglages</span></a>
             @if(auth()->user()->managesAnyRelay())
                 <a href="{{ route('account.relay.dashboard') }}" class="{{ $menuLien }}"><span>🏪 Mon espace relais</span></a>
             @endif
         @endauth
 
-        <p class="{{ $menuTitre }}">Swap'Îles</p>
-        <a href="{{ route('dressings.top') }}" class="{{ $menuLien }}"><span>🏆 Classement des dressings</span></a>
-        <a href="{{ route('comment-ca-marche') }}" class="{{ $menuLien }}"><span>❓ Comment ça marche</span></a>
-        @if(auth()->check() && \App\Support\ParrainageService::actifPour(auth()->user()))
-            <a href="{{ route('parrainage.index') }}" class="{{ $menuLien }}"><span>💚 Inviter des amis{{ (float) config('referral.reward_amount') > 0 ? ' · ' . \App\Support\ParrainageService::montantCourt((float) config('referral.reward_amount')) . ' offerts' : '' }}{{ config('referral.enabled') ? '' : ' (test)' }}</span></a>
-        @endif
-        @if(\App\Support\LiveAcces::visible(auth()->user()))
-            <a href="{{ route('live.index') }}" class="{{ $menuLien }}"><span>📺 Voir les lives{{ config('live.ouvert_a_tous') ? '' : ' (test)' }}</span></a>
-        @endif
-        <a href="{{ route('live-shopping') }}" class="{{ $menuLien }}"><span>🔴 Vendre en live</span></a>
-        <a href="{{ route('relay.points') }}" class="{{ $menuLien }}"><span>📍 Nos points relais</span></a>
-        <a href="{{ route('relay.partner') }}" class="{{ $menuLien }}"><span>🏪 Devenir point relais</span></a>
+        {{-- Catégories : une seule entrée ; chaque catégorie déplie ensuite
+             ses sous-catégories (comme avant). --}}
+        <details data-menu-categories class="group/cat border-t border-gray-100">
+            <summary class="{{ $menuLien }} cursor-pointer list-none font-semibold marker:content-[''] [&::-webkit-details-marker]:hidden">
+                <span>🔍 Catégories</span>
+                <span class="text-gray-300 group-open/cat:rotate-90" aria-hidden="true">›</span>
+            </summary>
+            <div class="bg-gray-50/40">
+                <a href="{{ route('search') }}" class="{{ $menuLien }} pl-8"><span>Tous les produits</span></a>
+            @foreach(\App\Support\Categories::ARBRE as $cleCategorie => $categorie)
+                <details class="group border-b border-gray-50 last:border-b-0">
+                    <summary class="{{ $menuLien }} cursor-pointer list-none pl-8 marker:content-['']">
+                        <span>{{ $categorie['emoji'] }} {{ $categorie['label'] }}</span>
+                        <span class="text-gray-300 transition-transform group-open:rotate-90" aria-hidden="true">›</span>
+                    </summary>
+
+                    <div class="bg-gray-50/70 pb-2">
+                        <a href="{{ route('search', ['category' => $cleCategorie]) }}"
+                           class="block px-5 py-2.5 pl-12 text-[15px] font-semibold text-teal-700 active:bg-gray-100">
+                            Tout {{ $categorie['label'] }}
+                        </a>
+
+                        @foreach($categorie['enfants'] as $cleSous => $sousCategorie)
+                            <a href="{{ route('search', ['category' => $cleCategorie, 'category_level2' => $cleSous]) }}"
+                               class="block px-5 py-2.5 pl-12 text-[15px] text-gray-700 active:bg-gray-100">
+                                {{ $sousCategorie['label'] }}
+                            </a>
+                        @endforeach
+                    </div>
+                </details>
+            @endforeach
+            </div>
+        </details>
+
+        {{-- Le reste : utile, mais pas tous les jours. --}}
+        <details data-menu-plus class="group/plus border-t border-gray-100">
+            <summary class="{{ $menuLien }} cursor-pointer list-none font-semibold marker:content-[''] [&::-webkit-details-marker]:hidden">
+                <span>🧭 Plus</span>
+                <span class="text-gray-300 group-open/plus:rotate-90" aria-hidden="true">›</span>
+            </summary>
+            <div class="bg-gray-50/40">
+                @auth
+                    <a href="{{ route('account.recommendations') }}" class="{{ $menuLien }}"><span>✨ Pour vous</span></a>
+                    <a href="{{ route('account.notifications.preferences') }}" class="{{ $menuLien }}"><span>🔇 Préférences de notification</span></a>
+                @endauth
+                <p class="{{ $menuTitre }}">Swap'Îles</p>
+                <a href="{{ route('dressings.top') }}" class="{{ $menuLien }}"><span>🏆 Classement des dressings</span></a>
+                <a href="{{ route('comment-ca-marche') }}" class="{{ $menuLien }}"><span>❓ Comment ça marche</span></a>
+                @if(auth()->check() && \App\Support\ParrainageService::actifPour(auth()->user()))
+                    <a href="{{ route('parrainage.index') }}" class="{{ $menuLien }}"><span>💚 Inviter des amis{{ (float) config('referral.reward_amount') > 0 ? ' · ' . \App\Support\ParrainageService::montantCourt((float) config('referral.reward_amount')) . ' offerts' : '' }}{{ config('referral.enabled') ? '' : ' (test)' }}</span></a>
+                @endif
+                @if(\App\Support\LiveAcces::visible(auth()->user()))
+                    <a href="{{ route('live.index') }}" class="{{ $menuLien }}"><span>📺 Voir les lives{{ config('live.ouvert_a_tous') ? '' : ' (test)' }}</span></a>
+                @endif
+                <a href="{{ route('live-shopping') }}" class="{{ $menuLien }}"><span>🔴 Vendre en live</span></a>
+                <a href="{{ route('relay.points') }}" class="{{ $menuLien }}"><span>📍 Nos points relais</span></a>
+                <a href="{{ route('relay.partner') }}" class="{{ $menuLien }}"><span>🏪 Devenir point relais</span></a>
+                <a href="{{ route('partenaires.index') }}" class="{{ $menuLien }}"><span>🤝 Enseignes partenaires</span></a>
+            </div>
+        </details>
         {{-- Conditions generales et Confidentialite ne sont plus dans le menu :
              il servait a naviguer, pas a lire des pages juridiques. Les deux
              pages restent liees depuis le pied de page, ce qu'Apple et Google

@@ -417,6 +417,9 @@ Route::middleware('auth')->group(function () {
         ->name('account.relay.deposit');
     Route::patch('/mon-relais/{transaction}/remettre', [\App\Http\Controllers\Account\RelayDashboardController::class, 'confirmPickup'])
         ->name('account.relay.pickup');
+    // Saisie du seul code de retrait : on retrouve le colis parmi ceux du relais.
+    Route::post('/mon-relais/retrait', [\App\Http\Controllers\Account\RelayDashboardController::class, 'retraitParCode'])
+        ->middleware('throttle:30,1')->name('account.relay.pickup.code');
     Route::patch('/mon-relais/{transaction}/rendre-au-vendeur', [\App\Http\Controllers\Account\RelayDashboardController::class, 'confirmReturn'])
         ->name('account.relay.return');
     Route::post('/mon-relais/charte', [\App\Http\Controllers\Account\RelayDashboardController::class, 'accepterCharte'])

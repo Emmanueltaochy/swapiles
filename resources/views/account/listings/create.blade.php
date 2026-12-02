@@ -52,7 +52,7 @@
     <div class="max-w-2xl mx-auto px-4 sm:px-6">
 
         <div class="mb-6">
-            <a href="{{ route('account.dashboard') }}" class="text-sm font-semibold text-teal-700 hover:text-teal-900">← Retour à mon compte</a>
+            <a href="{{ route('account.dashboard') }}" class="-ml-2 inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-teal-700 hover:text-teal-900">← Retour à mon compte</a>
             <h1 class="mt-3 text-2xl sm:text-3xl font-bold text-gray-900">Déposer une annonce</h1>
             <p class="mt-1 text-gray-500">Quelques étapes simples, et c'est en ligne.</p>
         </div>
@@ -72,7 +72,7 @@
             @csrf
 
             {{-- Étape 1 : Photos --}}
-            <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm">
+            <div data-etape="1" class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm">
                 <div class="mb-4 flex items-center gap-2">
                     <span class="grid h-7 w-7 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white">1</span>
                     <h2 class="font-semibold text-gray-900">📷 Photos</h2>
@@ -115,7 +115,7 @@
             </div>
 
             {{-- Étape 2 : Ton article --}}
-            <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+            <div data-etape="2" class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
                 <div class="flex items-center gap-2">
                     <span class="grid h-7 w-7 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white">2</span>
                     <h2 class="font-semibold text-gray-900">📝 Ton article</h2>
@@ -181,7 +181,7 @@
             </div>
 
             {{-- Étape 3 : Prix & type --}}
-            <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+            <div data-etape="3" class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
                 <div class="flex items-center gap-2">
                     <span class="grid h-7 w-7 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white">3</span>
                     <h2 class="font-semibold text-gray-900">💶 Prix & type</h2>
@@ -227,12 +227,27 @@
                 </div>
             </div>
 
-            {{-- Étape 4 : Localisation --}}
-            <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
-                <div class="flex items-center gap-2">
-                    <span class="grid h-7 w-7 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white">4</span>
-                    <h2 class="font-semibold text-gray-900">📍 Localisation</h2>
-                </div>
+            {{-- Étape 4 : Localisation — repliée en une ligne résumée quand le
+                 profil la pré-remplit (ville + code postal). Les champs restent
+                 dans le formulaire (envoyés même repliés) ; « Modifier » déplie. --}}
+            @php
+                $villeDepot = old('pickup_city', isset($listing) ? $listing->pickup_city : (auth()->user()->city ?? ''));
+                $cpDepot = old('pickup_postal_code', isset($listing) ? $listing->pickup_postal_code : (auth()->user()->postal_code ?? ''));
+                $ileDepot = old('territoire', isset($listing) ? $listing->territoire : $profileTerritoire);
+                $localisationOuverte = blank($villeDepot) || blank($cpDepot)
+                    || $errors->hasAny(['territoire', 'pickup_city', 'pickup_postal_code', 'location_address', 'also_territoires']);
+            @endphp
+            <details data-etape="4" data-repli="localisation" class="group/loc rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm" @if($localisationOuverte) open @endif>
+                <summary class="-m-2 flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl p-2 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+                    <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white">4</span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="font-semibold text-gray-900">📍 Localisation</h2>
+                        <span data-resume-localisation class="block truncate text-sm text-gray-500 group-open/loc:hidden">{{ trim($villeDepot . ' ' . $cpDepot) ?: 'À compléter' }} · {{ \App\Support\Territoires::display($ileDepot) }}</span>
+                    </div>
+                    <span class="shrink-0 text-sm font-semibold text-teal-700 group-open/loc:hidden">Modifier</span>
+                    <span class="hidden shrink-0 text-sm font-semibold text-gray-500 group-open/loc:inline">Replier</span>
+                </summary>
+                <div class="mt-4 space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="territoire" class="{{ $lbl }}">Votre île <span class="text-gray-400 font-normal">(où se trouve l'article)</span></label>
@@ -285,14 +300,34 @@
                     </div>
                     @error('also_territoires')<p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
                 </div>
-            </div>
-
-            {{-- Étape 5 : Paiement & livraison --}}
-            <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm space-y-5">
-                <div class="flex items-center gap-2">
-                    <span class="grid h-7 w-7 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white">5</span>
-                    <h2 class="font-semibold text-gray-900">🔒 Paiement & livraison</h2>
                 </div>
+            </details>
+
+            {{-- Étape 5 : Paiement & livraison — même principe : une ligne
+                 « Main propre + CB · Modifier » tirée des réglages par défaut. --}}
+            @php
+                $mainPropreDepot = (bool) old('allows_hand_delivery', isset($listing) ? $listing->allows_hand_delivery : true);
+                $colissimoDepot = (bool) old('allows_colissimo', isset($listing) ? $listing->allows_colissimo : false);
+                $resumePaiement = collect([
+                    $mainPropreDepot ? 'Main propre' : null,
+                    $colissimoDepot ? 'Colissimo' : null,
+                    ($oldCb && $stripeReady) ? 'CB' : null,
+                    $oldCash ? 'Espèces' : null,
+                ])->filter()->implode(' + ');
+                $paiementOuvert = session('need_address')
+                    || $errors->hasAny(['payment_cb', 'payment_cash', 'allows_hand_delivery', 'allows_colissimo', 'weight_g', 'relay_point_ids', 'relay_points']);
+            @endphp
+            <details data-etape="5" data-repli="paiement" class="group/pay rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm" @if($paiementOuvert) open @endif>
+                <summary class="-m-2 flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl p-2 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+                    <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white">5</span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="font-semibold text-gray-900">🔒 Paiement & livraison</h2>
+                        <span data-resume-paiement class="block truncate text-sm text-gray-500 group-open/pay:hidden">{{ $resumePaiement ?: 'À compléter' }}</span>
+                    </div>
+                    <span class="shrink-0 text-sm font-semibold text-teal-700 group-open/pay:hidden">Modifier</span>
+                    <span class="hidden shrink-0 text-sm font-semibold text-gray-500 group-open/pay:inline">Replier</span>
+                </summary>
+                <div class="mt-5 space-y-5">
 
                 <div>
                     <p class="mb-3 text-sm font-semibold text-gray-800">Moyens acceptés</p>
@@ -389,7 +424,8 @@
                         </div>
                     </div>
                 </div>
-            </div>
+                </div>
+            </details>
 
             @php
                 // Visibilité au choix pour les vendeurs qui font des lives (pros, testeurs) :
@@ -426,9 +462,20 @@
             {{-- Ce qui manque avant de publier (vérifié dans la page, ou renvoyé par le serveur). --}}
             <div id="depot-erreurs" class="hidden rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" aria-live="assertive"></div>
 
-            <button id="btn-publier" class="w-full rounded-xl bg-teal-600 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70">
-                Publier mon annonce
-            </button>
+            {{-- Barre collante sur mobile, juste au-dessus du menu du bas : le
+                 bouton « Publier » (le même, même envoi en arrière-plan) reste
+                 à portée de pouce, avec l'étape où il reste quelque chose à faire.
+                 Toucher l'étape amène au premier champ à compléter. --}}
+            <div data-barre-publier class="sticky z-30 -mx-1 flex items-center gap-3 rounded-2xl bg-white/95 p-2 shadow-[0_8px_30px_-6px_rgba(15,23,42,.3)] ring-1 ring-black/5 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0"
+                 style="bottom:calc(84px + env(safe-area-inset-bottom))">
+                <button type="button" data-progression-depot class="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center rounded-xl px-3 text-left lg:hidden" aria-live="polite">
+                    <span data-progression-texte class="text-sm font-bold text-gray-900">Étape 1/5</span>
+                    <span class="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-gray-100"><span data-progression-barre class="block h-full w-1/5 rounded-full bg-teal-500 transition-[width]"></span></span>
+                </button>
+                <button id="btn-publier" class="min-h-[52px] shrink-0 rounded-xl bg-teal-600 px-5 font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 lg:w-full lg:py-4">
+                    Publier mon annonce
+                </button>
+            </div>
         </form>
     </div>
 </section>
@@ -574,6 +621,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             if (coliNotice) {
                 coliNotice.style.display = 'block';
+                coliNotice.closest('details[data-repli]')?.setAttribute('open', '');
                 coliNotice.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
             return;
@@ -582,6 +630,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             if (alsoNotice) {
                 alsoNotice.style.display = 'block';
+                alsoNotice.closest('details[data-repli]')?.setAttribute('open', '');
                 alsoNotice.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         }
@@ -1134,6 +1183,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     // Utilisé par l'IA pour dire ce qu'il reste à faire après son remplissage.
     window.swapDepotManques = () => manques().filter((x) => !x.photo).map((x) => x.texte);
+    // Utilisé par la barre collante « Étape n/5 » (voir plus bas).
+    window.swapDepotCibles = () => manques().map((x) => x.cible).filter(Boolean);
 
     function effacer() {
         boite.classList.add('hidden');
@@ -1175,6 +1226,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function aller(el) {
         if (!el) return;
+        // Section repliée (Localisation, Paiement) : on la déplie d'abord.
+        const repli = el.closest && el.closest('details[data-repli]');
+        if (repli && !repli.open) repli.open = true;
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         if (typeof el.focus === 'function') setTimeout(() => el.focus({ preventScroll: true }), 350);
     }
@@ -1305,6 +1359,99 @@ document.addEventListener('DOMContentLoaded', function () {
         effacer();
         envoyer();
     });
+});
+</script>
+<script>
+/**
+ * Barre collante « Étape n/5 · Publier » (mobile).
+ * - L'étape affichée est la première qui a encore un champ à remplir
+ *   (validité HTML des champs + vérifications de la page).
+ * - Toucher « Publier » : s'il reste un champ requis invalide (validité HTML),
+ *   on l'amène à l'écran (section dépliée) ; sinon le bouton suit exactement
+ *   le chemin d'envoi existant (envoi en arrière-plan, progression, fête).
+ * - Les lignes résumées « Localisation » et « Paiement & livraison » suivent
+ *   les champs en direct.
+ */
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('form-annonce');
+    const btn = document.getElementById('btn-publier');
+    const barre = document.querySelector('[data-barre-publier]');
+    if (!form || !btn || !barre) return;
+    const $ = (id) => document.getElementById(id);
+    const texte = barre.querySelector('[data-progression-texte]');
+    const jauge = barre.querySelector('[data-progression-barre]');
+
+    function invalidesHtml() {
+        return Array.from(form.querySelectorAll('input, select, textarea')).filter(function (el) {
+            if (el.disabled || el.type === 'hidden' || el.type === 'file' || !el.willValidate || el.checkValidity()) return false;
+            if (el.getClientRects().length) return true;
+            // Invisible seulement parce que sa section est repliée : il compte.
+            // Masqué pour une autre raison (champ non applicable) : il ne bloque pas.
+            const repli = el.closest('details[data-repli]');
+            return !!(repli && !repli.open && !el.closest('.hidden, [hidden], [style*="display:none"], [style*="display: none"]'));
+        });
+    }
+    function etapeDe(el) {
+        const bloc = el && el.closest && el.closest('[data-etape]');
+        return bloc ? parseInt(bloc.dataset.etape, 10) : null;
+    }
+    function premierManque() {
+        const cibles = invalidesHtml().concat(typeof window.swapDepotCibles === 'function' ? window.swapDepotCibles() : []);
+        let meilleur = null;
+        cibles.forEach(function (el) {
+            const n = etapeDe(el);
+            if (n && (!meilleur || n < meilleur.n)) meilleur = { n: n, el: el };
+        });
+        return meilleur;
+    }
+    function maj() {
+        const m = premierManque();
+        if (texte) texte.textContent = m ? 'Étape ' + m.n + '/5' : '✓ Prêt';
+        barre.querySelector('[data-progression-depot]')?.setAttribute('aria-label', m ? 'Étape ' + m.n + ' sur 5 : aller au premier champ à compléter' : 'Tout est prêt : publier');
+        if (jauge) jauge.style.width = (m ? Math.max(1, m.n - 1) : 5) * 20 + '%';
+    }
+    function amener(el) {
+        const repli = el.closest('details[data-repli]');
+        if (repli && !repli.open) repli.open = true;
+        // Champ caché (ex. fichier) : on vise ce que la personne voit.
+        const visible = el.getClientRects().length ? el : (el.id === 'images' ? $('photo-add-btn') : el.closest('[data-etape]'));
+        if (!visible) return;
+        visible.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof visible.focus === 'function') setTimeout(() => visible.focus({ preventScroll: true }), 350);
+    }
+
+    // Avant l'envoi : un champ requis invalide (validité HTML) passe en premier.
+    btn.addEventListener('click', function (e) {
+        if (form.dataset.envoiEnCours === '1') return;
+        const invalide = invalidesHtml()[0];
+        if (!invalide) return; // chemin d'envoi existant, inchangé
+        e.preventDefault();
+        amener(invalide);
+        if (typeof invalide.reportValidity === 'function' && invalide.getClientRects().length) setTimeout(() => invalide.reportValidity(), 400);
+    });
+    barre.querySelector('[data-progression-depot]')?.addEventListener('click', function () {
+        const m = premierManque();
+        if (m) amener(m.el); else btn.click();
+    });
+
+    // Résumés des sections repliées.
+    const resumeLoc = document.querySelector('[data-resume-localisation]');
+    const resumePay = document.querySelector('[data-resume-paiement]');
+    function majResumes() {
+        if (resumeLoc) {
+            const ile = $('territoire');
+            const lieu = [($('pickup_city')?.value || '').trim(), ($('pickup_postal_code')?.value || '').trim()].filter(Boolean).join(' ');
+            resumeLoc.textContent = (lieu || 'À compléter') + (ile ? ' · ' + ile.options[ile.selectedIndex].text.replace(/^\S+\s/, '') : '');
+        }
+        if (resumePay) {
+            const coche = (id) => !!($(id) && $(id).checked && !$(id).disabled);
+            const parts = [coche('allows_hand_delivery') && 'Main propre', coche('allows_colissimo') && 'Colissimo', coche('payment_cb') && 'CB', coche('payment_cash') && 'Espèces'].filter(Boolean);
+            resumePay.textContent = parts.join(' + ') || 'À compléter';
+        }
+    }
+    ['input', 'change'].forEach((t) => form.addEventListener(t, function () { maj(); majResumes(); }));
+    $('images')?.addEventListener('photos-pretes', maj);
+    maj();
 });
 </script>
 @include('account.listings._fiche-champs')

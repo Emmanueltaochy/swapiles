@@ -72,12 +72,12 @@
         return route('search', $params);
     };
 
-    $chip = 'shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition';
+    $chip = 'inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium transition';
     $chipOff = $chip . ' border-gray-200 bg-white text-gray-700 hover:border-teal-300 hover:bg-teal-50';
     $chipOn = $chip . ' border-teal-600 bg-teal-600 text-white';
 
-    $pillSelect = 'shrink-0 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none';
-    $pillInput = 'rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none';
+    $pillSelect = 'min-h-11 shrink-0 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none';
+    $pillInput = 'min-h-11 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 outline-none';
 @endphp
 
 {{-- L'entete est desormais collante en permanence : cette barre, collante
@@ -115,13 +115,17 @@
                  marche. Chaque pastille est un lien, et un second clic la
                  retire. --}}
             @php
+                // Loi de Hick : trois raccourcis seulement avant les résultats.
+                // Les autres sont dans le panneau « Filtres » ($pastillesPanneau).
                 $pastillesRapides = [
                     ['cle' => 'listing_type', 'valeur' => 'don',              'label' => '🎁 Dons'],
                     ['cle' => 'payment',      'valeur' => 'cb',               'label' => '🔒 Paiement sécurisé'],
+                    ['cle' => 'max_price',    'valeur' => '10',               'label' => '💶 Moins de 10 €'],
+                ];
+                $pastillesPanneau = [
                     ['cle' => 'listing_type', 'valeur' => 'negoce-prix',      'label' => '💬 Négociable'],
                     ['cle' => 'listing_type', 'valeur' => 'echange-produits', 'label' => '🔄 Échange'],
                     ['cle' => 'etat',         'valeur' => 'Neuf avec étiquette', 'label' => '✨ Neuf'],
-                    ['cle' => 'max_price',    'valeur' => '10',               'label' => '💶 Moins de 10 €'],
                     ['cle' => 'sort',         'valeur' => 'price_asc',        'label' => '↕️ Prix croissant'],
                     ['cle' => 'listing_type', 'valeur' => 'location-vetements', 'label' => '👗 Location'],
                     ['cle' => 'inter_iles',   'valeur' => '1',                'label' => '🌍 Inter-îles'],
@@ -163,7 +167,7 @@
             <div class="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-0.5 no-scrollbar sm:-mx-6 sm:px-6 lg:hidden">
                 <button type="button" data-filtres-ouvrir
                         aria-expanded="false" aria-controls="panneau-filtres"
-                        class="inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition
+                        class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition
                                {{ $filtresActifs ? 'border-teal-600 bg-teal-600 text-white' : 'border-gray-200 bg-white text-gray-700' }}">
                     <span aria-hidden="true">⚙️</span> Filtres
                     @if($filtresActifs)
@@ -173,7 +177,7 @@
 
                 @if($filtresActifs)
                     <a href="{{ route('search', array_filter(['q' => request('q')])) }}" data-filtres-effacer
-                       class="inline-flex shrink-0 items-center gap-1 rounded-full border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-500">
+                       class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-500">
                         <span aria-hidden="true">✕</span> Effacer
                     </a>
                 @endif
@@ -184,7 +188,7 @@
                     @php $active = $pastilleActive($pastille['cle'], $pastille['valeur']); @endphp
                     <a href="{{ $pastilleUrl($pastille['cle'], $pastille['valeur']) }}"
                        @if($active) aria-current="true" @endif
-                       class="inline-flex shrink-0 items-center rounded-full border px-3.5 py-2 text-sm font-semibold transition
+                       class="inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-sm font-semibold transition
                               {{ $active ? 'border-teal-600 bg-teal-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-teal-300' }}">
                         {{ $pastille['label'] }}
                     </a>
@@ -291,10 +295,28 @@
                 <div class="mb-4 flex items-center justify-between lg:hidden">
                     <span class="text-base font-bold text-gray-900">Filtres</span>
                     <button type="button" data-filtres-fermer aria-label="Fermer les filtres"
-                            class="grid h-9 w-9 place-items-center rounded-full text-gray-400 transition hover:bg-gray-100">✕</button>
+                            class="grid h-11 w-11 place-items-center rounded-full text-gray-400 transition hover:bg-gray-100">✕</button>
                 </div>
 
                 <div class="space-y-3">
+            {{-- Raccourcis déplacés de la barre du haut : un toucher les applique
+                 (ou les retire), comme avant. Sur grand écran, les listes
+                 ci-dessous font le même travail. --}}
+            <div class="lg:hidden">
+                <p class="mb-2 text-xs font-bold uppercase tracking-wide text-gray-400">Raccourcis</p>
+                <div class="flex flex-wrap gap-2">
+                    @foreach($pastillesPanneau as $pastille)
+                        @php $active = $pastilleActive($pastille['cle'], $pastille['valeur']); @endphp
+                        <a href="{{ $pastilleUrl($pastille['cle'], $pastille['valeur']) }}" data-raccourci-filtre
+                           @if($active) aria-current="true" @endif
+                           class="inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-sm font-semibold transition
+                                  {{ $active ? 'border-teal-600 bg-teal-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-teal-300' }}">
+                            {{ $pastille['label'] }}
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+
             {{-- Filtres principaux --}}
             <div class="flex flex-wrap gap-2">
                 <select name="category" id="category_level1_select" class="{{ $pillSelect }}">
@@ -329,7 +351,7 @@
                     <option value="oldest" @selected(request('sort') === 'oldest')>Plus anciens</option>
                 </select>
 
-                <label class="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800">
+                <label class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-800">
                     <input type="checkbox" name="inter_iles" value="1" @checked(request()->boolean('inter_iles')) class="rounded text-emerald-600 focus:ring-emerald-500">
                     🌍 Inter-îles
                 </label>
@@ -345,7 +367,7 @@
                     'exchange' => '🔄 Échange',
                     'don' => '🎁 Don',
                 ] as $pKey => $pLabel)
-                    <label class="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition
+                    <label class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition
                                   {{ in_array($pKey, $selPayments, true) ? 'border-teal-600 bg-teal-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-teal-300' }}">
                         <input type="checkbox" name="payment[]" value="{{ $pKey }}" @checked(in_array($pKey, $selPayments, true)) class="hidden">
                         {{ $pLabel }}
@@ -391,23 +413,47 @@
                 // On aplatit les paramètres (certains sont des tableaux, ex. payment[])
                 // pour ne jamais passer un tableau à une fonction attendant une chaîne.
                 $paymentLabels = ['cb' => 'Carte sécurisée', 'cash' => 'Espèces / main propre', 'exchange' => 'Échange', 'don' => 'Don'];
+                // Chaque filtre actif est une pastille qui se retire d'un toucher.
+                $sortLabels = ['price_asc' => 'Prix croissant', 'price_desc' => 'Prix décroissant', 'oldest' => 'Plus anciens'];
+                $sansFiltre = function (string $key, string $v): string {
+                    $params = request()->query();
+                    unset($params['page']);
+                    if (is_array($params[$key] ?? null)) {
+                        $params[$key] = array_values(array_diff($params[$key], [$v]));
+                        if (empty($params[$key])) { unset($params[$key]); }
+                    } else {
+                        unset($params[$key]);
+                    }
+                    // Retirer une catégorie retire aussi ses sous-niveaux.
+                    if ($key === 'category') { unset($params['category_level2'], $params['category_level3']); }
+                    if ($key === 'category_level2') { unset($params['category_level3']); }
+
+                    return route('search', $params);
+                };
                 $activeChips = [];
                 foreach (request()->query() as $key => $value) {
-                    if ($key === 'page') { continue; }
+                    if (in_array($key, ['page', 'q'], true)) { continue; }
                     foreach ((is_array($value) ? $value : [$value]) as $v) {
-                        if (! filled($v) || $v === '0') { continue; }
-                        if ($key === 'inter_iles') { $activeChips[] = 'Inter-îles'; }
-                        elseif ($key === 'payment') { $activeChips[] = $paymentLabels[$v] ?? $prettyCategory($v); }
-                        else { $activeChips[] = $prettyCategory($v); }
+                        if (! is_string($v) || ! filled($v) || $v === '0') { continue; }
+                        if ($key === 'inter_iles') { $label = 'Inter-îles'; }
+                        elseif ($key === 'payment') { $label = $paymentLabels[$v] ?? $prettyCategory($v); }
+                        elseif ($key === 'sort') { $label = $sortLabels[$v] ?? $prettyCategory($v); }
+                        elseif ($key === 'max_price') { $label = 'Max ' . $v . ' €'; }
+                        elseif ($key === 'min_price') { $label = 'Min ' . $v . ' €'; }
+                        else { $label = $prettyCategory($v); }
+                        $activeChips[] = ['label' => $label, 'url' => $sansFiltre($key, $v)];
                     }
                 }
             @endphp
             @if(! empty($activeChips))
-                <div class="flex flex-wrap items-center gap-2 pt-1 text-sm">
-                    @foreach($activeChips as $chip)
-                        <span class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-gray-700">{{ $chip }}</span>
+                <div class="flex flex-wrap items-center gap-2 pt-1 text-sm" data-filtres-actifs>
+                    @foreach($activeChips as $chipActif)
+                        <a href="{{ $chipActif['url'] }}" aria-label="Retirer le filtre {{ $chipActif['label'] }}"
+                           class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gray-100 pl-3.5 pr-3 font-medium text-gray-700 hover:bg-gray-200">
+                            {{ $chipActif['label'] }} <span aria-hidden="true" class="text-gray-400">✕</span>
+                        </a>
                     @endforeach
-                    <a href="{{ route('search') }}" class="font-semibold text-teal-700 hover:text-teal-900">Réinitialiser</a>
+                    <a href="{{ route('search', array_filter(['q' => request('q')])) }}" class="inline-flex min-h-11 items-center px-2 font-semibold text-teal-700 hover:text-teal-900">Réinitialiser</a>
                 </div>
             @endif
         </form>

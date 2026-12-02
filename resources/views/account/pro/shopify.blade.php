@@ -19,8 +19,8 @@
 @endphp
 <div class="mx-auto max-w-3xl space-y-6 px-4 py-8">
     <div>
-        <a href="{{ route('account.pro.ventes') }}" class="text-sm font-semibold text-teal-700">‹ Espace professionnel</a>
-        <h1 class="mt-1 text-2xl font-extrabold text-gray-900">🛍️ Shopify</h1>
+        <a href="{{ route('account.pro.ventes') }}" class="-ml-2 inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-semibold text-teal-700">‹ Espace professionnel</a>
+        <h1 class="text-2xl font-extrabold text-gray-900">🛍️ Shopify</h1>
         <p class="text-sm text-gray-500">Vos produits en stock deviennent des annonces Swap’Îles, et chaque vente ici crée la commande dans Shopify (stock à jour des deux côtés).</p>
     </div>
 
@@ -113,23 +113,9 @@
             <button type="submit" class="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 font-bold text-red-700 hover:bg-red-50">Déconnecter</button>
         </form>
     @else
-        {{-- Guide pas à pas --}}
         <section class="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm">
-            <h2 class="font-extrabold text-gray-900">Connecter votre boutique en 7 étapes</h2>
-            <p class="text-sm text-gray-500">Environ 5 minutes, depuis un ordinateur de préférence.</p>
-            <ol class="mt-4 space-y-3">
-                @foreach($etapes as $i => $etape)
-                    <li class="flex gap-3">
-                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white" aria-hidden="true">{{ $i + 1 }}</span>
-                        <p class="text-sm leading-relaxed text-gray-700 [&_code]:rounded [&_code]:bg-gray-100 [&_code]:px-1 [&_code]:text-[13px]">{!! $etape[0] !!}</p>
-                    </li>
-                @endforeach
-            </ol>
-            <p class="mt-4 rounded-2xl bg-gray-50 px-3 py-2 text-xs text-gray-600">🔒 Le secret est chiffré chez nous et n’est plus jamais affiché. L’app doit être créée depuis l’administration de <strong>cette</strong> boutique (même organisation Shopify). Vous pouvez couper l’accès à tout moment en désinstallant l’app « Swap’Îles » de votre boutique.</p>
-        </section>
-
-        <section class="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm">
-            <h2 class="font-extrabold text-gray-900">Votre boutique</h2>
+            <h2 class="font-extrabold text-gray-900">Connecter votre boutique</h2>
+            <p class="text-sm text-gray-500">Vous avez déjà le Client ID et le Client secret de l’app ? Collez-les ici. Sinon, suivez le guide juste en dessous.</p>
             <form method="POST" action="{{ route('account.pro.shopify.connecter') }}" class="mt-3 space-y-4">
                 @csrf
                 <div>
@@ -152,9 +138,31 @@
                            class="mt-1 block w-full rounded-xl border border-gray-300 px-3 py-3 text-base focus:border-teal-500 focus:ring-2 focus:ring-teal-500">
                     @error('client_secret')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
-                <button type="submit" data-swp-confirme="shopify-connecter" class="w-full rounded-2xl bg-teal-600 px-4 py-3 font-bold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Connecter</button>
+                <button type="submit" data-swp-confirme="shopify-connecter" class="min-h-[52px] w-full rounded-2xl bg-teal-600 px-4 py-3 font-bold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Connecter</button>
             </form>
         </section>
+
+        {{-- Guide pas à pas, replié : le formulaire (l'action) passe en premier. --}}
+        <details class="group rounded-3xl border border-gray-100 bg-white shadow-sm" @if($errors->any()) open @endif>
+            <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 p-5 [&::-webkit-details-marker]:hidden">
+                <span>
+                    <span class="block font-extrabold text-gray-900">Où trouver ces informations ? Le guide en 7 étapes</span>
+                    <span class="block text-sm text-gray-500">Environ 5 minutes, depuis un ordinateur de préférence.</span>
+                </span>
+                <span class="text-xl text-gray-400 group-open:rotate-90" aria-hidden="true">›</span>
+            </summary>
+            <div class="px-5 pb-5">
+            <ol class="space-y-3">
+                @foreach($etapes as $i => $etape)
+                    <li class="flex gap-3">
+                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-teal-600 text-sm font-bold text-white" aria-hidden="true">{{ $i + 1 }}</span>
+                        <p class="text-sm leading-relaxed text-gray-700 [&_code]:rounded [&_code]:bg-gray-100 [&_code]:px-1 [&_code]:text-[13px]">{!! $etape[0] !!}</p>
+                    </li>
+                @endforeach
+            </ol>
+            <p class="mt-4 rounded-2xl bg-gray-50 px-3 py-2 text-xs text-gray-600">🔒 Le secret est chiffré chez nous et n’est plus jamais affiché. L’app doit être créée depuis l’administration de <strong>cette</strong> boutique (même organisation Shopify). Vous pouvez couper l’accès à tout moment en désinstallant l’app « Swap’Îles » de votre boutique.</p>
+            </div>
+        </details>
     @endif
 </div>
 @endsection

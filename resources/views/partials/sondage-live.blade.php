@@ -9,16 +9,21 @@
     $aDemander = \App\Support\InteretLive::aDemander($membre);
     $peutDemander = \App\Support\InteretLive::peutDemander($membre);
     $ouvrirDemande = session('sondage_live_demande');
+    // La question n'est posée qu'à UN endroit : l'accueil. Sur Mon compte
+    // (compact), elle reste cachée, sauf si l'on y arrive par le lien de la
+    // notification du sondage (…/mon-compte#sondage-live) ; sinon Mon compte
+    // ne montre que la suite (demander à faire des lives, demande en cours).
+    $questionCachee = $compact && $aDemander && ! $ouvrirDemande;
 @endphp
 @if($membre && ($aDemander || $ouvrirDemande || ($compact && ($peutDemander || $membre->live_demande_statut === 'en_attente'))))
-    <div id="sondage-live" data-sondage-live class="scroll-mt-24 rounded-3xl border border-rose-100 bg-gradient-to-br from-rose-50 to-white p-5 shadow-sm">
+    <div id="sondage-live" data-sondage-live @if($questionCachee) hidden data-sondage-ancre @endif class="scroll-mt-24 rounded-3xl border border-rose-100 bg-gradient-to-br from-rose-50 to-white p-5 shadow-sm">
         @if($compact && ! $aDemander && ! $ouvrirDemande)
             @if($membre->live_demande_statut === 'en_attente')
                 <p class="text-sm font-semibold text-gray-800">🔴 Ta demande pour faire des lives est en cours d’examen. Tu seras prévenu(e) dès qu’elle est acceptée.</p>
             @else
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <p class="text-sm font-semibold text-gray-800">🔴 Envie de présenter tes articles en live ?</p>
-                    <button type="button" data-ouvrir-demande class="rounded-2xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700">Demander à faire des lives</button>
+                    <button type="button" data-ouvrir-demande class="min-h-11 rounded-2xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700">Demander à faire des lives</button>
                 </div>
             @endif
         @else
@@ -31,7 +36,7 @@
                     <button name="choix" value="regarder" class="rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left text-sm font-bold text-gray-900 hover:border-rose-400">👀 Oui, regarder et acheter</button>
                     <button name="choix" value="organiser" class="rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left text-sm font-bold text-gray-900 hover:border-rose-400">🎥 Oui, organiser mes lives</button>
                     <button name="choix" value="les_deux" class="rounded-2xl border border-rose-200 bg-white px-4 py-3 text-left text-sm font-bold text-gray-900 hover:border-rose-400">✨ Les deux</button>
-                    <button name="choix" value="non" class="text-left text-xs font-semibold text-gray-500 underline underline-offset-2 sm:col-span-3">Pas pour l’instant</button>
+                    <button name="choix" value="non" class="mt-1 min-h-11 rounded-2xl border border-gray-200 bg-white/70 px-4 text-sm font-semibold text-gray-600 hover:bg-white sm:col-span-3 sm:justify-self-start">Pas pour l’instant</button>
                 </form>
             </div>
         @endif
@@ -50,6 +55,15 @@
 
         <p data-etape="merci" class="hidden text-sm font-semibold text-gray-800"></p>
     </div>
+
+    @if($questionCachee)
+        <script>
+            (function () {
+                var carte = document.querySelector('[data-sondage-ancre]');
+                if (carte && location.hash === '#sondage-live') { carte.hidden = false; carte.scrollIntoView({ block: 'start' }); }
+            })();
+        </script>
+    @endif
 
     @once
         <script>

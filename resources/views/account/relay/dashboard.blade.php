@@ -3,7 +3,8 @@
 @section('title', 'Mon espace relais — Swap\'Îles')
 
 @section('content')
-<section class="bg-gray-50 min-h-screen py-10">
+@php $aRemettre = $toHandOver->count() + $toReturn->count(); @endphp
+<section class="bg-gray-50 min-h-screen py-10 {{ $charteAJour && $aRemettre ? 'pb-44 lg:pb-10' : '' }}">
     <div class="max-w-4xl mx-auto px-4">
 
         <h1 class="text-3xl font-extrabold text-gray-900">🏪 Mon espace relais</h1>
@@ -62,12 +63,35 @@
             </div>
         @endunless
 
+        {{-- Remise express : on tape le code que montre l'acheteur, le colis est
+             retrouvé tout seul (parmi « à remettre » et « à rendre »). En haut sur
+             ordinateur, fixé en bas de l'écran sur téléphone (au-dessus du menu). --}}
+        @if($charteAJour && $aRemettre)
+            <form method="POST" action="{{ route('account.relay.pickup.code') }}" data-retrait-express
+                  class="fixed inset-x-3 z-40 rounded-3xl border border-emerald-100 bg-white/95 p-3 shadow-[0_8px_30px_-6px_rgba(15,23,42,.35)] backdrop-blur lg:static lg:mt-6 lg:p-5 lg:shadow-sm"
+                  style="bottom:calc(84px + env(safe-area-inset-bottom))">
+                @csrf
+                <label for="code-retrait-express" class="block px-1 text-sm font-bold text-gray-900">📤 L’acheteur est là ? Saisis son code de retrait</label>
+                <div class="mt-2 flex gap-2">
+                    <input id="code-retrait-express" name="code_retrait" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                           value="{{ old('code_retrait') }}" placeholder="ABC234" aria-describedby="code-retrait-aide"
+                           class="h-[52px] min-w-0 flex-1 rounded-2xl border-2 px-4 text-center text-2xl font-extrabold uppercase tracking-[.3em] focus:border-emerald-500 focus:ring-emerald-500 {{ $errors->has('code_retrait') ? 'border-red-500' : 'border-gray-200' }}">
+                    <button data-swp-confirme="relais-remettre" class="h-[52px] shrink-0 rounded-2xl bg-emerald-600 px-5 text-base font-extrabold text-white hover:bg-emerald-700">Remettre</button>
+                </div>
+                @error('code_retrait')
+                    <p class="mt-2 px-1 text-sm font-semibold text-red-600" role="alert">{{ $message }}</p>
+                @else
+                    <p id="code-retrait-aide" class="mt-1.5 px-1 text-xs text-gray-500">{{ $aRemettre }} colis en attente · le bon colis est retrouvé automatiquement.</p>
+                @enderror
+            </form>
+        @endif
+
         {{-- Solde --}}
         <div class="mt-6 rounded-3xl border border-teal-100 bg-teal-50/50 p-6">
             <p class="text-sm font-semibold text-teal-700">Ton solde Swap'Îles</p>
             <p class="mt-1 text-4xl font-extrabold text-teal-800">{{ number_format($soldes['a_verser'], 2, ',', ' ') }} €</p>
             <p class="mt-1 text-sm text-teal-700">à verser · {{ number_format($soldes['verse'], 2, ',', ' ') }} € déjà versés · {{ $collectedCount }} colis remis · {{ number_format((float) config('pricing.relay_merchant_fee', 1), 0, ',', ' ') }} € par colis</p>
-            <p class="mt-2 text-xs text-teal-700/80">Virement au début de chaque mois dès {{ number_format((float) config('relais.versement_minimum', 10), 0, ',', ' ') }} € de solde. <a href="{{ route('relay.charte') }}" class="font-semibold underline">Charte des points relais</a></p>
+            <p class="mt-2 text-xs text-teal-700/80">Virement au début de chaque mois dès {{ number_format((float) config('relais.versement_minimum', 10), 0, ',', ' ') }} € de solde. <a href="{{ route('relay.charte') }}" class="inline-flex min-h-11 items-center font-semibold underline">Charte des points relais</a></p>
         </div>
 
         {{-- À réceptionner --}}
@@ -86,7 +110,7 @@
                             <form method="POST" action="{{ route('account.relay.deposit', $t) }}" class="shrink-0">
                                 @csrf
                                 @method('PATCH')
-                                <button data-swp-confirme="relais-recu" class="rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold px-4 py-2.5 text-sm">
+                                <button data-swp-confirme="relais-recu" class="min-h-12 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold px-4 text-sm">
                                     Colis reçu
                                 </button>
                             </form>
@@ -118,9 +142,9 @@
                                     <label for="code-{{ $t->id }}" class="block text-xs font-semibold text-gray-600">Code de retrait</label>
                                     <input id="code-{{ $t->id }}" name="pickup_code" required maxlength="12" autocomplete="off"
                                            placeholder="Ex : ABC234"
-                                           class="mt-1 w-36 rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-bold uppercase tracking-widest focus:border-teal-500 focus:ring-teal-500 @error('pickup_code') border-red-500 @enderror">
+                                           class="mt-1 h-12 w-36 rounded-xl border border-gray-300 px-3 text-sm font-bold uppercase tracking-widest focus:border-teal-500 focus:ring-teal-500 @error('pickup_code') border-red-500 @enderror">
                                 </div>
-                                <button data-swp-confirme="relais-remettre" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 text-sm">
+                                <button data-swp-confirme="relais-remettre" class="min-h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 text-sm">
                                     Remettre
                                 </button>
                             </form>
@@ -146,13 +170,18 @@
                                     <p class="font-bold text-gray-900">{{ $t->listing->title ?? 'Article' }}</p>
                                     <p class="text-sm text-gray-500">Vendeur : {{ $t->seller->name ?? '—' }}</p>
                                 </div>
-                                <div class="flex flex-wrap gap-2">
-                                    <form method="POST" action="{{ route('account.relay.return', $t) }}" class="shrink-0" onsubmit="return confirm('Confirmer que le vendeur a récupéré son colis ?')">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button class="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2.5 text-sm">Rendu au vendeur</button>
-                                    </form>
-                                </div>
+                                {{-- « Rendu au vendeur » rangé dans ⋯, loin de « Remettre » :
+                                     deux gestes opposés ne doivent pas se toucher. --}}
+                                <details class="account-menu relative shrink-0">
+                                    <summary class="grid h-12 w-12 cursor-pointer list-none place-items-center rounded-xl bg-gray-100 text-lg font-bold text-gray-700 hover:bg-gray-200 [&::-webkit-details-marker]:hidden" aria-label="Autres actions pour ce colis">⋯</summary>
+                                    <div class="absolute right-0 top-14 z-20 w-60 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
+                                        <form method="POST" action="{{ route('account.relay.return', $t) }}" onsubmit="return confirm('Confirmer que le vendeur a récupéré son colis ?')">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button class="flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-bold text-amber-800 hover:bg-amber-50">↩️ Rendu au vendeur</button>
+                                        </form>
+                                    </div>
+                                </details>
                             </div>
                             <form method="POST" action="{{ route('account.relay.pickup', $t) }}" class="mt-3 flex items-end gap-2">
                                 @csrf
@@ -160,9 +189,9 @@
                                 <div>
                                     <label for="code-r-{{ $t->id }}" class="block text-xs font-semibold text-gray-600">L’acheteur est venu ? Code de retrait</label>
                                     <input id="code-r-{{ $t->id }}" name="pickup_code" required maxlength="12" autocomplete="off" placeholder="Ex : ABC234"
-                                           class="mt-1 w-36 rounded-xl border border-gray-300 px-3 py-2 text-sm font-bold uppercase tracking-widest focus:border-teal-500 focus:ring-teal-500">
+                                           class="mt-1 h-12 w-36 rounded-xl border border-gray-300 px-3 text-sm font-bold uppercase tracking-widest focus:border-teal-500 focus:ring-teal-500">
                                 </div>
-                                <button data-swp-confirme="relais-remettre" class="rounded-xl border border-emerald-600 text-emerald-700 font-bold px-4 py-2 text-sm">Remettre</button>
+                                <button data-swp-confirme="relais-remettre" class="min-h-12 rounded-xl border-2 border-emerald-600 text-emerald-700 font-bold px-4 text-sm">Remettre</button>
                             </form>
                         </div>
                     @endforeach
@@ -197,7 +226,7 @@
                                 <p class="font-semibold text-gray-900">{{ ucfirst($r['mois']->locale('fr')->translatedFormat('F Y')) }}@if($points->count() > 1) · {{ $r['point']->name }}@endif</p>
                                 <p class="text-gray-500">{{ $r['colis'] }} colis · {{ number_format($r['total'], 2, ',', ' ') }} € · {{ $r['versement']?->verse_at ? 'versé le ' . $r['versement']->verse_at->format('d/m/Y') . ((float) $r['versement']->retenue > 0 ? ' · retenue ' . number_format((float) $r['versement']->retenue, 2, ',', ' ') . ' €' : '') : 'à verser' }}</p>
                             </div>
-                            <a href="{{ route('account.relay.releve', [$r['point'], $r['mois']->format('Y-m')]) }}" data-apercu-appli="{{ route('account.relay.releve', [$r['point'], $r['mois']->format('Y-m'), 'vue' => 'apercu']) }}" data-turbo="false" class="shrink-0 rounded-xl border border-gray-200 px-3 py-2 font-semibold text-teal-700 hover:border-teal-400">Télécharger (PDF)</a>
+                            <a href="{{ route('account.relay.releve', [$r['point'], $r['mois']->format('Y-m')]) }}" data-apercu-appli="{{ route('account.relay.releve', [$r['point'], $r['mois']->format('Y-m'), 'vue' => 'apercu']) }}" data-turbo="false" class="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-gray-200 px-3 font-semibold text-teal-700 hover:border-teal-400">Télécharger (PDF)</a>
                         </div>
                     @endforeach
                 </div>

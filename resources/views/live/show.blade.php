@@ -126,9 +126,12 @@
                         @endauth
                     @endif
                 @elseif($estVendeur)
+                    {{-- Au-dessus du fil du chat (z-30) : rien ne doit recouvrir « Activer ma caméra ». --}}
+                    <div data-attente-camera class="relative z-30">
                     <p class="text-6xl">📹</p>
                     <p class="mt-4 text-xl font-extrabold">Vos spectateurs vous attendent</p>
-                    <button type="button" data-camera class="mt-6 rounded-full bg-red-600 px-8 py-4 text-base font-extrabold text-white shadow-lg shadow-red-900/40 active:scale-95">Activer ma caméra</button>
+                    <button type="button" data-camera class="mt-6 min-h-14 rounded-full bg-red-600 px-8 py-4 text-base font-extrabold text-white shadow-lg shadow-red-900/40 active:scale-95">Activer ma caméra</button>
+                    </div>
                 @else
                     <span class="mx-auto block h-12 w-12 animate-spin rounded-full border-4 border-white/20 border-t-white" data-video-roue></span>
                     <p class="mt-4 text-base font-bold drop-shadow" data-video-message>Connexion au direct…</p>
@@ -150,7 +153,7 @@
                     {{ $live->enDirect() ? 'LIVE' : ($replay ? '▶ REPLAY' : \App\Models\LiveSession::STATUTS[$live->statut]) }}
                 </span>
                 <span class="shrink-0 rounded-md bg-black/40 px-2 py-1 text-[11px] font-bold">👁 <span data-spectateurs>{{ $etatInitial['spectateurs'] }}</span></span>
-                <a href="{{ route('live.index') }}" data-quitter-live class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black/40 text-lg font-bold" aria-label="Quitter le live">✕</a>
+                <a href="{{ route('live.index') }}" data-quitter-live class="-my-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-black/40 text-lg font-bold" aria-label="Quitter le live">✕</a>
             </div>
 
             @unless(config('live.ouvert_a_tous'))
@@ -162,7 +165,7 @@
             @if($estVendeur && $live->enDirect())
                 <div class="mt-2 flex items-center gap-2">
                     <form method="POST" action="{{ route('live.terminer', $live) }}" data-confirmer="Terminer le live pour tout le monde ?" data-confirmer-oui="Terminer le live">@csrf
-                        <button class="rounded-full bg-black/50 px-3 py-1.5 text-xs font-bold ring-1 ring-white/40">⏹ Terminer le live</button>
+                        <button class="inline-flex min-h-[44px] items-center rounded-full bg-black/50 px-4 text-sm font-bold ring-1 ring-white/40">⏹ Terminer le live</button>
                     </form>
                     <span data-rec class="{{ $live->enregistrement_id ? '' : 'hidden' }} rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-extrabold text-red-400">⏺ Enregistré</span>
                 </div>
@@ -228,7 +231,7 @@
 
         {{-- Bas : chat, article mis en avant, saisie --}}
         <div class="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 pt-16" style="padding-bottom:max(12px, env(safe-area-inset-bottom))">
-            <div data-chat class="mb-2 max-h-[30vh] w-[78%] space-y-1.5 overflow-y-auto overscroll-contain pt-10 text-sm" aria-live="polite"></div>
+            <div data-chat class="{{ $estVendeur && $live->enDirect() ? 'hidden' : '' }} mb-2 max-h-[30vh] w-[78%] space-y-1.5 overflow-y-auto overscroll-contain pt-10 text-sm" aria-live="polite"></div>
 
             @if($replay)
                 <div data-replay-epingle class="mb-2 mr-16 hidden rounded-2xl bg-white p-2 text-gray-900 shadow-xl">
@@ -250,7 +253,7 @@
             @endif
 
             @if(! $termine && $encheresOk && ($remiseResume || $estVendeur))
-                <button type="button" data-ouvrir-remise class="mb-2 flex max-w-[calc(100%-4rem)] items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-left text-xs font-bold text-white backdrop-blur">
+                <button type="button" data-ouvrir-remise class="mb-2 flex min-h-11 max-w-[calc(100%-4rem)] items-center gap-1.5 rounded-full bg-black/45 px-3 py-2.5 text-left text-xs font-bold text-white backdrop-blur">
                     <span class="truncate" data-remise-pill>{{ $remiseResume ?: '⚙️ Régler la remise des articles' }}</span><span aria-hidden="true">›</span>
                 </button>
             @endif
@@ -266,7 +269,7 @@
                     @unless($estVendeur)
                         <form method="POST" data-acheter-form action="{{ $etatInitial['epingle'] ? route('live.acheter', [$live, $etatInitial['epingle']['id']]) : '#' }}">
                             @csrf
-                            <button data-acheter class="rounded-xl bg-teal-600 px-3.5 py-3 text-sm font-extrabold text-white active:scale-95 disabled:bg-gray-300 disabled:text-gray-600">Acheter</button>
+                            <button data-acheter class="h-12 min-w-[120px] rounded-xl bg-teal-600 px-3.5 text-sm font-extrabold text-white active:scale-95 disabled:bg-gray-300 disabled:text-gray-600">Acheter</button>
                         </form>
                     @endunless
                 </div>
@@ -320,7 +323,7 @@
                     <button type="button" data-ench-offre class="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-teal-400 px-4 text-base font-black text-teal-950 shadow-lg shadow-teal-900/40 active:scale-[.97] disabled:bg-white/25 disabled:text-white disabled:shadow-none">
                         <span data-ench-offre-texte>Enchérir</span><span aria-hidden="true" class="tracking-[-3px]">››</span>
                     </button>
-                    <button type="button" data-ench-perso class="shrink-0 rounded-full border-2 border-white/60 bg-black/25 px-4 text-sm font-extrabold active:scale-95">Mon offre</button>
+                    <button type="button" data-ench-perso class="min-h-[48px] shrink-0 rounded-full border-2 border-white/60 bg-black/25 px-4 text-sm font-extrabold active:scale-95">Mon offre</button>
                     <a data-ench-payer href="#" class="hidden min-h-[48px] flex-1 items-center justify-center rounded-full bg-teal-400 px-4 text-base font-black text-teal-950 shadow-lg">Payer</a>
                 </div>
                 @if($estVendeur)
@@ -563,6 +566,21 @@
         </div>
     </div>
 
+    @if($estVendeur)
+        {{-- Modération d'un message du chat : un seul bouton ⋯ par message, deux choix bien séparés. --}}
+        <div data-feuille-moderation class="fixed inset-0 z-[86] hidden" role="dialog" aria-modal="true" aria-label="Modérer le message">
+            <button type="button" data-fermer class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
+            <div class="swp-feuille-monte absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white p-4 text-gray-900" style="padding-bottom:max(16px, env(safe-area-inset-bottom))">
+                <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300"></div>
+                <p class="truncate px-1 text-sm text-gray-500">Message de <b data-moderation-auteur class="text-gray-900"></b></p>
+                <p data-moderation-texte class="mb-3 line-clamp-2 px-1 text-sm font-semibold"></p>
+                <button type="button" data-moderation-masquer class="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-base font-bold hover:bg-gray-50">🙈 Masquer ce message</button>
+                <button type="button" data-moderation-exclure class="mt-1 flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-base font-bold text-red-600 hover:bg-red-50">🚫 Exclure ce membre du live</button>
+                <button type="button" data-fermer class="mt-2 min-h-12 w-full rounded-full bg-gray-100 text-sm font-bold">Annuler</button>
+            </div>
+        </div>
+    @endif
+
     {{-- Articles du live (panneau du bas) --}}
     <div data-feuille class="fixed inset-0 z-[70] hidden" role="dialog" aria-modal="true" aria-label="Articles du live">
         <button type="button" data-fermer-articles class="absolute inset-0 bg-black/50" aria-label="Fermer"></button>
@@ -570,7 +588,7 @@
             <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300"></div>
             <div class="mb-3 flex items-center justify-between">
                 <p class="text-base font-extrabold">🛍️ Articles du live</p>
-                <button type="button" data-fermer-articles class="grid h-9 w-9 place-items-center rounded-full bg-gray-100 font-bold" aria-label="Fermer">✕</button>
+                <button type="button" data-fermer-articles class="grid h-11 w-11 place-items-center rounded-full bg-gray-100 font-bold" aria-label="Fermer">✕</button>
             </div>
             @if($estVendeur)
                 <p class="mb-2 rounded-xl bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-900">Vos articles sont <b>masqués</b> au départ. Dévoilez-les au fil du live 👁, ou mettez-en un <b>en avant</b> 📌 pour l’afficher en grand à l’écran.</p>
@@ -584,23 +602,23 @@
                                 <p class="text-sm font-extrabold">{{ \App\Support\TableauDeBord::euros((float) $a->price) }}</p>
                             </div>
                             <button type="button" data-visibilite="{{ route('live.visibilite', [$live, $a], false) }}" data-visible="{{ $visible ? '1' : '0' }}" data-listing="{{ $a->id }}"
-                                    class="shrink-0 rounded-xl border px-2.5 py-2 text-xs font-extrabold data-[visible=0]:border-gray-300 data-[visible=0]:text-gray-500 data-[visible=1]:border-teal-600 data-[visible=1]:bg-teal-50 data-[visible=1]:text-teal-800">
+                                    class="min-h-11 shrink-0 rounded-xl border px-3 text-xs font-extrabold data-[visible=0]:border-gray-300 data-[visible=0]:text-gray-500 data-[visible=1]:border-teal-600 data-[visible=1]:bg-teal-50 data-[visible=1]:text-teal-800">
                                 <span class="in-data-[visible=1]:hidden">🙈 Masqué</span><span class="hidden in-data-[visible=1]:inline">👁 Visible</span>
                             </button>
                             @unless($vendu || $termine)
                                 <button type="button" data-epingler="{{ route('live.epingler', $live, false) }}" data-listing="{{ $a->id }}"
                                         @if($live->article_epingle_id === $a->id) data-actif="1" @endif
-                                        class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-teal-600 text-base data-[actif=1]:bg-teal-600" aria-label="Mettre en avant à l’écran">📌</button>
+                                        class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border-2 border-teal-600 text-base data-[actif=1]:bg-teal-600" aria-label="Mettre en avant à l’écran">📌</button>
                             @endunless
                             @if($encheresOk && ! $vendu && ! $termine)
                                     {{-- Mode de vente de l'article : un interrupteur clair, et « Lancer » à côté. --}}
                                     <div class="flex basis-full items-center gap-2 pl-[4.25rem]">
                                         <button type="button" data-mode="{{ route('live.enchere.mode', [$live, $a], false) }}" data-valeur="{{ $a->pivot->mode ?? 'fixe' }}" data-listing="{{ $a->id }}" data-titre="{{ $a->title }}" data-prix="{{ (float) $a->price }}"
-                                                class="group grid grid-cols-2 rounded-full bg-gray-100 p-0.5 text-xs font-extrabold" aria-label="Prix fixe ou enchère (toucher pour changer)">
-                                            <span class="rounded-full px-3.5 py-1.5 text-gray-500 group-data-[valeur=fixe]:bg-white group-data-[valeur=fixe]:text-gray-900 group-data-[valeur=fixe]:shadow">💶 Fixe</span>
-                                            <span class="rounded-full px-3.5 py-1.5 text-gray-500 group-data-[valeur=enchere]:bg-amber-500 group-data-[valeur=enchere]:text-white group-data-[valeur=enchere]:shadow">🔨 Enchère</span>
+                                                class="group grid min-h-11 grid-cols-2 rounded-full bg-gray-100 p-0.5 text-xs font-extrabold" aria-label="Prix fixe ou enchère (toucher pour changer)">
+                                            <span class="flex min-h-10 items-center rounded-full px-3.5 text-gray-500 group-data-[valeur=fixe]:bg-white group-data-[valeur=fixe]:text-gray-900 group-data-[valeur=fixe]:shadow">💶 Fixe</span>
+                                            <span class="flex min-h-10 items-center rounded-full px-3.5 text-gray-500 group-data-[valeur=enchere]:bg-amber-500 group-data-[valeur=enchere]:text-white group-data-[valeur=enchere]:shadow">🔨 Enchère</span>
                                         </button>
-                                        <button type="button" data-lancer-ligne="{{ $a->id }}" class="{{ ($a->pivot->mode ?? 'fixe') === 'enchere' ? '' : 'hidden' }} rounded-full bg-red-600 px-4 py-1.5 text-xs font-extrabold text-white active:scale-95">Lancer ▶</button>
+                                        <button type="button" data-lancer-ligne="{{ $a->id }}" class="{{ ($a->pivot->mode ?? 'fixe') === 'enchere' ? '' : 'hidden' }} min-h-11 rounded-full bg-red-600 px-4 text-xs font-extrabold text-white active:scale-95">Lancer ▶</button>
                                     </div>
                                 @endif
                         </li>
@@ -761,22 +779,42 @@
             corps.appendChild(nom); corps.appendChild(texte);
             ligne.appendChild(pp); ligne.appendChild(corps);
             if (vendeur && !m.vendeur) {
-                var outils = document.createElement('span');
-                outils.className = 'ml-2 whitespace-nowrap text-[11px]';
-                outils.innerHTML = '<button type="button" data-masquer class="text-white/60 underline">masquer</button> · <button type="button" data-exclure class="text-red-300 underline">exclure</button>';
-                outils.querySelector('[data-masquer]').onclick = function () { poster(location.pathname + '/messages/' + m.id + '/masquer').then(function () { ligne.remove(); }); };
-                outils.querySelector('[data-exclure]').onclick = function () {
-                    demander('Exclure ce membre du live ?', 'Exclure').then(function (ok) {
-                        if (ok) poster(location.pathname + '/messages/' + m.id + '/exclure').then(function () { ligne.remove(); });
-                    });
-                };
-                corps.appendChild(outils);
+                // Un seul bouton ⋯ (cible ≥ 44 px) qui ouvre « masquer / exclure ».
+                corps.classList.add('flex-1');
+                var outils = document.createElement('button');
+                outils.type = 'button';
+                outils.className = '-my-2 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg font-bold text-white/80 active:bg-white/15';
+                outils.setAttribute('aria-label', 'Modérer le message de ' + auteur);
+                outils.setAttribute('data-moderer', '');
+                outils.textContent = '⋯';
+                outils.onclick = function () { ouvrirModeration(m, ligne, auteur); };
+                ligne.appendChild(outils);
             }
         }
         var enBas = chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 40;
         chat.appendChild(ligne);
         while (chat.children.length > 80) chat.firstChild.remove();
         if (enBas) chat.scrollTop = chat.scrollHeight;
+    }
+
+    var feuilleModeration = racine.querySelector('[data-feuille-moderation]');
+    function fermerModeration() { if (feuilleModeration) feuilleModeration.classList.add('hidden'); }
+    if (feuilleModeration) feuilleModeration.querySelectorAll('[data-fermer]').forEach(function (b) { b.addEventListener('click', fermerModeration); });
+    function ouvrirModeration(m, ligne, auteur) {
+        if (!feuilleModeration) return;
+        feuilleModeration.querySelector('[data-moderation-auteur]').textContent = auteur;
+        feuilleModeration.querySelector('[data-moderation-texte]').textContent = m.texte || '';
+        feuilleModeration.querySelector('[data-moderation-masquer]').onclick = function () {
+            fermerModeration();
+            poster(location.pathname + '/messages/' + m.id + '/masquer').then(function () { ligne.remove(); });
+        };
+        feuilleModeration.querySelector('[data-moderation-exclure]').onclick = function () {
+            fermerModeration();
+            demander('Exclure ce membre du live ?', 'Exclure').then(function (ok) {
+                if (ok) poster(location.pathname + '/messages/' + m.id + '/exclure').then(function () { ligne.remove(); });
+            });
+        };
+        feuilleModeration.classList.remove('hidden');
     }
 
     var form = racine.querySelector('[data-chat-form]');
@@ -1670,6 +1708,10 @@
             });
             var outils = racine.querySelector('[data-outils-camera]');
             outils.classList.remove('hidden'); outils.classList.add('flex');
+            // Caméra allumée : l'écran d'attente disparaît, le fil du chat apparaît.
+            var attente = racine.querySelector('[data-attente-camera]');
+            if (attente) attente.classList.add('hidden');
+            racine.querySelector('[data-chat]').classList.remove('hidden');
             // La caméra tourne : on lance l'enregistrement du replay (si activé).
             if (racine.dataset.enregistrerUrl) {
                 fetch(racine.dataset.enregistrerUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content } })
@@ -1700,6 +1742,8 @@
         }).catch(function (e) {
             bouton.disabled = false;
             bouton.textContent = 'Réessayer';
+            // Sans caméra, le vendeur garde quand même la main sur son chat.
+            racine.querySelector('[data-chat]').classList.remove('hidden');
             alert((e && e.message && e.message !== 'chargement') ? e.message : 'Impossible d’activer la caméra. Autorisez la caméra et le micro pour ce site, puis réessayez.');
         });
     });

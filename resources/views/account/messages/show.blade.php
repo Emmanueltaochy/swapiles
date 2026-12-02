@@ -59,9 +59,9 @@
 
     {{-- En-tête --}}
     <header class="flex shrink-0 items-center gap-3 border-b border-gray-100 bg-white px-2 py-2" style="padding-top:max(8px, env(safe-area-inset-top))">
-        <a href="{{ route('account.messages.index') }}" class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-2xl text-gray-800 hover:bg-gray-100" aria-label="Retour aux messages">‹</a>
+        <a href="{{ route('account.messages.index') }}" class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-2xl text-gray-800 hover:bg-gray-100" aria-label="Retour aux messages">‹</a>
 
-        <a href="{{ $hasListing ? route('listings.show', $listing) : route('profiles.show', $user) }}" class="flex min-w-0 flex-1 items-center gap-3">
+        <a href="{{ $hasListing ? route('listings.show', $listing) : route('profiles.show', $user) }}" class="flex min-h-11 min-w-0 flex-1 items-center gap-3">
             @if($hasListing && $listing->images->first())
                 <img src="{{ \App\Support\Vignette::url($listing->images->first()->url) }}" alt="{{ $listing->title }}" class="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-gray-100">
             @else
@@ -74,8 +74,8 @@
         </a>
 
         <details class="account-menu relative shrink-0">
-            <summary class="grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full text-xl font-bold text-gray-700 hover:bg-gray-100 [&::-webkit-details-marker]:hidden" aria-label="Plus d’options">⋯</summary>
-            <div class="absolute right-0 top-11 z-20 w-56 space-y-1 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
+            <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full text-xl font-bold text-gray-700 hover:bg-gray-100 [&::-webkit-details-marker]:hidden" aria-label="Plus d’options">⋯</summary>
+            <div class="absolute right-0 top-12 z-20 w-56 space-y-1 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
                 @if($hasListing)
                     <a href="{{ route('listings.show', $listing) }}" class="block rounded-xl px-3 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">📦 Voir l’annonce</a>
                 @endif
@@ -94,7 +94,7 @@
     </header>
 
     @if($transactionChatBadge)
-        <a href="{{ route('account.transactions.show', $transactionChatBadge) }}" class="flex shrink-0 items-center gap-2 border-b border-teal-100 bg-teal-50 px-4 py-2 text-xs text-teal-900">
+        <a href="{{ route('account.transactions.show', $transactionChatBadge) }}" class="flex min-h-11 shrink-0 items-center gap-2 border-b border-teal-100 bg-teal-50 px-4 py-2 text-xs text-teal-900">
             <span aria-hidden="true">🛡️</span>
             <span class="min-w-0 flex-1 truncate"><strong>{{ $transactionStatusLabels[$transactionChatBadge->status] ?? $transactionChatBadge->status }}</strong> · {{ $shippingStatusLabels[$transactionChatBadge->shipping_status] ?? $transactionChatBadge->shipping_status }} · {{ number_format($transactionChatBadge->amount, 2, ',', ' ') }} €</span>
             <span class="shrink-0 font-bold">Voir ›</span>
@@ -191,7 +191,7 @@
                                 <div class="mt-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-emerald-900">
                                     <p class="text-sm font-semibold">✅ Offre acceptée</p>
                                     <a href="{{ route('checkout.show', ['listing' => $listing, 'offer' => $acceptedInlineOffer->id]) }}"
-                                       class="mt-3 inline-flex rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+                                       class="mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3.5 text-base font-bold text-white hover:bg-emerald-700">
                                         Acheter à {{ number_format($acceptedInlineOffer->amount, 0, ',', ' ') }} €
                                     </a>
                                 </div>
@@ -200,21 +200,21 @@
                             @if($inlineOffer)
                                 <div class="mt-3 rounded-2xl border border-teal-100 bg-white p-3 text-gray-900 shadow-sm">
                                     <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-teal-700">Répondre à cette offre</p>
-                                    <div class="flex flex-wrap gap-2">
-                                        <form method="POST" action="{{ route('offers.accept', $inlineOffer) }}" data-envoi-unique="Acceptation…">
-                                            @csrf
-                                            <button class="rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700">Accepter</button>
-                                        </form>
-                                        <form method="POST" action="{{ route('offers.refuse', $inlineOffer) }}" data-envoi-unique="Refus…">
-                                            @csrf
-                                            <button class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Refuser</button>
-                                        </form>
-                                    </div>
+                                    {{-- Fitts : l'action principale est grande et seule sur sa ligne ;
+                                         « Refuser » est un lien texte placé à part, loin d'« Accepter ». --}}
+                                    <form method="POST" action="{{ route('offers.accept', $inlineOffer) }}" data-envoi-unique="Acceptation…">
+                                        @csrf
+                                        <button class="flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-600 px-4 text-base font-bold text-white hover:bg-teal-700">Accepter {{ number_format($inlineOffer->amount, 0, ',', ' ') }} €</button>
+                                    </form>
                                     <form method="POST" action="{{ route('offers.counter', ['listing' => $listing, 'user' => $user]) }}" class="mt-2 flex gap-2" data-envoi-unique="Envoi…">
                                         @csrf
-                                        <input type="number" name="amount" min="1" required placeholder="Autre prix"
-                                               class="w-28 rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
-                                        <button class="rounded-lg bg-gray-900 px-3 py-2 text-xs font-semibold text-white hover:bg-black">Contre-offre</button>
+                                        <input type="number" name="amount" min="1" required placeholder="Autre prix" inputmode="numeric" aria-label="Montant de la contre-offre"
+                                               class="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-gray-200 px-3 text-base text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
+                                        <button class="min-h-11 shrink-0 rounded-xl border-2 border-gray-900 bg-white px-4 text-sm font-bold text-gray-900 hover:bg-gray-50">Contre-offre</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('offers.refuse', $inlineOffer) }}" class="mt-3 border-t border-gray-100 pt-1 text-center" data-envoi-unique="Refus…">
+                                        @csrf
+                                        <button class="min-h-11 px-4 text-sm font-semibold text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline">Refuser l’offre</button>
                                     </form>
                                 </div>
                             @endif
@@ -366,7 +366,7 @@
                      class="-mx-2 mb-2 flex gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     @foreach($reponsesRapides as $reponse)
                         <button type="button" data-reponse-rapide="{{ $reponse }}"
-                                class="min-h-10 shrink-0 whitespace-nowrap rounded-full border border-teal-600 bg-white px-4 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 active:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50">{{ $reponse }}</button>
+                                class="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-teal-600 bg-white px-4 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 active:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50">{{ $reponse }}</button>
                     @endforeach
                 </div>
             @endif

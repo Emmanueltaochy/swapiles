@@ -4,7 +4,7 @@
     @if($pret)
         <p class="text-lg font-black">✅ Tu es prêt pour les lives !</p>
         <p class="mt-1 text-sm">Ta carte <b>{{ $u->encheres_carte_libelle }}</b> est enregistrée : le jour J, tu achètes et tu enchéris d’un geste.</p>
-        <a href="{{ route('live.carte') }}" class="mt-3 inline-block text-sm font-extrabold text-emerald-800 underline">Gérer ma carte</a>
+        <a href="{{ route('live.carte') }}" class="mt-2 inline-flex min-h-11 items-center text-sm font-extrabold text-emerald-800 underline">Gérer ma carte</a>
     @else
         <p class="text-xl font-black leading-tight">🎟️ Prépare-toi : enregistre ta carte maintenant</p>
         <p class="mt-1 text-sm font-semibold text-amber-950/90">Pour acheter en un geste et enchérir pendant les lives, ta carte doit être enregistrée. Fais-le dès aujourd’hui pour ne rien rater le jour J : rien n’est débité, tu ne paies que ce que tu achètes ou gagnes.</p>

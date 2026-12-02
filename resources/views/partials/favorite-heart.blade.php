@@ -6,6 +6,10 @@
     de départ vient d'une liste chargée une seule fois par page, pas d'une
     requête par vignette.
 
+    Zone de toucher 44 × 44 px (le bouton) ; la pastille blanche visible
+    reste à ~36 px (pseudo-élément ::before), sans toucher au contenu du
+    bouton que resources/js/optimiste.js remplace (❤️ / 🤍).
+
     Paramètre : $listing
 --}}
 @auth
@@ -15,7 +19,7 @@
             data-favori="{{ $dejaFavori ? '1' : '0' }}"
             aria-pressed="{{ $dejaFavori ? 'true' : 'false' }}"
             aria-label="{{ $dejaFavori ? 'Retirer des favoris' : 'Ajouter aux favoris' }}"
-            class="absolute right-2 top-2 z-20 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-lg shadow transition">
+            class="absolute right-1 top-1 z-20 grid h-11 w-11 place-items-center rounded-full text-lg transition before:absolute before:inset-1 before:-z-10 before:rounded-full before:bg-white/90 before:shadow before:content-['']">
         {{ $dejaFavori ? '❤️' : '🤍' }}
     </button>
 @else
@@ -27,5 +31,5 @@
     <button type="button"
             data-favori-connexion="{{ route('login') }}"
             aria-label="Se connecter pour ajouter aux favoris"
-            class="absolute right-2 top-2 z-20 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-lg text-gray-500 shadow transition">♡</button>
+            class="absolute right-1 top-1 z-20 grid h-11 w-11 place-items-center rounded-full text-lg text-gray-500 transition before:absolute before:inset-1 before:-z-10 before:rounded-full before:bg-white/90 before:shadow before:content-['']">♡</button>
 @endauth

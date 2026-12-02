@@ -4,8 +4,8 @@
 
 @section('content')
 <section class="max-w-3xl mx-auto px-4 py-6 sm:py-10">
-    <a href="{{ route('live.index') }}" class="text-sm font-bold text-teal-700">← Lives</a>
-    <h1 class="mt-3 text-2xl font-extrabold text-gray-900">Créer un live</h1>
+    <a href="{{ route('live.index') }}" class="-ml-2 inline-flex min-h-11 items-center rounded-xl px-2 text-sm font-bold text-teal-700">← Lives</a>
+    <h1 class="mt-1 text-2xl font-extrabold text-gray-900">Créer un live</h1>
     <p class="mt-1 text-gray-600">Choisissez les articles que vous allez présenter. Ils restent <b>cachés</b> aux spectateurs : pendant le live, vous les dévoilez un par un (ou les mettez en avant à l’écran), et ils s’achètent en un clic.</p>
 
     <form method="POST" action="{{ route('live.store') }}" class="mt-6 space-y-5">
@@ -88,9 +88,9 @@
                             {{-- Mode « au choix » : prix fixe ou enchère, article par article. --}}
                             <div data-mode-article class="mt-1.5 hidden grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 text-[11px] font-extrabold">
                                 <label class="cursor-pointer"><input type="radio" name="modes[{{ $a->id }}]" value="fixe" class="peer sr-only" @checked(old('modes.' . $a->id, 'fixe') === 'fixe')>
-                                    <span class="block rounded-lg py-1.5 text-center text-gray-500 peer-checked:bg-white peer-checked:text-gray-900 peer-checked:shadow">💶 Fixe</span></label>
+                                    <span class="flex min-h-11 items-center justify-center rounded-lg text-center text-gray-500 peer-checked:bg-white peer-checked:text-gray-900 peer-checked:shadow">💶 Fixe</span></label>
                                 <label class="cursor-pointer"><input type="radio" name="modes[{{ $a->id }}]" value="enchere" class="peer sr-only" @checked(old('modes.' . $a->id) === 'enchere')>
-                                    <span class="block rounded-lg py-1.5 text-center text-gray-500 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:shadow">🔨 Enchère</span></label>
+                                    <span class="flex min-h-11 items-center justify-center rounded-lg text-center text-gray-500 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:shadow">🔨 Enchère</span></label>
                             </div>
                         @endif
                         </div>
@@ -103,7 +103,13 @@
             @include('live.partials.remise-reglages')
         @endif
 
-        <button class="w-full rounded-2xl bg-teal-700 px-6 py-4 font-extrabold text-white hover:bg-teal-800">Créer le live</button>
+        {{-- Barre collante sur mobile (au-dessus du menu du bas) : le bouton est
+             toujours à portée de pouce, avec le nombre d'articles choisis. --}}
+        <div data-barre-creer class="sticky z-30 -mx-1 flex items-center gap-3 rounded-2xl bg-white/95 p-2 pl-4 shadow-[0_8px_30px_-6px_rgba(15,23,42,.3)] ring-1 ring-black/5 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:ring-0"
+             style="bottom:calc(84px + env(safe-area-inset-bottom))">
+            <p class="min-w-0 flex-1 text-sm font-semibold leading-tight text-gray-700 lg:hidden" aria-live="polite"><b data-nb-articles-choisis class="text-gray-900">0</b> <span data-libelle-articles-choisis>article choisi</span></p>
+            <button class="h-[52px] shrink-0 rounded-2xl bg-teal-700 px-6 font-extrabold text-white hover:bg-teal-800 lg:w-full">Créer le live</button>
+        </div>
     </form>
 </section>
 
@@ -147,6 +153,15 @@
     }
     form.querySelectorAll('[name=mode_vente]').forEach(function (r) { r.addEventListener('change', maj); });
     maj();
+    // Compteur de la barre collante : articles cochés.
+    var nb = form.querySelector('[data-nb-articles-choisis]'), libelle = form.querySelector('[data-libelle-articles-choisis]');
+    function compter() {
+        var n = form.querySelectorAll('input[name="articles[]"]:checked').length;
+        if (nb) nb.textContent = n;
+        if (libelle) libelle.textContent = n > 1 ? 'articles choisis' : 'article choisi';
+    }
+    form.addEventListener('change', compter);
+    compter();
 })();
 </script>
 @endsection

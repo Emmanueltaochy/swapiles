@@ -229,6 +229,46 @@ class RelayDashboardController extends Controller
         return back()->with('status', 'Retrait confirmé. Le vendeur va être payé, et 1 € est crédité sur ton solde.');
     }
 
+    /**
+     * Remise par le seul code de retrait : le commerçant tape le code que
+     * l'acheteur lui montre, sans chercher le colis dans la liste. On retrouve
+     * le colis parmi ceux de SES points relais (déposé, ou délai de garde
+     * dépassé mais pas encore rendu), puis on applique exactement la remise
+     * habituelle (confirmPickup) : mêmes contrôles, mêmes effets.
+     */
+    public function retraitParCode(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless($user->managesAnyRelay(), 403);
+
+        $data = $request->validate([
+            'code_retrait' => ['required', 'string', 'max:12'],
+        ], [
+            'code_retrait.required' => 'Saisis le code de retrait présenté par l’acheteur.',
+            'code_retrait.max' => 'Ce code est trop long : un code de retrait compte 6 caractères.',
+        ]);
+
+        $code = strtoupper(preg_replace('/\s+/', '', $data['code_retrait']));
+
+        $transaction = $code === '' ? null : Transaction::query()
+            ->whereIn('relay_point_id', $user->managedRelayPoints()->pluck('id'))
+            ->where('delivery_method', 'relay')
+            ->whereIn('relay_status', ['deposited', 'expired'])
+            ->whereRaw('UPPER(relay_pickup_code) = ?', [$code])
+            ->latest('id')
+            ->first();
+
+        if (! $transaction) {
+            return back()->withInput()->withErrors([
+                'code_retrait' => 'Aucun colis à remettre avec le code ' . $code . '. Vérifie le code de l’acheteur.',
+            ]);
+        }
+
+        $request->merge(['pickup_code' => $code]);
+
+        return $this->confirmPickup($request, $transaction);
+    }
+
     /** Pas d'action sur un colis tant que la charte n'est pas acceptée. */
     private function charteRequise(Transaction $transaction)
     {

@@ -47,12 +47,12 @@
     {{-- Mois --}}
     <section class="rounded-3xl border border-gray-100 bg-white p-5 shadow-sm">
         <div class="flex items-center justify-between gap-2">
-            <a href="?mois={{ $moisPrecedent }}" class="grid h-9 w-9 place-items-center rounded-full bg-gray-100 text-gray-700" aria-label="Mois précédent">‹</a>
+            <a href="?mois={{ $moisPrecedent }}" class="grid h-11 w-11 place-items-center rounded-full bg-gray-100 text-xl text-gray-700" aria-label="Mois précédent">‹</a>
             <h2 class="font-extrabold text-gray-900">{{ ucfirst($mois->locale('fr')->translatedFormat('F Y')) }}</h2>
             @if($moisSuivant->lte(now()))
-                <a href="?mois={{ $moisSuivant->format('Y-m') }}" class="grid h-9 w-9 place-items-center rounded-full bg-gray-100 text-gray-700" aria-label="Mois suivant">›</a>
+                <a href="?mois={{ $moisSuivant->format('Y-m') }}" class="grid h-11 w-11 place-items-center rounded-full bg-gray-100 text-xl text-gray-700" aria-label="Mois suivant">›</a>
             @else
-                <span class="h-9 w-9"></span>
+                <span class="h-11 w-11"></span>
             @endif
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">

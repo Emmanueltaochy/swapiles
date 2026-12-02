@@ -254,3 +254,14 @@ html.swp-sans-flou :is(
 }
 /* Téléphone modeste : fond d'attente fixe, sans reflet animé. */
 html.swp-sans-flou img.swp-mi-attente { animation: none; background-image: none; }
+
+/* Barres d'action collantes en bas (Déposer, Créer un live, Espace relais) :
+   la pastille « Revenir au live » remonte au-dessus pour ne pas les couvrir. */
+@media (max-width: 1023px) {
+    body:has([data-barre-publier], [data-barre-creer]) [data-live-retour] {
+        bottom: calc(164px + env(safe-area-inset-bottom)) !important;
+    }
+    body:has([data-retrait-express]) [data-live-retour] {
+        bottom: calc(260px + env(safe-area-inset-bottom)) !important;
+    }
+}

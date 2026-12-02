@@ -80,11 +80,11 @@
                         <p class="mt-1 whitespace-pre-line break-words text-sm text-gray-700">{{ $user->bio }}</p>
                     @endif
 
-                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
-                        <label for="photo-profil" class="cursor-pointer text-teal-700 hover:text-teal-900" data-photo-texte>
+                    <div class="flex flex-wrap items-center gap-x-4 text-sm font-semibold">
+                        <label for="photo-profil" class="inline-flex min-h-11 cursor-pointer items-center text-teal-700 hover:text-teal-900" data-photo-texte>
                             {{ $user->avatar ? '📷 Modifier la photo' : '📷 Mettre une photo de profil' }}
                         </label>
-                        <button type="button" class="text-teal-700 hover:text-teal-900"
+                        <button type="button" class="inline-flex min-h-11 items-center text-teal-700 hover:text-teal-900"
                                 onclick="var f = document.getElementById('bio-form'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('textarea').focus();">
                             {{ $user->bio ? '✏️ Modifier la bio' : '✏️ Ajouter une bio' }}
                         </button>
@@ -111,42 +111,21 @@
                 @enderror
                 <div class="mt-2 flex items-center justify-between gap-3">
                     <span class="text-xs text-gray-400" data-bio-compteur>{{ mb_strlen((string) old('bio', $user->bio)) }} / {{ \App\Support\Bio::MAX }}</span>
-                    <button class="rounded-xl bg-teal-600 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700">Enregistrer</button>
+                    <button class="min-h-11 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700">Enregistrer</button>
                 </div>
             </form>
 
             <div class="grid grid-cols-2 gap-2 sm:flex sm:justify-start">
                 <a href="{{ route('profiles.show', $user) }}"
-                   class="inline-flex items-center justify-center gap-1.5 rounded-xl border-2 border-teal-600 bg-white px-4 py-2.5 text-sm font-bold text-teal-700 hover:bg-teal-50">
+                   class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 border-teal-600 bg-white px-4 text-sm font-bold text-teal-700 hover:bg-teal-50">
                     👤 Voir mon profil
                 </a>
                 <a href="{{ route('account.listings.create') }}"
-                   class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2">
+                   class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2">
                     <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg> Déposer une annonce
                 </a>
             </div>
         </header>
-
-        {{-- Incitation à compléter le profil (tant qu'il n'est pas à 100 %) --}}
-        @php $profilePct = $user->profileCompletion(); @endphp
-        @if($profilePct < 100)
-            <a href="{{ route('profiles.show', $user) }}"
-               class="block rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5 transition hover:border-amber-300 hover:bg-amber-50">
-                <div class="flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-base font-extrabold text-gray-900">🏆 Complétez votre profil ({{ $profilePct }}%)</p>
-                        <p class="mt-0.5 text-sm text-gray-600">
-                            Finalisez votre profil pour débloquer le badge <strong>« Profil complet »</strong> et vendre plus vite.
-                            <span class="font-semibold text-amber-700">Voir ce qu'il reste à faire →</span>
-                        </p>
-                    </div>
-                    <span class="shrink-0 text-2xl font-black text-amber-600">{{ $profilePct }}%</span>
-                </div>
-                <div class="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-amber-100">
-                    <div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-500" style="width: {{ max(4, $profilePct) }}%;"></div>
-                </div>
-            </a>
-        @endif
 
         {{-- Confirmation d'e-mail (non bloquant) --}}
         @if(is_null($user->email_verified_at))
@@ -160,15 +139,12 @@
                 </div>
                 <form method="POST" action="{{ route('verification.send') }}" class="shrink-0">
                     @csrf
-                    <button class="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700">
+                    <button class="min-h-11 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700">
                         Renvoyer l'e-mail
                     </button>
                 </form>
             </div>
         @endif
-
-        {{-- Sondage live shopping / demande pour faire des lives --}}
-        @include('partials.sondage-live', ['compact' => true])
 
         {{-- 2. À traiter (uniquement s'il y a une action requise) --}}
         @if($todoCount > 0)
@@ -221,66 +197,7 @@
             </section>
         @endif
 
-        {{-- Parrainage : mis en avant, avec la récompense en clair. --}}
-        @if(\App\Support\ParrainageService::actifPour($user))
-            @php
-                $recompenseParrainage = (float) config('referral.reward_amount', 0);
-                $mesFilleuls = \App\Models\Parrainage::where('parrain_id', $user->id)->count();
-                $monCredit = \App\Support\Portefeuille::solde($user);
-            @endphp
-            <a href="{{ route('parrainage.index') }}"
-               class="relative block overflow-hidden rounded-2xl bg-gradient-to-br from-teal-700 via-teal-600 to-emerald-500 p-5 text-white shadow-lg shadow-teal-900/10 transition hover:shadow-xl sm:p-6">
-                <span class="pointer-events-none absolute -right-6 -top-8 text-[110px] leading-none opacity-15" aria-hidden="true">🎁</span>
-                <span class="relative block">
-                    <span class="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide">Parrainage</span>
-                    <span class="mt-2 block text-xl font-extrabold leading-tight sm:text-2xl">
-                        @if($recompenseParrainage > 0)
-                            Gagne {{ \App\Support\ParrainageService::montantCourt($recompenseParrainage) }} pour chaque ami invité 🌴
-                        @else
-                            Invite tes amis sur Swap’Îles 🌴
-                        @endif
-                    </span>
-                    <span class="mt-1.5 block text-sm text-white/90">
-                        Ton ami a sa <strong>protection acheteur offerte</strong> sur son 1er achat
-                        @if($recompenseParrainage > 0), et toi tu reçois <strong>{{ number_format($recompenseParrainage, 2, ',', ' ') }} € de crédit</strong> dès qu’il a reçu son article.@else.@endif
-                    </span>
-                    <span class="mt-4 flex flex-wrap items-center gap-3">
-                        <span class="rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-teal-800 shadow-sm">Inviter mes amis →</span>
-                        @if($mesFilleuls > 0 || $monCredit > 0)
-                            <span class="text-sm font-semibold text-white/90">
-                                💚 {{ $mesFilleuls }} ami{{ $mesFilleuls > 1 ? 's' : '' }} invité{{ $mesFilleuls > 1 ? 's' : '' }}@if($monCredit > 0) · {{ number_format($monCredit / 100, 2, ',', ' ') }} € de crédit @endif
-                            </span>
-                        @endif
-                    </span>
-                </span>
-            </a>
-        @endif
-
-        {{-- 3. Mon argent --}}
-        <section aria-labelledby="wallet-title" class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <div class="flex items-center justify-between gap-4">
-                <h2 id="wallet-title" class="font-semibold text-gray-900">💰 Mon argent</h2>
-                <a href="{{ route('account.wallet.index') }}" class="text-sm font-semibold text-teal-600 hover:text-teal-700">Détail →</a>
-            </div>
-            <div class="mt-4 grid grid-cols-2 gap-3">
-                <div class="rounded-xl bg-amber-50 p-4">
-                    <p class="text-2xl font-bold text-amber-900">{{ number_format($walletPending, 2, ',', ' ') }} €</p>
-                    <p class="mt-0.5 text-xs font-medium text-amber-700">⏳ En cours</p>
-                </div>
-                <div class="rounded-xl bg-emerald-50 p-4">
-                    <p class="text-2xl font-bold text-emerald-900">{{ number_format($walletAvailable, 2, ',', ' ') }} €</p>
-                    <p class="mt-0.5 text-xs font-medium text-emerald-700">✅ Disponible</p>
-                </div>
-            </div>
-            <p class="mt-3 text-xs text-gray-600">
-                💳 Uniquement tes <span class="font-semibold">ventes par carte (CB)</span>.
-                Tes ventes en <span class="font-semibold">espèces</span>, <span class="font-semibold">dons</span> et <span class="font-semibold">échanges</span> ne sont pas comptées ici —
-                retrouve-les dans <a href="{{ route('account.wallet.index') }}" class="font-semibold text-teal-600 hover:text-teal-700">« Toutes mes ventes »</a>.
-            </p>
-            <p class="mt-1 text-xs text-gray-400">Le vendeur reçoit 100 % du prix affiché (aucune commission).</p>
-        </section>
-
-        {{-- 4. Raccourcis --}}
+        {{-- 3. Raccourcis --}}
         <section aria-label="Raccourcis" class="grid grid-cols-3 sm:grid-cols-6 gap-3">
             @foreach($shortcuts as $item)
                 <a href="{{ route($item['route']) }}"
@@ -294,10 +211,7 @@
             @endforeach
         </section>
 
-        {{-- Vendre en lot : paiement en ligne à activer, remise à proposer… --}}
-        @include('partials.incitation-lot', ['vendeur' => $user])
-
-        {{-- 5. Mes annonces --}}
+        {{-- 4. Mes annonces --}}
         <section id="mes-annonces" class="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-5 border-b border-gray-100">
                 <div>
@@ -309,7 +223,7 @@
                     </p>
                 </div>
                 @if($toutesLesAnnonces ?? false)
-                    <a href="{{ route('account.dashboard') }}#mes-annonces" class="text-sm font-semibold text-teal-700 hover:text-teal-900">Réduire</a>
+                    <a href="{{ route('account.dashboard') }}#mes-annonces" class="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:text-teal-900">Réduire</a>
                 @endif
             </div>
 
@@ -318,7 +232,7 @@
                 <div class="flex gap-2 overflow-x-auto border-b border-gray-100 px-3 py-2.5 sm:px-4">
                     @foreach([null => 'Toutes · ' . $totalAnnonces, 'published' => 'En ligne · ' . $activeListingsCount, 'draft' => 'Brouillons · ' . $draftListingsCount, 'sold' => 'Vendues · ' . $soldListingsCount] as $etat => $libelle)
                         <a href="{{ route('account.dashboard', array_filter(['annonces' => 'toutes', 'etat' => $etat ?: null])) }}#mes-annonces"
-                           class="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold {{ ($filtreAnnonces ?? null) === ($etat ?: null) ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">{{ $libelle }}</a>
+                           class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-xs font-bold {{ ($filtreAnnonces ?? null) === ($etat ?: null) ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">{{ $libelle }}</a>
                     @endforeach
                 </div>
             @endif
@@ -368,32 +282,32 @@
 
                                 <div class="mt-2.5 flex items-center gap-1.5">
                                     <a href="{{ route('account.listings.edit', $listing) }}"
-                                       class="flex-1 rounded-lg bg-gray-100 px-2 py-2 text-center text-xs font-bold text-gray-800 hover:bg-gray-200">Modifier</a>
+                                       class="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-gray-100 px-2 text-center text-xs font-bold text-gray-800 hover:bg-gray-200">Modifier</a>
                                     {{-- « account-menu » : se referme au toucher ailleurs (layout). --}}
                                     <details class="account-menu relative">
-                                        <summary class="grid h-8 w-9 cursor-pointer list-none place-items-center rounded-lg bg-gray-100 text-sm font-bold text-gray-700 hover:bg-gray-200 [&::-webkit-details-marker]:hidden" aria-label="Plus d’actions">•••</summary>
-                                        <div class="absolute bottom-10 right-0 z-20 w-40 overflow-hidden rounded-xl border border-gray-100 bg-white text-sm shadow-xl">
+                                        <summary class="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-lg bg-gray-100 text-sm font-bold text-gray-700 hover:bg-gray-200 [&::-webkit-details-marker]:hidden" aria-label="Plus d’actions">•••</summary>
+                                        <div class="absolute bottom-12 right-0 z-20 w-44 overflow-hidden rounded-xl border border-gray-100 bg-white text-sm shadow-xl">
                                             @if($listing->status === 'published')
                                                 {{-- Vendue : on passe par la fiche, qui demande à qui (sinon
                                                      impossible de distinguer une vente d'un simple retrait). --}}
                                                 @if((int) ($listing->favorited_by_count ?? 0) > 0)
-                                                    <a href="{{ route('listings.show', $listing) }}#offre-favoris" class="block px-3 py-2.5 font-semibold text-rose-700 hover:bg-rose-50">🎁 Offre aux {{ $listing->favorited_by_count }} fans</a>
+                                                    <a href="{{ route('listings.show', $listing) }}#offre-favoris" class="block px-3 py-3 font-semibold text-rose-700 hover:bg-rose-50">🎁 Offre aux {{ $listing->favorited_by_count }} fans</a>
                                                 @endif
-                                                <a href="{{ route('listings.show', $listing) }}#fin-annonce" class="block px-3 py-2.5 font-semibold text-green-700 hover:bg-green-50">✅ Vendue</a>
+                                                <a href="{{ route('listings.show', $listing) }}#fin-annonce" class="block px-3 py-3 font-semibold text-green-700 hover:bg-green-50">✅ Vendue</a>
                                                 <form method="POST" action="{{ route('account.listings.hide', $listing) }}">
                                                     @csrf @method('PATCH')
-                                                    <button class="block w-full px-3 py-2.5 text-left font-semibold text-orange-700 hover:bg-orange-50">🙈 Masquer</button>
+                                                    <button class="block w-full px-3 py-3 text-left font-semibold text-orange-700 hover:bg-orange-50">🙈 Masquer</button>
                                                 </form>
                                             @else
                                                 <form method="POST" action="{{ route('account.listings.publish', $listing) }}">
                                                     @csrf @method('PATCH')
-                                                    <button class="block w-full px-3 py-2.5 text-left font-semibold text-teal-700 hover:bg-teal-50">🚀 Publier</button>
+                                                    <button class="block w-full px-3 py-3 text-left font-semibold text-teal-700 hover:bg-teal-50">🚀 Publier</button>
                                                 </form>
                                             @endif
                                             <form method="POST" action="{{ route('account.listings.destroy', $listing) }}"
                                                   onsubmit="return confirm('Supprimer cette annonce ?');">
                                                 @csrf @method('DELETE')
-                                                <button class="block w-full border-t border-gray-100 px-3 py-2.5 text-left font-semibold text-red-700 hover:bg-red-50">🗑 Supprimer</button>
+                                                <button class="block w-full border-t border-gray-100 px-3 py-3 text-left font-semibold text-red-700 hover:bg-red-50">🗑 Supprimer</button>
                                             </form>
                                         </div>
                                     </details>
@@ -415,6 +329,99 @@
                 </a>
             @endif
         </section>
+
+        {{-- Profil à compléter : une seule ligne, qu'on peut masquer (le choix est
+             gardé dans ce navigateur). Avant, une grande carte passait avant tout. --}}
+        @php $profilePct = $user->profileCompletion(); @endphp
+        @if($profilePct < 100)
+            <div data-incitation-profil class="flex items-center rounded-2xl border border-amber-200 bg-amber-50/70">
+                <a href="{{ route('profiles.show', $user) }}" class="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 hover:bg-amber-50">
+                    <span class="text-xl" aria-hidden="true">🏆</span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-bold text-gray-900">Profil complété à {{ $profilePct }} % · <span class="text-amber-700">Compléter ›</span></span>
+                        <span class="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-amber-100"><span class="block h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-500" style="width: {{ max(4, $profilePct) }}%;"></span></span>
+                    </span>
+                </a>
+                <button type="button" data-masquer-incitation-profil class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg text-amber-700 hover:bg-amber-100" aria-label="Masquer ce rappel">✕</button>
+            </div>
+            <script>
+                (function () {
+                    var cle = 'swpIncitationProfilMasquee';
+                    var bloc = document.currentScript.previousElementSibling;
+                    try { if (localStorage.getItem(cle) === '1') { bloc.remove(); return; } } catch (e) {}
+                    bloc.querySelector('[data-masquer-incitation-profil]').addEventListener('click', function () {
+                        try { localStorage.setItem(cle, '1'); } catch (e) {}
+                        bloc.remove();
+                    });
+                })();
+            </script>
+        @endif
+
+        {{-- Sondage live shopping / demande pour faire des lives --}}
+        @include('partials.sondage-live', ['compact' => true])
+
+
+        {{-- Parrainage : mis en avant, avec la récompense en clair. --}}
+        @if(\App\Support\ParrainageService::actifPour($user))
+            @php
+                $recompenseParrainage = (float) config('referral.reward_amount', 0);
+                $mesFilleuls = \App\Models\Parrainage::where('parrain_id', $user->id)->count();
+                $monCredit = \App\Support\Portefeuille::solde($user);
+            @endphp
+            <a href="{{ route('parrainage.index') }}"
+               class="relative block overflow-hidden rounded-2xl bg-gradient-to-br from-teal-700 via-teal-600 to-emerald-500 p-5 text-white shadow-lg shadow-teal-900/10 transition hover:shadow-xl sm:p-6">
+                <span class="pointer-events-none absolute -right-6 -top-8 text-[110px] leading-none opacity-15" aria-hidden="true">🎁</span>
+                <span class="relative block">
+                    <span class="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide">Parrainage</span>
+                    <span class="mt-2 block text-xl font-extrabold leading-tight sm:text-2xl">
+                        @if($recompenseParrainage > 0)
+                            Gagne {{ \App\Support\ParrainageService::montantCourt($recompenseParrainage) }} pour chaque ami invité 🌴
+                        @else
+                            Invite tes amis sur Swap’Îles 🌴
+                        @endif
+                    </span>
+                    <span class="mt-1.5 block text-sm text-white/90">
+                        Ton ami a sa <strong>protection acheteur offerte</strong> sur son 1er achat
+                        @if($recompenseParrainage > 0), et toi tu reçois <strong>{{ number_format($recompenseParrainage, 2, ',', ' ') }} € de crédit</strong> dès qu’il a reçu son article.@else.@endif
+                    </span>
+                    <span class="mt-4 flex flex-wrap items-center gap-3">
+                        <span class="rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-teal-800 shadow-sm">Inviter mes amis →</span>
+                        @if($mesFilleuls > 0 || $monCredit > 0)
+                            <span class="text-sm font-semibold text-white/90">
+                                💚 {{ $mesFilleuls }} ami{{ $mesFilleuls > 1 ? 's' : '' }} invité{{ $mesFilleuls > 1 ? 's' : '' }}@if($monCredit > 0) · {{ number_format($monCredit / 100, 2, ',', ' ') }} € de crédit @endif
+                            </span>
+                        @endif
+                    </span>
+                </span>
+            </a>
+        @endif
+
+        {{-- 5. Mon argent --}}
+        <section aria-labelledby="wallet-title" class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-4">
+                <h2 id="wallet-title" class="font-semibold text-gray-900">💰 Mon argent</h2>
+                <a href="{{ route('account.wallet.index') }}" class="-mr-2 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-teal-600 hover:text-teal-700">Détail →</a>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3">
+                <div class="rounded-xl bg-amber-50 p-4">
+                    <p class="text-2xl font-bold text-amber-900">{{ number_format($walletPending, 2, ',', ' ') }} €</p>
+                    <p class="mt-0.5 text-xs font-medium text-amber-700">⏳ En cours</p>
+                </div>
+                <div class="rounded-xl bg-emerald-50 p-4">
+                    <p class="text-2xl font-bold text-emerald-900">{{ number_format($walletAvailable, 2, ',', ' ') }} €</p>
+                    <p class="mt-0.5 text-xs font-medium text-emerald-700">✅ Disponible</p>
+                </div>
+            </div>
+            <p class="mt-3 text-xs text-gray-600">
+                💳 Uniquement tes <span class="font-semibold">ventes par carte (CB)</span>.
+                Tes ventes en <span class="font-semibold">espèces</span>, <span class="font-semibold">dons</span> et <span class="font-semibold">échanges</span> ne sont pas comptées ici —
+                retrouve-les dans <a href="{{ route('account.wallet.index') }}" class="font-semibold text-teal-600 hover:text-teal-700">« Toutes mes ventes »</a>.
+            </p>
+            <p class="mt-1 text-xs text-gray-400">Le vendeur reçoit 100 % du prix affiché (aucune commission).</p>
+        </section>
+
+        {{-- Vendre en lot : paiement en ligne à activer, remise à proposer… --}}
+        @include('partials.incitation-lot', ['vendeur' => $user])
 
         {{-- 6. Le concept.
              Les points relais, le classement, le fonctionnement de la
@@ -499,7 +506,7 @@
 
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button class="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-500 transition hover:bg-gray-50 sm:w-auto">
+                <button class="min-h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-500 transition hover:bg-gray-50 sm:w-auto">
                     Se déconnecter
                 </button>
             </form>

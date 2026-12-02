@@ -28,7 +28,17 @@
     // Main propre présélectionnée par défaut (gratuite ; l'expédition coûte
     // souvent plus cher que l'article en intra-DOM).
     $defaultDelivery = old('delivery_method', $canHandDelivery ? 'hand_delivery' : ($proLivraison ? 'livraison_pro' : ($canColissimo ? 'colissimo' : '')));
+    // Barre du bas (mobile) : total estimé = article + protection (comme sur la
+    // fiche) + frais du mode de remise choisi. Le montant exact (port Colissimo,
+    // crédit) est calculé à l'étape suivante, comme avant.
+    $protectionEstimee = ($protectionOfferte ?? false) ? 0 : \App\Support\OrderPricing::fromEuros((float) $itemAmount)->protectionEuros();
+    $totalEstime = (float) $itemAmount + $protectionEstimee;
 @endphp
+
+{{-- Tunnel d'achat : la barre de paiement remplace la barre de navigation du bas. --}}
+@push('head')
+    <style>@media (max-width: 1023px) { [data-barre-bas] { display: none; } }</style>
+@endpush
 
 <section class="bg-gray-50 min-h-screen py-8 sm:py-10">
     <div class="max-w-5xl mx-auto px-4 sm:px-6">
@@ -100,7 +110,7 @@
                 <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm">
                     <h2 class="mb-4 font-semibold text-gray-900">Mode de remise</h2>
 
-                    <form method="POST" action="{{ route('checkout.start', $listing) }}" class="space-y-4">
+                    <form method="POST" action="{{ route('checkout.start', $listing) }}" class="space-y-4" id="form-commande" data-envoi-unique="Préparation du paiement…">
                         @csrf
                         @if($offer)
                             <input type="hidden" name="offer" value="{{ $offer->id }}">
@@ -109,7 +119,7 @@
                         <div class="space-y-3">
                             @if($canHandDelivery)
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 transition has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/40">
-                                    <input type="radio" name="delivery_method" value="hand_delivery" data-delivery
+                                    <input type="radio" name="delivery_method" value="hand_delivery" data-delivery data-frais="0"
                                            class="mt-1 text-teal-600 focus:ring-teal-500" @checked($defaultDelivery === 'hand_delivery')>
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-2">
@@ -131,7 +141,7 @@
                             @if($proLivraison)
                                 @php $prixLivPro = \App\Support\ComptePro::prixLivraison($vendeurPro); @endphp
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 transition has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/40">
-                                    <input type="radio" name="delivery_method" value="livraison_pro" data-delivery
+                                    <input type="radio" name="delivery_method" value="livraison_pro" data-delivery data-frais="{{ (float) $prixLivPro }}"
                                            class="mt-1 text-teal-600 focus:ring-teal-500" @checked($defaultDelivery === 'livraison_pro')>
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-2">
@@ -145,7 +155,7 @@
 
                             @if($canColissimo)
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 transition has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/40">
-                                    <input type="radio" name="delivery_method" value="colissimo" data-delivery
+                                    <input type="radio" name="delivery_method" value="colissimo" data-delivery data-frais=""
                                            class="mt-1 text-teal-600 focus:ring-teal-500" @checked($defaultDelivery === 'colissimo')>
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-2">
@@ -160,7 +170,7 @@
                             @if($relayPoints->isNotEmpty())
                                 @php $relayFee = (float) config('pricing.relay_fee', 3.00); @endphp
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 p-4 transition has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50/40">
-                                    <input type="radio" name="delivery_method" value="relay" data-delivery data-relay
+                                    <input type="radio" name="delivery_method" value="relay" data-delivery data-relay data-frais="{{ $relayFee }}"
                                            class="mt-1 text-teal-600 focus:ring-teal-500" @checked($defaultDelivery === 'relay')>
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center justify-between gap-2">
@@ -355,7 +365,8 @@
                             @include('partials.pro-mentions', ['pro' => $vendeurPro])
                         @endif
 
-                        <button class="w-full rounded-xl bg-teal-600 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2">
+                        {{-- Sur téléphone, c'est la barre du bas qui soumet ce formulaire. --}}
+                        <button type="submit" class="hidden w-full rounded-xl bg-teal-600 px-6 py-4 font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 lg:block">
                             Continuer vers le paiement
                         </button>
 
@@ -367,6 +378,23 @@
         </div>
     </div>
 </section>
+
+{{-- Barre du bas (mobile) : total + bouton sous le pouce. Le bouton soumet le
+     formulaire ci-dessus (attribut form=) : même envoi, même validation. --}}
+<div data-barre-paiement class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 px-3 pt-3 shadow-[0_-8px_24px_-12px_rgba(15,23,42,.25)] backdrop-blur-xl"
+     style="padding-bottom:calc(12px + env(safe-area-inset-bottom))">
+    <div class="mx-auto flex max-w-xl items-center gap-3">
+        <div class="min-w-0 shrink-0">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Total</p>
+            <p class="text-lg font-extrabold leading-tight text-gray-900"><span data-total-commande data-base="{{ $totalEstime }}">{{ number_format($totalEstime, 2, ',', ' ') }}</span> €</p>
+            <p class="text-[10px] leading-tight text-gray-500" data-total-detail>protection incluse</p>
+        </div>
+        <button type="submit" form="form-commande" data-cta-paiement
+                class="flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-2xl bg-teal-600 px-3 text-[15px] font-bold text-white shadow-lg shadow-teal-700/25 transition hover:bg-teal-700 active:scale-[.98]">
+            Continuer vers le paiement
+        </button>
+    </div>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -382,6 +410,25 @@ document.addEventListener('DOMContentLoaded', function () {
         value: {{ (float) $itemAmount }},
         items: [{ item_id: '{{ $listing->id }}', item_name: @json($listing->title), price: {{ (float) $itemAmount }} }]
     });
+
+    // Barre du bas : total estimé selon le mode de remise choisi.
+    const totalEl = document.querySelector('[data-total-commande]');
+    const detailEl = document.querySelector('[data-total-detail]');
+    const euros = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const majTotal = function () {
+        if (!totalEl) return;
+        const base = parseFloat(totalEl.dataset.base) || 0;
+        const selected = document.querySelector('[data-delivery]:checked');
+        const frais = selected ? selected.dataset.frais : '0';
+        if (frais === '' || frais === undefined) {
+            totalEl.textContent = euros(base);
+            if (detailEl) detailEl.textContent = '+ port Colissimo';
+            return;
+        }
+        totalEl.textContent = euros(base + (parseFloat(frais) || 0));
+        if (detailEl) detailEl.textContent = (parseFloat(frais) || 0) > 0 ? 'livraison et protection incluses' : 'protection incluse';
+    };
+    majTotal();
 
     if (radios.length) {
         const sync = function () {
@@ -403,7 +450,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
             }
         };
-        radios.forEach(r => r.addEventListener('change', function () { sync(); trackShipping(); }));
+        radios.forEach(r => r.addEventListener('change', function () { sync(); trackShipping(); majTotal(); }));
         sync();
     }
 

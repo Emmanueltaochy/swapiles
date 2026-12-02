@@ -12,6 +12,8 @@
  *   • dans l'application, les liens par réseau sont masqués : ils ne peuvent pas
  *     fonctionner, autant ne pas les proposer
  *   • partout, « Copier le lien » reste disponible
+ *   • version compacte ([data-share-compact], fiche annonce) : un seul bouton
+ *     « Partager » ; sans menu du téléphone, il déplie les boutons par réseau
  */
 (function () {
     'use strict';
@@ -85,6 +87,12 @@
     document.addEventListener('click', function (e) {
         var natif = e.target.closest('[data-share-native]');
         if (natif) {
+            // Version compacte (fiche annonce) : le bouton « Partager » est le
+            // titre d'un <details>. Sans menu de partage du téléphone, on laisse
+            // le <details> se déplier sur les boutons par réseau.
+            if (natif.tagName === 'SUMMARY' && !partageNatifDispo()) {
+                return;
+            }
             e.preventDefault();
             var url = natif.getAttribute('data-share-url');
             var texte = natif.getAttribute('data-share-text') || '';

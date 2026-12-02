@@ -8,6 +8,10 @@
 @section('meta_description', \Illuminate\Support\Str::limit($seoDesc, 155))
 @section('og_type', 'product')
 @if($listing->images->first())
+    {{-- Photo principale demandée en priorité, avant même la lecture du corps de page. --}}
+    @push('head')
+        <link rel="preload" as="image" href="{{ $listing->images->sortBy('order')->first()->url }}" fetchpriority="high">
+    @endpush
     @section('og_image', \Illuminate\Support\Str::startsWith($listing->images->first()->url, 'http') ? $listing->images->first()->url : url($listing->images->first()->url))
 @endif
 
@@ -141,12 +145,13 @@
 
 {{-- Barre de navigation --}}
 <section class="bg-white border-b border-gray-100">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+    {{-- Cibles d'au moins 44 px de haut (doigt), sans grossir la bande. --}}
+    <div class="max-w-6xl mx-auto px-2 sm:px-4 lg:px-6 py-0.5 flex items-center justify-between gap-3">
         <a href="{{ url()->previous() }}"
            onclick="if (window.history.length > 1) { event.preventDefault(); window.history.back(); }"
-           class="text-sm font-semibold text-gray-500 hover:text-teal-700">← Retour</a>
+           class="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-gray-500 hover:text-teal-700">← Retour</a>
         @if($listing->territoire)
-            <a href="{{ route('search', ['territoire' => $listing->territoire]) }}" class="text-sm font-semibold text-teal-700 hover:text-teal-900">
+            <a href="{{ route('search', ['territoire' => $listing->territoire]) }}" class="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-teal-700 hover:text-teal-900">
                 Annonces à {{ $listing->territoire }} →
             </a>
         @endif
@@ -193,11 +198,18 @@
                         {{-- Carrousel : la photo suit le doigt (défilement natif aimanté).
                              Toucher : plein écran. Double toucher : favori ❤️ (public/js/fiche-photos.js).
                              touch-action pan-x pan-y : défilement horizontal ET vertical natifs, sans zoom de la page. --}}
-                        <div data-carrousel class="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-white select-none"
+                        {{-- Photo instantanée : la vignette 480 px (déjà chargée par la carte
+                             de la liste) est peinte en fond de chaque photo, puis l'originale
+                             se dessine par-dessus. data-sans-revele : le fondu global des
+                             photos (micro-interactions.js) ne doit pas masquer l'image pendant
+                             son téléchargement. La visionneuse garde les originales. --}}
+                        <div data-carrousel data-sans-revele class="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-white select-none"
                              style="touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent">
                             @foreach($images->values() as $i => $image)
-                                <img @if($i === 0) id="main-listing-image" loading="eager" fetchpriority="high" @else loading="lazy" @endif decoding="async"
+                                @php $vignetteFond = \App\Support\Vignette::url($image->url); @endphp
+                                <img @if($i === 0) id="main-listing-image" loading="eager" fetchpriority="high" @else loading="lazy" @endif decoding="{{ $i === 0 ? 'sync' : 'async' }}"
                                      src="{{ $image->url }}" data-gallery-main data-index="{{ $i }}"
+                                     @if($vignetteFond && $vignetteFond !== $image->url) style="background:url('{{ $vignetteFond }}') center / contain no-repeat" @endif
                                      alt="{{ $listing->title }}{{ $listing->marque ? ' — ' . $listing->marque : '' }}{{ $listing->territoire ? ' — ' . $listing->territoire : '' }}{{ $i > 0 ? ' — photo ' . ($i + 1) : '' }}"
                                      class="aspect-[4/5] w-full shrink-0 snap-center snap-always object-contain cursor-zoom-in sm:aspect-square lg:max-h-[720px]">
                             @endforeach
@@ -387,8 +399,44 @@
                             $showInterest = $isCrossIsland && ! $isShippable && ! $isSold;
                             $alreadyInterested = $showInterest && \App\Models\ListingInterest::where('listing_id', $listing->id)
                                 ->where('buyer_id', auth()->id())->exists();
+
+                            // Hiérarchie des actions (lois de Fitts et de Hick) : une action
+                            // principale, « Faire une offre » et « Message » en second, le
+                            // reste derrière « Plus d'options ». Si l'une d'elles est la SEULE
+                            // façon d'obtenir l'article (don, échange pur), elle devient principale.
+                            $estAcheteur = auth()->check() && auth()->id() !== $listing->user_id;
+                            $enVacances = $listing->status === \App\Support\Vacances::STATUT;
+                            $offreSpeciale = ($estAcheteur && $canBuyOnline && ! $isSold && ! $showInterest)
+                                ? \App\Support\OffreFavoris::offreActive($listing, auth()->user())
+                                : null;
+                            $actionPrincipale = match (true) {
+                                $canBuyOnline => 'acheter',
+                                $listing->listing_type === 'don' => 'don',
+                                $listing->listing_type === 'echange-produits' && $canExchange => 'echange',
+                                $canDon => 'don',
+                                $canCash => 'especes',
+                                default => 'message',
+                            };
+                            $lotPossible = $estAcheteur && $canBuyOnline && \App\Support\Lots::eligible($listing);
+                            $optionsSecondaires = array_values(array_filter([
+                                $lotPossible ? 'lot' : null,
+                                $canCash && $actionPrincipale !== 'especes' ? 'especes' : null,
+                                $canExchange && $actionPrincipale !== 'echange' ? 'echange' : null,
+                                $canDon && $actionPrincipale !== 'don' ? 'don' : null,
+                            ]));
+                            // Le lien « Message » est rendu dans le bloc acheteur ; plus bas sinon (article vendu, vacances).
+                            $messageDansBloc = $estAcheteur && ! $isSold && ! $enVacances;
+
+                            // Barre d'achat collante (mobile) : jamais pour le vendeur, ni pour un article vendu ou en pause.
+                            $barreAchat = ! $isSold && ! $enVacances && ! (auth()->check() && auth()->id() === $listing->user_id);
+                            $actionBarre = match (true) {
+                                ! auth()->check() => 'connexion',
+                                $showInterest => $alreadyInterested ? 'message' : 'interet',
+                                default => $actionPrincipale,
+                            };
+                            $offreBarre = $estAcheteur && $canOffer && ! $showInterest;
                         @endphp
-                        <div class="mt-6 space-y-3">
+                        <div class="mt-6 space-y-3" data-zone-achat>
                             @if($listing->status === \App\Support\Vacances::STATUT)
                                 {{-- Vendeur en vacances : article visible, mais pas d'achat ni d'offre. --}}
                                 <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -411,16 +459,18 @@
                                                 @if($alreadyInterested)
                                                     <p class="mt-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-800">✅ Demande de livraison envoyée ! Le produit est dans vos favoris — vous serez notifié dès qu'il sera livrable.</p>
                                                 @else
-                                                    <form method="POST" action="{{ route('listings.interest', $listing) }}" class="mt-3">
+                                                    <form method="POST" action="{{ route('listings.interest', $listing) }}" class="mt-3" id="form-interet-livraison">
                                                         @csrf
-                                                        <button class="w-full rounded-xl bg-amber-500 px-6 py-3.5 font-semibold text-white shadow-sm transition hover:bg-amber-600">
+                                                        <button class="min-h-[52px] w-full rounded-xl bg-amber-500 px-6 py-3.5 font-semibold text-white shadow-sm transition hover:bg-amber-600">
                                                             📩 Demander la livraison
                                                         </button>
                                                     </form>
                                                 @endif
                                             </div>
+                                            <a href="{{ route('account.messages.start', $listing) }}" class="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border-2 border-teal-600 px-6 py-3 text-center font-semibold text-teal-700 transition hover:bg-teal-50">
+                                                💬 Envoyer un message
+                                            </a>
                                         @else
-                                        @php $offreSpeciale = $canBuyOnline ? \App\Support\OffreFavoris::offreActive($listing, auth()->user()) : null; @endphp
                                         @if($offreSpeciale)
                                             {{-- Offre du vendeur (offre aux favoris ou offre acceptée) : prix réduit, durée limitée. --}}
                                             <div class="rounded-2xl border-2 border-rose-300 bg-rose-50 p-4">
@@ -432,90 +482,98 @@
                                                         <span class="block text-xs font-semibold">⏳ Encore {{ $offreSpeciale->expire_at->locale('fr')->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE) }}</span>
                                                     @endif
                                                 </p>
-                                                <a href="{{ route('checkout.show', ['listing' => $listing, 'offer' => $offreSpeciale->id]) }}" class="mt-3 block w-full rounded-xl bg-rose-600 px-6 py-3.5 text-center font-bold text-white hover:bg-rose-700">
+                                                <a href="{{ route('checkout.show', ['listing' => $listing, 'offer' => $offreSpeciale->id]) }}" class="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-xl bg-rose-600 px-6 py-3.5 text-center font-bold text-white hover:bg-rose-700">
                                                     Acheter à {{ $offreSpeciale->amount }} €
                                                 </a>
                                             </div>
                                         @endif
-                                        @if($canBuyOnline)
-                                            <a href="{{ route('checkout.show', $listing) }}" class="block w-full rounded-xl bg-teal-600 px-6 py-4 text-center font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2">
-                                                💳 Acheter par CB sécurisé
-                                            </a>
-                                        @endif
 
-                                        {{-- Lot : plusieurs articles de ce dressing, un seul paiement et une seule livraison. --}}
-                                        @if($canBuyOnline && \App\Support\Lots::eligible($listing))
-                                            @php
-                                                $dansLeLot = \App\Support\Lots::contient(auth()->user(), $listing);
-                                                $tailleLot = \App\Support\Lots::resume(auth()->user())->get($listing->user_id, 0);
-                                            @endphp
-                                            @if($dansLeLot)
-                                                <div class="flex gap-2">
-                                                    <a href="{{ route('lots.show', $listing->user_id) }}" class="flex-1 rounded-xl bg-gray-900 px-4 py-3.5 text-center font-semibold text-white hover:bg-black">🛍️ Voir mon lot ({{ $tailleLot }})</a>
-                                                    <form method="POST" action="{{ route('lots.retirer', $listing) }}">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button class="h-full rounded-xl border-2 border-gray-200 px-4 font-semibold text-gray-700 hover:bg-gray-50" aria-label="Retirer du lot">Retirer</button>
-                                                    </form>
-                                                </div>
-                                            @else
-                                                <form method="POST" action="{{ route('lots.ajouter', $listing) }}">
-                                                    @csrf
-                                                    <button class="w-full rounded-xl border-2 border-gray-900 px-6 py-3.5 font-semibold text-gray-900 transition hover:bg-gray-50">
-                                                        🛍️ Ajouter au lot{{ $tailleLot > 0 ? ' (' . $tailleLot . ' déjà)' : '' }}
-                                                    </button>
-                                                </form>
-                                                @if((int) ($listing->user->lot_remise_pct ?? 0) > 0)
-                                                    <p class="text-center text-xs font-bold text-rose-700">🎁 −{{ $listing->user->lot_remise_pct }} % dès {{ max(2, (int) $listing->user->lot_remise_min) }} articles de ce dressing, un seul envoi.</p>
-                                                @elseif($tailleLot === 0)
-                                                    <p class="text-center text-xs text-gray-500">Plusieurs articles de ce dressing ? Un seul paiement et une seule livraison.</p>
-                                                @endif
+                                        {{-- 1. Action principale --}}
+                                        @include('listings.partials.action-principale', [
+                                            'action' => $actionPrincipale,
+                                            // L'offre spéciale a déjà son bouton juste au-dessus.
+                                            'offreSpeciale' => null,
+                                            'classes' => 'flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-6 py-3.5 text-center text-base font-bold text-white shadow-sm transition hover:bg-teal-700 active:scale-[.98] focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2',
+                                        ])
+
+                                        {{-- 2. Faire une offre (feuille du bas) + message --}}
+                                        @if($canOffer || $actionPrincipale !== 'message')
+                                        <div class="grid {{ $canOffer && $actionPrincipale !== 'message' ? 'grid-cols-2' : 'grid-cols-1' }} gap-2">
+                                            @if($canOffer)
+                                                <button type="button" data-ouvrir-offre aria-haspopup="dialog" aria-controls="feuille-offre"
+                                                        class="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl border-2 border-gray-900 px-3 text-center font-semibold text-gray-900 transition hover:bg-gray-50 active:scale-[.98]">
+                                                    Faire une offre
+                                                </button>
                                             @endif
+                                            @if($actionPrincipale !== 'message')
+                                                <a href="{{ route('account.messages.start', $listing) }}"
+                                                   class="flex min-h-[52px] items-center justify-center gap-1.5 rounded-xl border-2 border-teal-600 px-3 text-center font-semibold text-teal-700 transition hover:bg-teal-50 active:scale-[.98]">
+                                                    💬 {{ $canOffer ? 'Message' : 'Envoyer un message' }}
+                                                </a>
+                                            @endif
+                                        </div>
                                         @endif
 
-                                        @if($canCash)
-                                            <form method="POST" action="{{ route('listings.request-mode', ['listing' => $listing, 'mode' => 'cash']) }}">
-                                                @csrf
-                                                <button class="w-full rounded-xl border-2 border-gray-900 px-6 py-3.5 font-semibold text-gray-900 transition hover:bg-gray-50">💵 Payer en espèces</button>
-                                            </form>
-                                        @endif
+                                        {{-- 3. Plus d'options : lot, espèces, échange, don --}}
+                                        @if(count($optionsSecondaires))
+                                            @php $dansLeLot = $lotPossible && \App\Support\Lots::contient(auth()->user(), $listing); @endphp
+                                            <details data-plus-options class="group rounded-xl border border-gray-200 bg-white" @if($dansLeLot) open @endif>
+                                                <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+                                                    <span>Plus d’options <span class="font-normal text-gray-400">({{ count($optionsSecondaires) }})</span></span>
+                                                    <svg class="h-5 w-5 text-gray-400 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>
+                                                </summary>
+                                                <div class="space-y-2 border-t border-gray-100 p-3">
+                                                    {{-- Lot : plusieurs articles de ce dressing, un seul paiement et une seule livraison. --}}
+                                                    @if($lotPossible)
+                                                        @php $tailleLot = \App\Support\Lots::resume(auth()->user())->get($listing->user_id, 0); @endphp
+                                                        @if($dansLeLot)
+                                                            <div class="flex gap-2">
+                                                                <a href="{{ route('lots.show', $listing->user_id) }}" class="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-gray-900 px-4 text-center font-semibold text-white hover:bg-black">🛍️ Voir mon lot ({{ $tailleLot }})</a>
+                                                                <form method="POST" action="{{ route('lots.retirer', $listing) }}">
+                                                                    @csrf
+                                                                    @method('DELETE')
+                                                                    <button class="h-full min-h-12 rounded-xl border-2 border-gray-200 px-4 font-semibold text-gray-700 hover:bg-gray-50" aria-label="Retirer du lot">Retirer</button>
+                                                                </form>
+                                                            </div>
+                                                        @else
+                                                            <form method="POST" action="{{ route('lots.ajouter', $listing) }}">
+                                                                @csrf
+                                                                <button class="min-h-12 w-full rounded-xl border-2 border-gray-900 px-6 py-3 font-semibold text-gray-900 transition hover:bg-gray-50">
+                                                                    🛍️ Ajouter au lot{{ $tailleLot > 0 ? ' (' . $tailleLot . ' déjà)' : '' }}
+                                                                </button>
+                                                            </form>
+                                                            @if((int) ($listing->user->lot_remise_pct ?? 0) > 0)
+                                                                <p class="text-center text-xs font-bold text-rose-700">🎁 −{{ $listing->user->lot_remise_pct }} % dès {{ max(2, (int) $listing->user->lot_remise_min) }} articles de ce dressing, un seul envoi.</p>
+                                                            @elseif($tailleLot === 0)
+                                                                <p class="text-center text-xs text-gray-500">Plusieurs articles de ce dressing ? Un seul paiement et une seule livraison.</p>
+                                                            @endif
+                                                        @endif
+                                                    @endif
 
-                                        @if($canExchange)
-                                            <a href="{{ route('exchange.create', $listing) }}" class="block w-full rounded-xl border-2 border-indigo-500 px-6 py-3.5 text-center font-semibold text-indigo-600 transition hover:bg-indigo-50">🔄 Proposer un échange</a>
-                                        @endif
+                                                    @if(in_array('especes', $optionsSecondaires, true))
+                                                        <form method="POST" action="{{ route('listings.request-mode', ['listing' => $listing, 'mode' => 'cash']) }}">
+                                                            @csrf
+                                                            <button class="min-h-12 w-full rounded-xl border-2 border-gray-900 px-6 py-3 font-semibold text-gray-900 transition hover:bg-gray-50">💵 Payer en espèces</button>
+                                                        </form>
+                                                    @endif
 
-                                        @if($canDon)
-                                            <form method="POST" action="{{ route('listings.request-mode', ['listing' => $listing, 'mode' => 'don']) }}">
-                                                @csrf
-                                                <button class="w-full rounded-xl border-2 border-emerald-500 px-6 py-3.5 font-semibold text-emerald-600 transition hover:bg-emerald-50">🎁 Demander ce don</button>
-                                            </form>
-                                        @endif
+                                                    @if(in_array('echange', $optionsSecondaires, true))
+                                                        <a href="{{ route('exchange.create', $listing) }}" class="flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-indigo-500 px-6 py-3 text-center font-semibold text-indigo-600 transition hover:bg-indigo-50">🔄 Proposer un échange</a>
+                                                    @endif
 
-                                        {{-- Faire une offre --}}
-                                        @if($canOffer)
-                                            <div class="rounded-xl border border-gray-100 bg-gray-50 p-4">
-                                                <p class="mb-3 font-semibold text-gray-900">Faire une offre</p>
-                                                <form method="POST" action="{{ route('offers.store', $listing) }}" class="space-y-3" data-envoi-unique="Envoi de ton offre…">
-                                                    @csrf
-                                                    <div class="relative">
-                                                        <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-teal-700">€</span>
-                                                        <label for="offer_amount" class="sr-only">Montant de votre offre</label>
-                                                        <input id="offer_amount" name="amount" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Ex. 25" required
-                                                               class="h-13 w-full rounded-xl border-2 border-gray-200 bg-white py-3.5 pl-11 pr-4 text-lg font-semibold text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100">
-                                                    </div>
-                                                    <label for="offer_message" class="sr-only">Message au vendeur</label>
-                                                    <textarea id="offer_message" name="message" rows="3" placeholder="Ajoutez un petit message au vendeur…"
-                                                              class="w-full resize-none rounded-xl border-2 border-gray-200 bg-white px-4 py-3 text-base text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100"></textarea>
-                                                    <button type="submit" class="w-full rounded-xl bg-gray-900 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-black">
-                                                        Envoyer mon offre
-                                                    </button>
-                                                </form>
-                                            </div>
+                                                    @if(in_array('don', $optionsSecondaires, true))
+                                                        <form method="POST" action="{{ route('listings.request-mode', ['listing' => $listing, 'mode' => 'don']) }}">
+                                                            @csrf
+                                                            <button class="min-h-12 w-full rounded-xl border-2 border-emerald-500 px-6 py-3 font-semibold text-emerald-600 transition hover:bg-emerald-50">🎁 Demander ce don</button>
+                                                        </form>
+                                                    @endif
+                                                </div>
+                                            </details>
                                         @endif
                                         @endif {{-- fin @if($showInterest) --}}
                                     @endif
                                 @else
-                                    <a href="{{ route('login') }}" class="block w-full rounded-xl bg-teal-600 px-6 py-4 text-center font-semibold text-white shadow-sm transition hover:bg-teal-700">
+                                    <a href="{{ route('login') }}" class="flex min-h-[52px] w-full items-center justify-center rounded-xl bg-teal-600 px-6 py-3.5 text-center font-semibold text-white shadow-sm transition hover:bg-teal-700">
                                         Se connecter pour acheter
                                     </a>
                                 @endauth
@@ -531,9 +589,11 @@
 
                             @auth
                                 @if(auth()->id() !== $listing->user_id)
-                                    <a href="{{ route('account.messages.start', $listing) }}" class="block w-full rounded-xl border-2 border-teal-600 px-6 py-3.5 text-center font-semibold text-teal-700 transition hover:bg-teal-50">
-                                        💬 Envoyer un message
-                                    </a>
+                                    @unless($messageDansBloc)
+                                        <a href="{{ route('account.messages.start', $listing) }}" class="flex min-h-[52px] w-full items-center justify-center rounded-xl border-2 border-teal-600 px-6 py-3 text-center font-semibold text-teal-700 transition hover:bg-teal-50">
+                                            💬 Envoyer un message
+                                        </a>
+                                    @endunless
                                 @else
                                     <a href="{{ route('account.listings.edit', $listing) }}" class="block w-full rounded-xl border-2 border-gray-300 px-6 py-3.5 text-center font-semibold text-gray-700 transition hover:bg-gray-50">
                                         Modifier mon annonce
@@ -684,10 +744,12 @@
                     @endphp
                     <div class="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
                         <p class="mb-3 text-sm font-semibold text-gray-900">📣 Partager cette annonce</p>
+                        {{-- Un seul bouton « Partager » (menu du téléphone) ; les réseaux un par un derrière lui sur le web. --}}
                         @include('partials.share-buttons', [
                             'shareBase' => $shareBase,
                             'shareText' => $shareText,
                             'campaign' => $shareCampaign,
+                            'compact' => true,
                         ])
                         {{-- Image verticale prête pour une story Instagram / WhatsApp. --}}
                         @php $photoStory = $listing->images->sortBy('order')->first()?->url; @endphp
@@ -701,8 +763,8 @@
                                 data-vendeur="{{ $listing->user->name ?? '' }}"
                                 data-texte="{{ $shareText }}"
                                 data-lien="{{ $shareBase . (str_contains($shareBase, '?') ? '&' : '?') . 'utm_source=story&utm_medium=share&utm_campaign=' . $shareCampaign }}"
-                                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-rose-500 to-amber-400 px-4 py-3 text-sm font-bold text-white shadow-sm hover:opacity-95">
-                            📸 Partager en story Instagram / WhatsApp
+                                class="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 via-rose-500 to-amber-400 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:opacity-95">
+                            📸 Partager en story<span class="font-semibold opacity-90">· Insta / WhatsApp</span>
                         </button>
                         <script defer src="{{ asset('js/story-partage.js') }}?v={{ @filemtime(public_path('js/story-partage.js')) }}"></script>
                     </div>
@@ -1029,6 +1091,187 @@
             } else {
                 signaler();
             }
+        })();
+    </script>
+@endif
+
+{{-- Faire une offre : feuille qui monte du bas (fenêtre centrée sur ordinateur).
+     Le formulaire est celui d'avant (data-envoi-unique), seulement déplacé ici. --}}
+@php $feuilleOffre = $offreBarre && ! $isSold && ! $enVacances; @endphp
+@if($feuilleOffre)
+    @php $erreurOffre = $errors->has('amount') || $errors->has('message'); @endphp
+    <dialog id="feuille-offre" data-feuille-offre aria-labelledby="feuille-offre-titre"
+            @if($erreurOffre) data-ouvrir-auto @endif
+            class="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-black/50 lg:inset-0 lg:m-auto lg:max-w-md lg:rounded-3xl">
+        <div class="px-5 pt-2 lg:pt-5" style="padding-bottom:calc(20px + env(safe-area-inset-bottom))">
+            <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-200 lg:hidden" aria-hidden="true"></div>
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <p id="feuille-offre-titre" class="text-lg font-bold text-gray-900">Faire une offre</p>
+                    <p class="truncate text-sm text-gray-500">{{ $listing->title }} · prix affiché {{ number_format((float) $listing->price, 0, ',', ' ') }} €</p>
+                </div>
+                <button type="button" data-fermer-offre aria-label="Fermer"
+                        class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl text-gray-400 transition hover:bg-gray-100 hover:text-gray-600">✕</button>
+            </div>
+
+            <form method="POST" action="{{ route('offers.store', $listing) }}" class="mt-4 space-y-3" data-envoi-unique="Envoi de ton offre…">
+                @csrf
+                <div class="relative">
+                    <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-teal-700">€</span>
+                    <label for="offer_amount" class="sr-only">Montant de votre offre</label>
+                    <input id="offer_amount" name="amount" type="number" step="1" min="1" inputmode="numeric" placeholder="Ex. {{ max(1, (int) round((float) $listing->price * 0.85)) }}" required
+                           value="{{ old('amount') }}" @error('amount') aria-invalid="true" aria-describedby="offer_amount_erreur" @enderror
+                           class="h-13 w-full rounded-xl border-2 bg-white py-3.5 pl-11 pr-4 text-lg font-semibold text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100 @error('amount') border-red-500 @else border-gray-200 @enderror">
+                </div>
+                @error('amount')
+                    <p id="offer_amount_erreur" class="text-sm font-medium text-red-600">{{ $message }}</p>
+                @enderror
+                <label for="offer_message" class="sr-only">Message au vendeur</label>
+                <textarea id="offer_message" name="message" rows="3" placeholder="Ajoutez un petit message au vendeur…"
+                          class="w-full resize-none rounded-xl border-2 bg-white px-4 py-3 text-base text-gray-900 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-100 @error('message') border-red-500 @else border-gray-200 @enderror">{{ old('message') }}</textarea>
+                @error('message')
+                    <p class="text-sm font-medium text-red-600">{{ $message }}</p>
+                @enderror
+                <button type="submit" class="min-h-[52px] w-full rounded-xl bg-gray-900 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-black">
+                    Envoyer mon offre
+                </button>
+                <p class="text-center text-xs text-gray-400">Le vendeur reçoit votre offre par message et peut l’accepter, la refuser ou faire une contre-offre.</p>
+            </form>
+        </div>
+    </dialog>
+@endif
+
+{{-- Barre d'achat collante (mobile) : le prix et l'action principale sous le
+     pouce dès l'arrivée sur la fiche. Elle remplace la barre de navigation du
+     bas sur cette page, et s'efface quand l'encadré d'achat est à l'écran ou
+     qu'une feuille est ouverte. --}}
+@if($barreAchat)
+    @push('head')
+        <style>
+            @media (max-width: 1023px) {
+                body:has([data-barre-achat]) [data-barre-bas] { display: none; }
+            }
+            [data-barre-achat] { transition: transform .28s cubic-bezier(.2,.9,.3,1), opacity .2s; }
+            [data-barre-achat]:not([data-visible]) { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
+            @media (prefers-reduced-motion: reduce) { [data-barre-achat] { transition: none; } }
+        </style>
+    @endpush
+    <div data-barre-achat data-visible
+         class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 px-2.5 pt-3 shadow-[0_-8px_24px_-12px_rgba(15,23,42,.25)] backdrop-blur-xl"
+         style="padding-bottom:calc(12px + env(safe-area-inset-bottom))">
+        <div class="mx-auto flex max-w-xl items-center gap-1.5">
+            <div class="min-w-0 shrink-0 pl-0.5 pr-1">
+                <p class="text-lg font-extrabold leading-tight text-gray-900">{{ $listing->price > 0 ? number_format((float) $listing->price, 0, ',', ' ') . ' €' : 'Gratuit' }}</p>
+                @if($canBuyOnline)
+                    <p class="text-[10px] font-semibold leading-tight text-teal-700">🛡️ Protégé</p>
+                @endif
+            </div>
+            <div class="min-w-0 flex-1">
+                @include('listings.partials.action-principale', [
+                    'action' => $actionBarre,
+                    'actionVisee' => $actionPrincipale,
+                    'offreSpeciale' => $offreSpeciale,
+                    'dansBarre' => true,
+                    'classes' => 'flex h-[52px] w-full items-center justify-center gap-1.5 truncate rounded-2xl bg-teal-600 px-4 text-base font-bold text-white shadow-lg shadow-teal-700/25 transition hover:bg-teal-700 active:scale-[.98]',
+                ])
+            </div>
+            @if($offreBarre)
+                <button type="button" data-ouvrir-offre aria-haspopup="dialog" aria-controls="feuille-offre" aria-label="Faire une offre"
+                        class="flex h-[52px] w-16 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-gray-900 text-[11px] font-bold leading-none text-gray-900 transition active:scale-[.98]">
+                    <span class="text-lg leading-none" aria-hidden="true">🏷️</span>
+                    <span class="mt-1" aria-hidden="true">Offre</span>
+                </button>
+            @elseif($actionBarre !== 'message')
+                <a href="{{ auth()->check() ? route('account.messages.start', $listing) : route('login') }}" aria-label="Envoyer un message au vendeur"
+                   class="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl border-2 border-teal-600 text-xl text-teal-700 transition active:scale-[.98]">💬</a>
+            @endif
+        </div>
+    </div>
+@endif
+
+@if($barreAchat || $feuilleOffre)
+    <script>
+        (function () {
+            var page = { signal: window.swpPage ? window.swpPage() : undefined };
+            var barre = document.querySelector('[data-barre-achat]');
+            var zone = document.querySelector('[data-zone-achat]');
+            var feuille = document.getElementById('feuille-offre');
+            var zoneVisible = false;
+
+            function feuilleOuverte() {
+                return !!document.querySelector('dialog[open]');
+            }
+
+            function majBarre() {
+                if (!barre) return;
+                var cacher = zoneVisible || feuilleOuverte();
+                barre.toggleAttribute('data-visible', !cacher);
+                barre.inert = cacher;
+            }
+
+            // L'encadré d'achat est à l'écran (au-dessus de la barre) : la barre s'efface.
+            if (barre && zone && 'IntersectionObserver' in window) {
+                var observateur = new IntersectionObserver(function (entrees) {
+                    zoneVisible = entrees[entrees.length - 1].isIntersecting;
+                    majBarre();
+                }, { rootMargin: '0px 0px -96px 0px' });
+                observateur.observe(zone);
+                document.addEventListener('turbo:before-render', function () { observateur.disconnect(); }, { once: true });
+            }
+
+            function ouvrirOffre() {
+                if (!feuille || feuille.open) return;
+                if (typeof feuille.showModal === 'function') {
+                    feuille.showModal();
+                } else {
+                    feuille.setAttribute('open', '');
+                }
+                feuille.classList.remove('swp-feuille-monte');
+                void feuille.offsetWidth;
+                feuille.classList.add('swp-feuille-monte');
+                majBarre();
+            }
+
+            if (feuille) {
+                feuille.addEventListener('close', majBarre);
+                // Toucher le fond sombre : la feuille se ferme.
+                feuille.addEventListener('click', function (e) {
+                    if (e.target === feuille) feuille.close();
+                });
+                feuille.querySelectorAll('[data-fermer-offre]').forEach(function (b) {
+                    b.addEventListener('click', function () { feuille.close(); });
+                });
+                // Glisser la feuille vers le bas (depuis la poignée / le haut) pour la fermer.
+                var departY = null;
+                feuille.addEventListener('touchstart', function (e) {
+                    departY = (feuille.scrollTop <= 0 && e.touches.length === 1 && !e.target.closest('input, textarea, button')) ? e.touches[0].clientY : null;
+                }, { passive: true });
+                feuille.addEventListener('touchmove', function (e) {
+                    if (departY === null) return;
+                    var dy = Math.max(0, e.touches[0].clientY - departY);
+                    feuille.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+                }, { passive: true });
+                feuille.addEventListener('touchend', function (e) {
+                    if (departY === null) return;
+                    var dy = e.changedTouches[0].clientY - departY;
+                    feuille.style.transform = '';
+                    departY = null;
+                    if (dy > 90) feuille.close();
+                });
+                // Page gardée en cache par Turbo : la feuille est refermée avant.
+                document.addEventListener('turbo:before-cache', function () { if (feuille.open) feuille.close(); }, { once: true });
+                // L'offre envoyée était invalide : on rouvre la feuille sur l'erreur.
+                if (feuille.hasAttribute('data-ouvrir-auto')) ouvrirOffre();
+            }
+
+            document.addEventListener('click', function (e) {
+                if (e.target.closest('[data-ouvrir-offre]')) {
+                    e.preventDefault();
+                    ouvrirOffre();
+                }
+            }, page);
+
+            majBarre();
         })();
     </script>
 @endif

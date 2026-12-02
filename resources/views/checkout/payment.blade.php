@@ -7,6 +7,8 @@
      (redirection). Voir resources/js/app.js. --}}
 @push('head')
     <meta name="turbo-visit-control" content="reload">
+    {{-- Tunnel d'achat : la barre « Payer » remplace la barre de navigation du bas. --}}
+    <style>@media (max-width: 1023px) { [data-barre-bas] { display: none; } }</style>
 @endpush
 
 @section('content')
@@ -20,10 +22,30 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-            {{-- Récapitulatif (1er sur mobile, à droite sur desktop) --}}
+            {{-- Récapitulatif : sur téléphone, replié en une ligne au-dessus de la
+                 carte (déplié sur ordinateur, à droite). --}}
             <aside class="order-1 lg:order-2">
                 <div class="lg:sticky lg:top-24 space-y-4">
-                    <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm">
+                    <details data-recap class="group rounded-2xl border border-gray-100 bg-white shadow-sm">
+                        <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 lg:hidden [&::-webkit-details-marker]:hidden">
+                            <span class="flex min-w-0 items-center gap-3">
+                                <span class="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                                    @php $vignetteRecap = isset($lotArticles) ? $lotArticles->first()?->images->sortBy('order')->first() : $listing->images->first(); @endphp
+                                    @if($vignetteRecap)
+                                        <img src="{{ \App\Support\Vignette::url($vignetteRecap->url) }}" alt="" class="h-full w-full object-cover">
+                                    @endif
+                                </span>
+                                <span class="min-w-0">
+                                    <span class="block truncate text-sm font-semibold text-gray-900">{{ isset($lotArticles) ? 'Lot de ' . $lotArticles->count() . ' articles' : $listing->title }}</span>
+                                    <span class="block text-xs text-gray-500">Voir le détail</span>
+                                </span>
+                            </span>
+                            <span class="flex shrink-0 items-center gap-1.5 text-base font-bold text-teal-700">
+                                {{ number_format($totalAmount ?? $listing->price, 2, ',', ' ') }} €
+                                <svg class="h-5 w-5 text-gray-400 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>
+                            </span>
+                        </summary>
+                    <div class="border-t border-gray-100 p-5 sm:p-6 lg:border-t-0">
                         @if(isset($lotArticles))
                             {{-- Lot : tous les articles, payés en une fois. --}}
                             <p class="font-semibold text-gray-900">🛍️ Lot de {{ $lotArticles->count() }} articles</p>
@@ -110,9 +132,18 @@
                                 <span class="text-2xl font-bold text-teal-700">{{ number_format($totalAmount ?? $listing->price, 2, ',', ' ') }} €</span>
                             </div>
                         </div>
+                        <p class="mt-4 rounded-xl bg-teal-50 p-3 text-xs text-teal-800 lg:hidden">🛡️ Ton paiement est <strong>protégé</strong>. Le vendeur n'est payé qu'<strong>après confirmation</strong> de la remise ou de la réception.</p>
                     </div>
+                    </details>
+                    <script>
+                        // Ordinateur : récapitulatif toujours déplié (le titre repliable est masqué).
+                        (function () {
+                            var d = document.querySelector('[data-recap]');
+                            if (d && window.matchMedia('(min-width: 1024px)').matches) d.open = true;
+                        })();
+                    </script>
 
-                    <div class="flex gap-3 rounded-2xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-800">
+                    <div class="hidden gap-3 rounded-2xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-800 lg:flex">
                         <span class="text-lg" aria-hidden="true">🛡️</span>
                         <p>Ton paiement est <strong>protégé</strong>. Le vendeur n'est payé qu'<strong>après confirmation</strong> de la remise ou de la réception.</p>
                     </div>
@@ -134,8 +165,9 @@
                             </div>
                         @endif
 
-                        <button id="submit"
-                                class="mt-6 w-full rounded-xl bg-teal-600 px-5 py-4 font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70">
+                        {{-- Sur téléphone, c'est le bouton de la barre du bas (même formulaire). --}}
+                        <button id="submit" type="submit" data-payer
+                                class="mt-6 hidden w-full rounded-xl bg-teal-600 px-5 py-4 font-semibold text-white shadow-sm transition hover:bg-teal-700 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 lg:block">
                             Payer {{ number_format($totalAmount ?? $listing->price, 2, ',', ' ') }} €
                         </button>
 
@@ -153,6 +185,23 @@
     </div>
 </section>
 
+{{-- Barre du bas (mobile) : total + « Payer », sous le pouce. Le bouton
+     soumet #payment-form (attribut form=) : même gestionnaire Stripe
+     (confirmPayment) et même protection contre le double appui. --}}
+<div data-barre-paiement class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 px-3 pt-3 shadow-[0_-8px_24px_-12px_rgba(15,23,42,.25)] backdrop-blur-xl"
+     style="padding-bottom:calc(12px + env(safe-area-inset-bottom))">
+    <div class="mx-auto flex max-w-xl items-center gap-3">
+        <div class="min-w-0 shrink-0">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Total</p>
+            <p class="text-lg font-extrabold leading-tight text-gray-900">{{ number_format($totalAmount ?? $listing->price, 2, ',', ' ') }} €</p>
+        </div>
+        <button type="submit" form="payment-form" data-payer data-cta-paiement
+                class="flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-teal-600 px-3 text-base font-bold text-white shadow-lg shadow-teal-700/25 transition hover:bg-teal-700 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-70">
+            🔒 Payer {{ number_format($totalAmount ?? $listing->price, 2, ',', ' ') }} €
+        </button>
+    </div>
+</div>
+
 <script src="https://js.stripe.com/v3/"></script>
 
 <script>
@@ -161,11 +210,22 @@ const clientSecret = "{{ $clientSecret ?? '' }}";
 
 const messageEl = document.getElementById('payment-message');
 const submitBtn = document.getElementById('submit');
+// Les deux boutons « Payer » (dans le formulaire et dans la barre du bas sur
+// téléphone) soumettent le même formulaire : ils sont désactivés ensemble.
+const payButtons = Array.from(document.querySelectorAll('[data-payer]'));
+payButtons.forEach((b) => { b.dataset.libelle = b.textContent.trim(); });
+
+function setPaying(enCours) {
+    payButtons.forEach((b) => {
+        b.disabled = enCours;
+        b.textContent = enCours ? 'Paiement en cours…' : b.dataset.libelle;
+    });
+}
 
 if (!stripeKey || !clientSecret) {
     messageEl.textContent = "Stripe n’est pas correctement configuré. Vérifie STRIPE_KEY et STRIPE_SECRET dans le fichier .env.";
     messageEl.classList.remove('hidden');
-    if (submitBtn) submitBtn.disabled = true;
+    payButtons.forEach((b) => { b.disabled = true; });
 } else {
     const stripe = Stripe(stripeKey);
     const elements = stripe.elements({ clientSecret });
@@ -173,17 +233,16 @@ if (!stripeKey || !clientSecret) {
     paymentElement.mount('#payment-element');
 
     const form = document.getElementById('payment-form');
-    const submitLabel = submitBtn ? submitBtn.textContent : '';
+    let paiementEnCours = false;
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        // Feedback + protection contre le double-clic
+        // Feedback + protection contre le double-clic (les deux boutons)
+        if (paiementEnCours) return;
+        paiementEnCours = true;
         messageEl.classList.add('hidden');
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Paiement en cours…';
-        }
+        setPaying(true);
 
         const { error } = await stripe.confirmPayment({
             elements,
@@ -193,14 +252,14 @@ if (!stripeKey || !clientSecret) {
         });
 
         // En cas de succès, Stripe redirige vers return_url ; on ne réactive
-        // le bouton qu'en cas d'erreur (l'acheteur reste sur la page).
+        // les boutons qu'en cas d'erreur (l'acheteur reste sur la page).
         if (error) {
             messageEl.textContent = error.message;
             messageEl.classList.remove('hidden');
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.textContent = submitLabel;
-            }
+            // Message d'erreur sous la carte : ramené à l'écran sur téléphone.
+            messageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            paiementEnCours = false;
+            setPaying(false);
         }
     });
 }

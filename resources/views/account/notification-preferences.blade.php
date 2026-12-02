@@ -78,7 +78,7 @@
             @endforeach
 
             <div class="border-t border-gray-100 p-4">
-                <button class="w-full rounded-2xl bg-teal-700 px-6 py-4 font-bold text-white transition hover:bg-teal-800">
+                <button data-swp-confirme="notifications-enregistrer" class="w-full rounded-2xl bg-teal-700 px-6 py-4 font-bold text-white transition hover:bg-teal-800">
                     Enregistrer mes préférences
                 </button>
             </div>

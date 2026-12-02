@@ -120,7 +120,7 @@
                 </div>
             @endif
 
-            <button class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold rounded-2xl px-6 py-4 transition">
+            <button data-swp-confirme="profil-enregistrer" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold rounded-2xl px-6 py-4 transition">
                 Enregistrer
             </button>
         </form>

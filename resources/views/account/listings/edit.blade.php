@@ -405,7 +405,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 </div>
             </div>
 
-            <button class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold rounded-2xl px-6 py-4 transition">
+            <button data-swp-confirme="annonce-enregistrer" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-extrabold rounded-2xl px-6 py-4 transition">
                 Enregistrer les modifications
             </button>
         </form>

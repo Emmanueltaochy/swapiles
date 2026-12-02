@@ -26,9 +26,12 @@
     }
 
     function confirmerCopie(bouton) {
-        var original = bouton.innerHTML;
-        bouton.innerHTML = '<span aria-hidden="true">✅</span> Lien copié';
-        setTimeout(function () { bouton.innerHTML = original; }, 1800);
+        // Fondu flou entre les deux libellés (resources/js/optimiste.js) quand il est là.
+        var echanger = window.swpOptimiste ? window.swpOptimiste.echanger : function (el, html) { el.innerHTML = html; };
+        if (bouton.dataset.libelleOriginal === undefined) bouton.dataset.libelleOriginal = bouton.innerHTML.trim();
+        clearTimeout(bouton._minuteurCopie);
+        echanger(bouton, '<span aria-hidden="true">✅</span> Lien copié');
+        bouton._minuteurCopie = setTimeout(function () { echanger(bouton, bouton.dataset.libelleOriginal); }, 1800);
     }
 
     function copier(url, bouton) {

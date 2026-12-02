@@ -996,22 +996,46 @@
             .finally(function () { regleOk.disabled = false; if (refusEnchere === 'carte') regleOk.textContent = libelle; });
     });
 
+    // Offre en vol : l'écran montre tout de suite « Tu es en tête ✓ » et le
+    // nouveau prix (seuil des 100 ms), sans attendre le serveur. Le serveur
+    // reste la vérité : sa réponse remplace l'état local, et s'il refuse
+    // (dépassé, trop bas, terminé) on revient à son état avec son message.
+    // Pendant le trajet, les rafraîchissements partis AVANT la réponse sont
+    // ignorés pour l'enchère (sinon l'affichage clignoterait en arrière).
+    var offreEnVol = 0, genEnchere = 0;
+    function etatOptimiste(e, montant) {
+        var prix = montant ? Math.round(montant * 100) : e.minimum;
+        var o = {};
+        for (var k in e) o[k] = e[k];
+        o.prix = prix; o.prix_texte = euros(prix);
+        o.minimum = prix + (e.pas || 0); o.minimum_texte = euros(o.minimum);
+        o.nb_offres = (e.nb_offres || 0) + 1;
+        o.moi_en_tete = true; o.meneur = null;
+        return o;
+    }
     function envoyerOffre(montant) {
         if (!ench) return;
         var bouton = $e('[data-ench-offre]');
+        if (offreEnVol) return;
+        var avant = ench;
+        offreEnVol++; genEnchere++;
+        if (ench.statut === 'en_cours' && !ench.moi_en_tete) {
+            afficherEnchere(etatOptimiste(ench, montant));
+            if (navigator.vibrate) navigator.vibrate(15);
+        }
         bouton.disabled = true;
-        poster(racine.dataset.enchereBase + '/' + ench.id + '/offre', montant ? { montant: montant } : {})
+        fermer(feuilleOffre);
+        poster(racine.dataset.enchereBase + '/' + avant.id + '/offre', montant ? { montant: montant } : {})
             .then(function (r) { return r.json(); })
             .then(function (j) {
-                if (j.etat) { afficherEnchere(j.etat); }
+                offreEnVol--; genEnchere++;
+                if (j.etat) afficherEnchere(j.etat); else if (!j.ok) afficherEnchere(avant);
                 if (!j.ok && ['carte', 'remise', 'conditions'].indexOf(j.erreur) !== -1) {
                     refusEnchere = j.erreur; avecRegle(function () { envoyerOffre(montant); }); return;
                 }
                 if (!j.ok) bulle(j.message || 'Offre impossible.');
-                else if (navigator.vibrate) navigator.vibrate(15);
-                fermer(feuilleOffre);
             })
-            .catch(function () { bulle('Pas de connexion, réessaie.'); })
+            .catch(function () { offreEnVol--; genEnchere++; afficherEnchere(avant); bulle('Pas de connexion, réessaie.'); })
             .finally(function () { if (ench && ench.statut === 'en_cours' && !ench.moi_en_tete) bouton.disabled = false; });
     }
 
@@ -1334,6 +1358,7 @@
     // --- État du live (toutes les 2,5 s) -------------------------------------    // --- État du live (toutes les 2,5 s) -------------------------------------
     function rafraichir() {
         if (!actif || !document.body.contains(racine)) return;
+        var gen = typeof genEnchere === 'number' ? genEnchere : 0;
         fetch(racine.dataset.etatUrl + '?apres=' + dernier, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); })
             .then(function (etat) {
@@ -1347,8 +1372,12 @@
                 coeursConnus = Math.max(coeursConnus, etat.coeurs);
                 etat.messages.forEach(function (m) { ajouterMessage(m); dernier = Math.max(dernier, m.id); });
                 majEpingle(etat.epingle);
-                refusEnchere = etat.refus_enchere || null;
-                afficherEnchere(etat.enchere);
+                // Offre partie ou revenue pendant ce rafraîchissement : son
+                // état est plus récent que celui-ci, on ne le recouvre pas.
+                if (!offreEnVol && gen === genEnchere) {
+                    refusEnchere = etat.refus_enchere || null;
+                    afficherEnchere(etat.enchere);
+                }
                 epingleCourant = etat.epingle || null;
                 afficherCadeau(etat.cadeau || null);
                 majPre(etat.pre_enchere, etat.epingle);

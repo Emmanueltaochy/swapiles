@@ -36,7 +36,9 @@
     });
 
     document.addEventListener('click', function (e) {
-        var bouton = e.target.closest('[data-favori-url]');
+        // Remplacé par resources/js/optimiste.js dès qu'il est chargé.
+        if (window.swpOptimiste) return;
+        var bouton = e.target.closest('button[data-favori-url]');
         if (!bouton) return;
 
         e.preventDefault();

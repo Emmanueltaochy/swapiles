@@ -909,6 +909,16 @@ document.addEventListener('turbo:load', function () {
         </div>
     @endif
 
+    {{-- Repères de la confirmation animée (resources/js/micro-interactions.js) :
+         message de réussite à faire pulser, ou envoi refusé (pas de ✓). --}}
+    @php $swpFlash = session('status') ?: session('success'); @endphp
+    @if(is_string($swpFlash) && $swpFlash !== '')
+        <span hidden data-swp-flash="{{ $swpFlash }}"></span>
+    @endif
+    @if((isset($errors) && $errors->any()) || session('error'))
+        <span hidden data-swp-echec></span>
+    @endif
+
     {{-- Listes : « tirer vers le bas pour rafraîchir » (resources/js/app.js). --}}
     @if(request()->routeIs('home', 'search', 'catalog.territoire', 'catalog.category', 'account.messages.index', 'account.favorites.index', 'account.dashboard', 'account.recommendations', 'account.followed-sellers.index', 'profiles.show', 'account.transactions.index', 'account.notifications.index', 'dressings.top', 'live.index'))
         <span data-tirer-rafraichir hidden></span>

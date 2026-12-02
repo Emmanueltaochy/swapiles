@@ -6,6 +6,9 @@
 @source '../**/*.js';
 
 @theme {
+    /* Fréquent = peu d'animation : les transitions par défaut (survol,
+       couleur d'un onglet, d'une pastille de filtre…) passent de 150 à 120 ms. */
+    --default-transition-duration: 120ms;
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
@@ -95,3 +98,159 @@
      9999   résultats de la recherche du bandeau
      10000  fenêtres modales (signalement, annonce publiée)
 --------------------------------------------------------------------------- */
+
+
+/* ---------------------------------------------------------------------------
+   MICRO-INTERACTIONS (resources/js/micro-interactions.js)
+   Rapides (120 à 250 ms), en sortie douce ; coupées ou réduites à un fondu
+   quand le téléphone demande de réduire les animations.
+--------------------------------------------------------------------------- */
+
+/* 1. CONFIRMATION — roue pendant l'envoi, pulsation + ✓ à la réussite. */
+.swp-mi-envoi,
+.swp-mi-confirme {
+    position: relative;
+    color: transparent !important;
+}
+.swp-mi-envoi { pointer-events: none; }
+.swp-mi-envoi > *,
+.swp-mi-confirme > :not(.swp-mi-coche) { visibility: hidden; }
+.swp-mi-envoi::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1.15em;
+    height: 1.15em;
+    border-radius: 999px;
+    border: 2.5px solid color-mix(in srgb, var(--swp-couleur, #fff) 30%, transparent);
+    border-top-color: var(--swp-couleur, #fff);
+    animation: swp-mi-tourne .6s linear infinite;
+}
+.swp-mi-confirme { animation: swp-mi-pouls .24s cubic-bezier(.2,.8,.2,1); }
+.swp-mi-coche {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--swp-couleur, #fff);
+    pointer-events: none;
+}
+.swp-mi-coche svg,
+.swp-mi-flash-coche svg {
+    width: 1.3em;
+    height: 1.3em;
+    stroke-dasharray: 24;
+    stroke-dashoffset: 0;
+    animation: swp-mi-trait .22s .06s ease-out backwards;
+}
+@keyframes swp-mi-tourne { to { transform: rotate(360deg); } }
+@keyframes swp-mi-pouls {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+@keyframes swp-mi-trait { from { stroke-dashoffset: 24; } }
+
+/* Message de réussite de la page suivante : arrive, pulse, et porte un ✓. */
+.swp-mi-flash { animation: swp-mi-flash-entre .2s ease-out; }
+.swp-mi-flash-ok { animation: swp-mi-flash-entre .2s ease-out, swp-mi-pouls .24s .2s cubic-bezier(.2,.8,.2,1); }
+.swp-mi-flash-coche {
+    display: inline-grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-right: .5rem;
+    vertical-align: -.3rem;
+    border-radius: 999px;
+    background: #0d9488;
+    color: #fff;
+    font-size: .7rem;
+}
+.swp-mi-flash-coche svg { width: .95rem; height: .95rem; animation-delay: .22s; }
+@keyframes swp-mi-flash-entre { from { opacity: 0; transform: translateY(-4px); } }
+
+/* 2. PHOTOS — fond neutre pendant le chargement, puis fondu net.
+   (Seules les photos pas encore chargées reçoivent ces classes.) */
+img.swp-mi-attente {
+    background-color: #eef2f2;
+    background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%);
+    background-size: 220% 100%;
+    animation: swp-mi-reflet 1.3s ease-in-out infinite;
+}
+img.swp-mi-revele {
+    background-color: #eef2f2;
+    animation: swp-mi-revele .24s ease-out;
+}
+@keyframes swp-mi-reflet { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@keyframes swp-mi-revele {
+    from { opacity: .35; filter: blur(8px); transform: scale(1.02); }
+}
+
+/* 5. UN SEUL POINT DE MIRE — l'arrière-plan d'une fenêtre, d'une feuille
+   ou du menu se floute (en plus du voile sombre), en fondu.
+   Sans prise en charge du flou, ou sur un téléphone modeste : voile seul. */
+:is(
+    [data-menu-fond],
+    [data-filtres-fond],
+    [data-report-modal],
+    #modal-publiee,
+    #msg-lightbox,
+    [data-dialogue],
+    [data-gagne],
+    [role="dialog"] > [data-fermer].absolute.inset-0,
+    [data-feuille] > [data-fermer-articles].absolute.inset-0,
+    .swp-voile
+) {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    animation: swp-mi-voile .18s ease-out;
+}
+/* Menu (ouvert souvent) : à peine un fondu. */
+[data-menu-fond] { animation-duration: .1s; }
+html.swp-sans-flou :is(
+    [data-menu-fond], [data-filtres-fond], [data-report-modal], #modal-publiee, #msg-lightbox,
+    [data-dialogue], [data-gagne], [role="dialog"] > [data-fermer].absolute.inset-0,
+    [data-feuille] > [data-fermer-articles].absolute.inset-0, .swp-voile
+) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+@keyframes swp-mi-voile { from { opacity: 0; } }
+
+/* 6. FRÉQUENT = INSTANTANÉ — bulle du menu du bas, feuille des filtres. */
+[data-barre-bas] [data-bulle] {
+    transition-duration: 120ms;
+    transition-timing-function: ease-out;
+}
+#panneau-filtres.swp-feuille-monte { animation-duration: .16s; }
+
+/* 4. CARTE → FICHE : la photo grandit jusqu'à sa place sur la fiche. */
+::view-transition-group(swp-photo-annonce) {
+    animation-duration: .25s;
+    animation-timing-function: cubic-bezier(.2, .8, .2, 1);
+}
+::view-transition-old(swp-photo-annonce),
+::view-transition-new(swp-photo-annonce) {
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Réduire les animations : roue et ✓ restent (ils informent), sans mouvement. */
+@media (prefers-reduced-motion: reduce) {
+    .swp-mi-confirme,
+    .swp-mi-flash,
+    .swp-mi-flash-ok,
+    img.swp-mi-revele,
+    :is([data-menu-fond], [data-filtres-fond], [data-report-modal], #modal-publiee, #msg-lightbox,
+        [data-dialogue], [data-gagne], [role="dialog"] > [data-fermer].absolute.inset-0,
+        [data-feuille] > [data-fermer-articles].absolute.inset-0, .swp-voile) {
+        animation: none;
+    }
+    img.swp-mi-attente { animation: none; }
+    .swp-mi-coche svg,
+    .swp-mi-flash-coche svg { animation: none; }
+    .swp-mi-envoi::after { animation-duration: 1.2s; }
+}
+/* Téléphone modeste : fond d'attente fixe, sans reflet animé. */
+html.swp-sans-flou img.swp-mi-attente { animation: none; background-image: none; }

@@ -201,16 +201,16 @@
                                 <div class="mt-3 rounded-2xl border border-teal-100 bg-white p-3 text-gray-900 shadow-sm">
                                     <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-teal-700">Répondre à cette offre</p>
                                     <div class="flex flex-wrap gap-2">
-                                        <form method="POST" action="{{ route('offers.accept', $inlineOffer) }}">
+                                        <form method="POST" action="{{ route('offers.accept', $inlineOffer) }}" data-envoi-unique="Acceptation…">
                                             @csrf
                                             <button class="rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700">Accepter</button>
                                         </form>
-                                        <form method="POST" action="{{ route('offers.refuse', $inlineOffer) }}">
+                                        <form method="POST" action="{{ route('offers.refuse', $inlineOffer) }}" data-envoi-unique="Refus…">
                                             @csrf
                                             <button class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Refuser</button>
                                         </form>
                                     </div>
-                                    <form method="POST" action="{{ route('offers.counter', ['listing' => $listing, 'user' => $user]) }}" class="mt-2 flex gap-2">
+                                    <form method="POST" action="{{ route('offers.counter', ['listing' => $listing, 'user' => $user]) }}" class="mt-2 flex gap-2" data-envoi-unique="Envoi…">
                                         @csrf
                                         <input type="number" name="amount" min="1" required placeholder="Autre prix"
                                                class="w-28 rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
@@ -395,7 +395,7 @@
                 <textarea id="body" name="body" rows="1" placeholder="Écrire un message…"
                           class="max-h-32 min-h-11 flex-1 resize-none rounded-3xl border-0 bg-gray-100 px-4 py-2.5 text-base leading-6 outline-none focus:ring-2 focus:ring-teal-100">{{ old('body') }}</textarea>
 
-                <button data-envoyer class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-teal-600 text-white transition hover:bg-teal-700 disabled:bg-gray-200 disabled:text-gray-400" aria-label="Envoyer">
+                <button data-envoyer data-swp-confirme="message" class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-teal-600 text-white transition hover:bg-teal-700 disabled:bg-gray-200 disabled:text-gray-400" aria-label="Envoyer">
                     <svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z"/></svg>
                 </button>
             </div>

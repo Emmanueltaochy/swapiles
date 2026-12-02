@@ -21,6 +21,8 @@
  */
 import * as Turbo from '@hotwired/turbo';
 import './mini-live';
+import './optimiste';
+import './micro-interactions';
 
 Turbo.config.forms.mode = 'optin';
 
@@ -766,7 +768,8 @@ window.Turbo = Turbo;
 
     document.addEventListener('turbo:click', (event) => {
         const lien = event.target;
-        sens = lien && lien.hasAttribute && lien.hasAttribute('data-onglet') ? null : 'avant';
+        // Onglets (menu du bas, onglets d'une page) : changement instantané.
+        sens = lien && lien.hasAttribute && (lien.hasAttribute('data-onglet') || lien.hasAttribute('data-sans-glisse')) ? null : 'avant';
     });
 
     // Retour par le geste du téléphone : il a déjà fait glisser la page, on
@@ -782,7 +785,8 @@ window.Turbo = Turbo;
     document.addEventListener('turbo:render', () => {
         const html = document.documentElement;
         delete html.dataset.sens;
-        if (!sens || window.matchMedia('(min-width: 1024px)').matches) {
+        // La photo de la carte se transforme déjà (micro-interactions.js) : pas de glissement en plus.
+        if (!sens || html.classList.contains('swp-morphose') || window.matchMedia('(min-width: 1024px)').matches) {
             sens = null;
             return;
         }

@@ -71,7 +71,7 @@
 
             <form method="POST" action="{{ route('account.pro.shopify.importer') }}" class="mt-4">
                 @csrf
-                <button type="submit" class="w-full rounded-2xl bg-teal-600 px-4 py-3 font-bold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Importer mes produits</button>
+                <button type="submit" data-swp-confirme="shopify-importer" class="w-full rounded-2xl bg-teal-600 px-4 py-3 font-bold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Importer mes produits</button>
             </form>
             <p class="mt-2 text-xs text-gray-500">Synchronisation automatique toutes les 15 minutes : une annonce par taille / variante en stock, masquée quand le stock tombe à 0, remise en ligne après chaque vente tant qu’il en reste.</p>
         </section>
@@ -152,7 +152,7 @@
                            class="mt-1 block w-full rounded-xl border border-gray-300 px-3 py-3 text-base focus:border-teal-500 focus:ring-2 focus:ring-teal-500">
                     @error('client_secret')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
-                <button type="submit" class="w-full rounded-2xl bg-teal-600 px-4 py-3 font-bold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Connecter</button>
+                <button type="submit" data-swp-confirme="shopify-connecter" class="w-full rounded-2xl bg-teal-600 px-4 py-3 font-bold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Connecter</button>
             </form>
         </section>
     @endif

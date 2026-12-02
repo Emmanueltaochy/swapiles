@@ -1,0 +1,548 @@
+/**
+ * RÉACTION IMMÉDIATE (seuil de Doherty : moins de 100 ms).
+ *
+ * Les gestes fréquents (cœur, « Suivre », envoi d'un message, d'une offre)
+ * changent l'écran TOUT DE SUITE, sans attendre le serveur. L'appel part en
+ * arrière-plan ; la réponse du serveur reste la vérité : on s'aligne dessus.
+ * Si le serveur refuse ou si le réseau tombe, on remet l'état d'avant et
+ * une petite bulle l'explique (« Pas de connexion, réessaie »).
+ *
+ * Touchers rapides (cœur tapé 3 fois de suite) : on ne garde que l'état
+ * final voulu. Une seule requête à la fois par cœur ; si l'avis a changé
+ * pendant le trajet, une seule requête de plus remet le serveur d'accord.
+ *
+ * Changement d'icône (🤍 → ❤️, « Suivre » → « ✓ Abonné », « Lien copié ») :
+ * fondu enchaîné avec un léger flou et un petit zoom (≈ 180 ms), au lieu
+ * d'un remplacement sec. Sans animation si le téléphone demande moins de
+ * mouvement (prefers-reduced-motion).
+ *
+ * Les anciens scripts public/js/favorite.js et follow.js restent en secours :
+ * ils s'effacent dès que ce fichier est chargé (window.swpOptimiste).
+ */
+
+const mouvementReduit = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function jeton() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') : '';
+}
+
+/* ---------------------------------------------------------------------------
+ * Bulle d'information (une seule à la fois)
+ * ------------------------------------------------------------------------- */
+
+let bulleCourante = null;
+let bulleMinuteur = null;
+
+export function toast(texte) {
+    if (bulleCourante) bulleCourante.remove();
+    clearTimeout(bulleMinuteur);
+
+    const bulle = document.createElement('div');
+    bulle.setAttribute('role', 'status');
+    bulle.setAttribute('data-swp-toast', '');
+    bulle.textContent = texte;
+    bulle.style.cssText = 'position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10001;'
+        + 'max-width:min(92vw,420px);background:#111827;color:#fff;padding:12px 16px;border-radius:14px;'
+        + 'font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center;pointer-events:none';
+    document.body.appendChild(bulle);
+    bulleCourante = bulle;
+
+    if (bulle.animate && !mouvementReduit()) {
+        bulle.animate([
+            { opacity: 0, transform: 'translate(-50%, 10px) scale(.96)' },
+            { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
+        ], { duration: 160, easing: 'ease-out' });
+    }
+
+    bulleMinuteur = setTimeout(() => {
+        if (bulleCourante === bulle) bulleCourante = null;
+        bulle.remove();
+    }, 3200);
+}
+
+/* ---------------------------------------------------------------------------
+ * Fondu enchaîné d'icône / de libellé, avec léger flou
+ * ------------------------------------------------------------------------- */
+
+const DUREE_SORTIE = 150;
+const DUREE_ENTREE = 190;
+
+/**
+ * Remplace le contenu de `el` par `html` avec un fondu flou.
+ * L'ancien et le nouveau contenu sont superposés (même case de grille)
+ * le temps de l'animation, puis il ne reste que le nouveau.
+ */
+export function echanger(el, html) {
+    if (!el) return;
+    // Pendant une animation, le contenu « actuel » est celui qui arrive.
+    const actuel = el._swpAnims ? el._swpCible : el.innerHTML.trim();
+    if (actuel === html) return;
+
+    if (el._swpAnims) el._swpAnims.forEach((a) => a.cancel());
+    el._swpAnims = null;
+    el._swpCible = html;
+
+    if (mouvementReduit() || !el.animate) {
+        el.innerHTML = html;
+        return;
+    }
+
+    const pile = document.createElement('span');
+    pile.setAttribute('data-swp-ech', '');
+    pile.style.cssText = 'display:inline-grid;place-items:center;vertical-align:middle;line-height:inherit';
+
+    const vieux = document.createElement('span');
+    vieux.innerHTML = actuel;
+    vieux.setAttribute('aria-hidden', 'true');
+    vieux.style.cssText = 'grid-area:1/1;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:inherit';
+
+    const neuf = document.createElement('span');
+    neuf.innerHTML = html;
+    neuf.style.cssText = 'grid-area:1/1;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:inherit';
+
+    pile.append(vieux, neuf);
+    el.replaceChildren(pile);
+
+    const sortie = vieux.animate([
+        { opacity: 1, filter: 'blur(0)', transform: 'scale(1)' },
+        { opacity: 0, filter: 'blur(4px)', transform: 'scale(.6)' },
+    ], { duration: DUREE_SORTIE, easing: 'ease-in', fill: 'forwards' });
+
+    const entree = neuf.animate([
+        { opacity: 0, filter: 'blur(4px)', transform: 'scale(.6)' },
+        { opacity: 1, filter: 'blur(0)', transform: 'scale(1)' },
+    ], { duration: DUREE_ENTREE, easing: 'cubic-bezier(.2,.9,.3,1.25)' });
+
+    el._swpAnims = [sortie, entree];
+    entree.onfinish = () => {
+        if (el._swpAnims && el._swpAnims[1] === entree) {
+            el._swpAnims = null;
+            el.innerHTML = html;
+        }
+    };
+}
+
+function rebond(el) {
+    el.classList.remove('swp-coeur-pop');
+    void el.offsetWidth;
+    el.classList.add('swp-coeur-pop');
+}
+
+/* ---------------------------------------------------------------------------
+ * Appel au serveur (jeton CSRF périmé : un nouvel essai avec le jeton neuf)
+ * ------------------------------------------------------------------------- */
+
+class ErreurServeur extends Error {
+    constructor(message, statut) {
+        super(message);
+        this.statut = statut;
+    }
+}
+
+const PAS_DE_CONNEXION = 'Pas de connexion, réessaie';
+
+async function poster(url, { keepalive = false } = {}) {
+    const envoyer = () => fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive,
+        headers: {
+            'X-CSRF-TOKEN': jeton(),
+            'X-Requested-With': 'XMLHttpRequest',
+            Accept: 'application/json',
+        },
+    });
+
+    let r;
+    try {
+        r = await envoyer();
+        if (r.status === 419) {
+            const data = await r.clone().json().catch(() => null);
+            if (data && data.jeton) {
+                const meta = document.querySelector('meta[name="csrf-token"]');
+                if (meta) meta.setAttribute('content', data.jeton);
+                r = await envoyer();
+            }
+        }
+    } catch (e) {
+        throw new ErreurServeur(PAS_DE_CONNEXION, 0);
+    }
+
+    const data = await r.json().catch(() => null);
+    if (!r.ok || !data) {
+        let message = data && data.message ? data.message : '';
+        if (r.status === 401) message = 'Connecte-toi pour continuer';
+        else if (r.status === 419) message = 'Page expirée, recharge-la';
+        else if (r.status === 429) message = 'Doucement… réessaie dans un instant';
+        else if (!message || r.status >= 500) message = 'Le serveur n’a pas répondu, réessaie';
+        throw new ErreurServeur(message, r.status);
+    }
+
+    return data;
+}
+
+/* ---------------------------------------------------------------------------
+ * Moteur commun : bascule optimiste qui converge vers l'état voulu
+ * ------------------------------------------------------------------------- */
+
+const ATTENTE_REGROUPEMENT = 160; // ms : touchers rapprochés = un seul envoi
+const ENVOIS_MAX = 3;
+
+/**
+ * @param {object} o
+ *   lire(cle)            -> état affiché actuellement (bool)
+ *   peindre(cle, etat, { anime, depuisServeur })
+ *   compter(cle, nombre|null, etatVoulu, etatServeur) : met les compteurs à jour
+ *   lireReponse(data)    -> état renvoyé par le serveur (bool)
+ *   apresSucces(cle, etatFinal, etatInitial)
+ */
+function creerBascule(o) {
+    const etats = new Map();
+
+    function etat(cle) {
+        let e = etats.get(cle);
+        if (!e) {
+            const affiche = o.lire(cle);
+            e = { serveur: affiche, voulu: affiche, initial: affiche, vol: false, minuteur: null, envois: 0, compte: null };
+            etats.set(cle, e);
+        }
+        return e;
+    }
+
+    function synchroniser(cle, keepalive = false) {
+        const e = etat(cle);
+        clearTimeout(e.minuteur);
+        e.minuteur = null;
+        if (e.vol) return;
+
+        if (e.voulu === e.serveur || e.envois >= ENVOIS_MAX) {
+            // Terminé : l'écran montre la vérité du serveur.
+            if (e.voulu !== e.serveur) {
+                e.voulu = e.serveur;
+                o.peindre(cle, e.serveur, { anime: true });
+            }
+            o.compter(cle, e.compte, e.serveur, e.serveur);
+            if (o.apresSucces && e.serveur !== e.initial) o.apresSucces(cle, e.serveur, e.initial);
+            etats.delete(cle);
+            return;
+        }
+
+        e.vol = true;
+        e.envois++;
+        poster(o.url(cle), { keepalive })
+            .then((data) => {
+                e.serveur = o.lireReponse(data);
+                if (typeof data.count !== 'undefined') e.compte = Number(data.count);
+                e.vol = false;
+                synchroniser(cle);
+            })
+            .catch((err) => {
+                // Échec : on remet l'état connu du serveur, jamais un affichage faux.
+                e.vol = false;
+                clearTimeout(e.minuteur);
+                o.peindre(cle, e.serveur, { anime: true });
+                o.compter(cle, e.compte, e.serveur, e.serveur);
+                etats.delete(cle);
+                toast(err && err.message ? err.message : PAS_DE_CONNEXION);
+            });
+    }
+
+    function basculer(cle, force) {
+        const e = etat(cle);
+        const voulu = typeof force === 'boolean' ? force : !e.voulu;
+        if (voulu === e.voulu) {
+            if (!e.vol && !e.minuteur) etats.delete(cle);
+            return voulu;
+        }
+
+        e.voulu = voulu;
+        // 1) l'écran change tout de suite…
+        o.peindre(cle, voulu, { anime: true });
+        o.compter(cle, e.compte, voulu, e.serveur);
+        // 2) …le serveur est prévenu juste après (touchers rapprochés regroupés).
+        if (!e.vol) {
+            clearTimeout(e.minuteur);
+            e.minuteur = setTimeout(() => synchroniser(cle), ATTENTE_REGROUPEMENT);
+        }
+        return voulu;
+    }
+
+    // La page se ferme pendant le regroupement : on envoie quand même.
+    function toutEnvoyer() {
+        etats.forEach((e, cle) => {
+            if (e.minuteur) synchroniser(cle, true);
+        });
+    }
+
+    return { basculer, toutEnvoyer, etat };
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. FAVORIS : cartes (grilles, listes, page Favoris) et fiche annonce
+ * ------------------------------------------------------------------------- */
+
+const COEUR_PLEIN = '❤️';
+const COEUR_VIDE = '🤍';
+
+function boutonsFavori(url) {
+    return Array.from(document.querySelectorAll('button[data-favori-url], #favorite-toggle[data-url]'))
+        .filter((b) => (b.id === 'favorite-toggle' ? b.dataset.url : b.dataset.favoriUrl) === url);
+}
+
+function estFavori(b) {
+    return b.id === 'favorite-toggle' ? b.dataset.favorited === '1' : b.dataset.favori === '1';
+}
+
+function lireNombre(el) {
+    const n = parseInt(String(el.textContent).replace(/[^\d]/g, ''), 10);
+    return Number.isNaN(n) ? 0 : n;
+}
+
+const favoris = creerBascule({
+    url: (url) => url,
+    lire: (url) => {
+        const b = boutonsFavori(url)[0];
+        return b ? estFavori(b) : false;
+    },
+    lireReponse: (data) => !!data.favorited,
+    peindre(url, favori, { anime }) {
+        boutonsFavori(url).forEach((b) => {
+            const avant = estFavori(b);
+            if (b.id === 'favorite-toggle') b.dataset.favorited = favori ? '1' : '0';
+            else b.dataset.favori = favori ? '1' : '0';
+            b.setAttribute('aria-pressed', favori ? 'true' : 'false');
+            b.setAttribute('aria-label', favori ? 'Retirer des favoris' : 'Ajouter aux favoris');
+            echanger(b, favori ? COEUR_PLEIN : COEUR_VIDE);
+            if (anime && favori && !avant && !mouvementReduit()) rebond(b);
+        });
+    },
+    compter(url, compteServeur, voulu, serveur) {
+        // Compteur de la fiche annonce (« ❤️ 12 favoris »).
+        const principal = document.getElementById('favorite-toggle');
+        const compte = document.getElementById('favorite-count');
+        if (!principal || !compte || principal.dataset.url !== url) return;
+
+        if (compte.dataset.swpBase === undefined) compte.dataset.swpBase = String(lireNombre(compte));
+        const base = compteServeur !== null ? compteServeur : Number(compte.dataset.swpBase);
+        if (compteServeur !== null) compte.dataset.swpBase = String(compteServeur);
+        // Écart entre ce que veut le membre et ce que le serveur sait déjà.
+        let n = base + (voulu === serveur ? 0 : (voulu ? 1 : -1));
+        n = Math.max(0, n);
+        const texte = new Intl.NumberFormat('fr-FR').format(n);
+        if (compte.textContent !== texte) {
+            compte.textContent = texte;
+            if (compte.animate && !mouvementReduit()) {
+                compte.animate([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' });
+            }
+        }
+        const pluriel = document.getElementById('favorite-plural');
+        if (pluriel) pluriel.textContent = n > 1 ? 's' : '';
+    },
+});
+
+// Cœurs des cartes (le cœur de la fiche annonce passe par fiche-photos.js).
+document.addEventListener('click', (e) => {
+    const bouton = e.target.closest && e.target.closest('button[data-favori-url]');
+    if (!bouton) return;
+    e.preventDefault();
+    e.stopPropagation();
+    favoris.basculer(bouton.dataset.favoriUrl);
+});
+
+/* ---------------------------------------------------------------------------
+ * 2. SUIVRE UN DRESSING
+ * ------------------------------------------------------------------------- */
+
+function boutonsSuivre(vendeur) {
+    return Array.from(document.querySelectorAll('[data-suivre-url]'))
+        .filter((b) => b.dataset.suivreVendeur === vendeur);
+}
+
+const suivis = creerBascule({
+    url: (vendeur) => (boutonsSuivre(vendeur)[0] || {}).dataset?.suivreUrl,
+    lire: (vendeur) => {
+        const b = boutonsSuivre(vendeur)[0];
+        return b ? b.dataset.suivi === '1' : false;
+    },
+    lireReponse: (data) => !!data.following,
+    peindre(vendeur, suivi) {
+        boutonsSuivre(vendeur).forEach((b) => {
+            b.dataset.suivi = suivi ? '1' : '0';
+            b.setAttribute('aria-pressed', suivi ? 'true' : 'false');
+            const libelle = b.querySelector('[data-suivre-libelle]');
+            if (libelle) echanger(libelle, suivi ? '✓ Abonné' : 'Suivre');
+        });
+    },
+    compter(vendeur, compteServeur, voulu, serveur) {
+        document.querySelectorAll('[data-abonnes-de="' + vendeur + '"]').forEach((el) => {
+            if (el.dataset.swpBase === undefined) el.dataset.swpBase = String(lireNombre(el));
+            const base = compteServeur !== null ? compteServeur : Number(el.dataset.swpBase);
+            if (compteServeur !== null) el.dataset.swpBase = String(compteServeur);
+            const n = Math.max(0, base + (voulu === serveur ? 0 : (voulu ? 1 : -1)));
+            el.textContent = new Intl.NumberFormat('fr-FR').format(n) + ' abonné' + (n > 1 ? 's' : '');
+        });
+    },
+    apresSucces(vendeur, suivi) {
+        if (!suivi) return;
+        const b = boutonsSuivre(vendeur)[0];
+        toast('Tu suis ' + ((b && b.dataset.suivreNom) || 'ce dressing') + ' : tu seras prévenu de chaque nouvel article.');
+    },
+});
+
+document.addEventListener('click', (e) => {
+    const bouton = e.target.closest && e.target.closest('[data-suivre-url]');
+    if (!bouton) return;
+    e.preventDefault();
+    e.stopPropagation();
+    suivis.basculer(bouton.dataset.suivreVendeur);
+});
+
+window.addEventListener('pagehide', () => {
+    favoris.toutEnvoyer();
+    suivis.toutEnvoyer();
+});
+
+/* ---------------------------------------------------------------------------
+ * 4. MESSAGERIE : la bulle apparaît tout de suite, avec « envoi… »
+ *
+ * Le formulaire reste un envoi classique (modération, pièce jointe, réponses
+ * rapides inchangées) : on n'empêche rien, on montre seulement le message
+ * pendant que la page suivante arrive. Si le serveur renvoie une erreur ou
+ * l'avertissement de modération, la page rechargée l'affiche à la place.
+ * ------------------------------------------------------------------------- */
+
+function bulleEnvoi(form) {
+    const fil = document.querySelector('[data-conversation] [data-fil]');
+    const champ = form.querySelector('#body');
+    const fichier = form.querySelector('#attachment');
+    if (!fil || !champ) return;
+
+    const texte = champ.value.trim();
+    const nomFichier = fichier && fichier.files && fichier.files.length ? fichier.files[0].name : '';
+    if (!texte && !nomFichier) return;
+
+    fil.querySelectorAll('[data-envoi-en-cours]').forEach((n) => n.remove());
+
+    const ligne = document.createElement('div');
+    ligne.setAttribute('data-envoi-en-cours', '');
+    ligne.className = 'group relative mb-1.5 flex items-end justify-end';
+
+    const bulle = document.createElement('div');
+    bulle.className = 'max-w-[78%]';
+    const corps = document.createElement('div');
+    corps.className = 'rounded-3xl rounded-br-md bg-teal-600 px-4 py-2.5 text-[15px] leading-snug text-white opacity-80';
+
+    if (nomFichier) {
+        const pj = document.createElement('p');
+        pj.className = 'mb-1 truncate text-sm text-white/90';
+        pj.textContent = '📎 ' + nomFichier;
+        corps.appendChild(pj);
+    }
+    if (texte) {
+        const p = document.createElement('p');
+        p.className = 'whitespace-pre-line break-words';
+        p.textContent = texte;
+        corps.appendChild(p);
+    }
+    const etat = document.createElement('p');
+    etat.className = 'mt-1 text-right text-[10px] text-white/70';
+    etat.textContent = 'envoi…';
+    corps.appendChild(etat);
+
+    bulle.appendChild(corps);
+    ligne.appendChild(bulle);
+    fil.appendChild(ligne);
+    fil.scrollTop = fil.scrollHeight;
+
+    if (ligne.animate && !mouvementReduit()) {
+        ligne.animate([
+            { opacity: 0, transform: 'translateY(8px) scale(.97)' },
+            { opacity: 1, transform: 'none' },
+        ], { duration: 160, easing: 'ease-out' });
+    }
+
+    // Toujours pas de nouvelle page après 12 s : on le dit.
+    setTimeout(() => {
+        if (ligne.isConnected) etat.textContent = 'envoi lent… vérifie ta connexion';
+    }, 12000);
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. FORMULAIRES À ENVOI UNIQUE (offre, contre-offre…) : retour immédiat
+ *    et pas de double envoi.  <form data-envoi-unique="Envoi de ton offre…">
+ * ------------------------------------------------------------------------- */
+
+const ROUE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0">'
+    + '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/>'
+    + '<path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round">'
+    + '<animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur=".7s" repeatCount="indefinite"/></path></svg>';
+
+function echapper(t) {
+    const d = document.createElement('div');
+    d.textContent = t;
+    return d.innerHTML;
+}
+
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+
+    if (form.hasAttribute('data-envoi-unique')) {
+        if (form.dataset.swpEnvoi === '1') {
+            // Deuxième appui pendant l'envoi : ignoré.
+            e.preventDefault();
+            return;
+        }
+        if (e.defaultPrevented) return; // confirmation refusée, validation…
+        form.dataset.swpEnvoi = '1';
+        const bouton = e.submitter || form.querySelector('button:not([type=button]), [type=submit]');
+        if (bouton) {
+            bouton.setAttribute('aria-busy', 'true');
+            bouton.style.pointerEvents = 'none';
+            bouton.style.opacity = '.75';
+            bouton.dataset.swpAvant = bouton.innerHTML;
+            const libelle = form.getAttribute('data-envoi-unique') || 'Envoi…';
+            echanger(bouton, '<span style="display:inline-flex;align-items:center;gap:8px">' + ROUE + echapper(libelle) + '</span>');
+        }
+        return;
+    }
+
+    if (form.id === 'compose-form' && !e.defaultPrevented) {
+        bulleEnvoi(form);
+    }
+});
+
+// Retour arrière (page gardée en cache) : boutons et fil remis à zéro.
+window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    document.querySelectorAll('form[data-envoi-unique][data-swp-envoi]').forEach((form) => {
+        delete form.dataset.swpEnvoi;
+        form.querySelectorAll('[aria-busy="true"]').forEach((b) => {
+            b.removeAttribute('aria-busy');
+            b.style.pointerEvents = '';
+            b.style.opacity = '';
+            if (b.dataset.swpAvant !== undefined) {
+                if (b._swpAnims) b._swpAnims.forEach((a) => a.cancel());
+                b._swpAnims = null;
+                b.innerHTML = b.dataset.swpAvant;
+            }
+        });
+    });
+    document.querySelectorAll('[data-envoi-en-cours]').forEach((n) => n.remove());
+});
+
+/* ---------------------------------------------------------------------------
+ * Accès pour les autres scripts (fiche-photos.js, share.js, live)
+ * ------------------------------------------------------------------------- */
+
+window.swpOptimiste = {
+    toast,
+    echanger,
+    /** Bascule (ou force) le favori d'un bouton ; renvoie l'état affiché. */
+    favori(bouton, force) {
+        const url = bouton.id === 'favorite-toggle' ? bouton.dataset.url : bouton.dataset.favoriUrl;
+        if (!url) return estFavori(bouton);
+        return favoris.basculer(url, force);
+    },
+};

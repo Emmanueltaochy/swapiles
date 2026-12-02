@@ -49,7 +49,7 @@
 
             <input type="hidden" name="country_code" value="FR">
 
-            <button class="w-full bg-teal-600 hover:bg-teal-700 text-white font-extrabold rounded-2xl px-6 py-4">
+            <button data-swp-confirme="adresse-enregistrer" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-extrabold rounded-2xl px-6 py-4">
                 Enregistrer mon adresse
             </button>
         </form>

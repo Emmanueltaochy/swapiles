@@ -495,7 +495,7 @@
                                         @if($canOffer)
                                             <div class="rounded-xl border border-gray-100 bg-gray-50 p-4">
                                                 <p class="mb-3 font-semibold text-gray-900">Faire une offre</p>
-                                                <form method="POST" action="{{ route('offers.store', $listing) }}" class="space-y-3">
+                                                <form method="POST" action="{{ route('offers.store', $listing) }}" class="space-y-3" data-envoi-unique="Envoi de ton offre…">
                                                     @csrf
                                                     <div class="relative">
                                                         <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-teal-700">€</span>
@@ -551,7 +551,7 @@
                                                 <p class="mt-1 text-sm text-gray-600">{{ $empechementOffre }}</p>
                                             @else
                                                 <p class="mt-1 text-sm text-gray-700">Proposez-leur une réduction pendant 48 h : ce sont vos acheteurs les plus intéressés.</p>
-                                                <form method="POST" action="{{ route('offers.favoris', $listing) }}" class="mt-3 space-y-2"
+                                                <form method="POST" action="{{ route('offers.favoris', $listing) }}" class="mt-3 space-y-2" data-envoi-unique="Envoi de l’offre…"
                                                       onsubmit="return confirm('Envoyer cette offre à {{ $nbFans }} personne{{ $nbFans > 1 ? 's' : '' }} ?');">
                                                     @csrf
                                                     <div class="grid grid-cols-3 gap-2">

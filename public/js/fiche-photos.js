@@ -92,6 +92,14 @@
 
         // Appelle la route favoris (bascule) et met à jour le bouton et le compteur.
         function basculer(btn, afficherBulle) {
+            // Réaction immédiate (resources/js/optimiste.js) : le cœur et le
+            // compteur changent tout de suite, le serveur suit en arrière-plan.
+            if (window.swpOptimiste) {
+                var favori = window.swpOptimiste.favori(btn);
+                if (favori) rebond(btn);
+                if (afficherBulle) bulle(favori ? '❤️ Ajouté aux favoris' : 'Favori retiré');
+                return Promise.resolve({ favorited: favori });
+            }
             if (enCours) return enCours;
             var url = btn.dataset.url;
             if (!url) return Promise.resolve(null);
@@ -138,6 +146,11 @@
 
         // Double toucher : ajoute, ne retire jamais.
         function ajouter(btn) {
+            if (window.swpOptimiste) {
+                if (btn.dataset.favorited !== '1') return basculer(btn, true);
+                rebond(btn);
+                return Promise.resolve();
+            }
             var attente = enCours || Promise.resolve();
             return attente.then(function () {
                 if (btn.dataset.favorited === '1') {
@@ -214,6 +227,8 @@
                 activer(i, false);
             }, function (i) {
                 if (carrousel) carrousel.scrollTo({ left: i * carrousel.clientWidth });
+            }, function (i) {
+                return slides[i];
             });
 
             function precharger(i) {
@@ -333,7 +348,39 @@
          * Visionneuse plein écran
          * ---------------------------------------------------------------- */
 
-        function creerVisionneuse(modal, n, surChangement, surFermeture) {
+        /* ------------------------------------------------------------------
+         * Agrandir au lieu de remplacer (FLIP) : la photo touchée grandit
+         * depuis sa place dans la page jusqu'au plein écran, et y retourne à
+         * la fermeture. Rectangle réellement dessiné d'une image (object-fit).
+         * ---------------------------------------------------------------- */
+        function rectDessine(img, boite, nw, nh) {
+            var cover = getComputedStyle(img).objectFit === 'cover';
+            var r = (cover ? Math.max : Math.min)(boite.width / nw, boite.height / nh);
+            var w = nw * r, h = nh * r;
+            return { x: boite.left + (boite.width - w) / 2, y: boite.top + (boite.height - h) / 2, w: w, h: h };
+        }
+
+        // Transformation (origine en haut à gauche) et découpe qui placent la
+        // photo plein écran (cible, dans une diapo W×H) sur la photo de la page.
+        function versSource(source, cible, W, H, rayon) {
+            var nw = source.naturalWidth, nh = source.naturalHeight;
+            if (!nw || !nh) return null;
+            var boite = source.getBoundingClientRect();
+            if (boite.width < 2 || boite.bottom < 0 || boite.top > H || boite.right < 0 || boite.left > W) return null;
+            var S = rectDessine(source, boite, nw, nh);
+            var T = rectDessine(cible, { left: 0, top: 0, width: W, height: H }, nw, nh);
+            var k = S.w / T.w;
+            var tx = S.x - T.x * k, ty = S.y - T.y * k;
+            // Partie visible : le dessin, limité à la case de la photo.
+            var gx = Math.max(S.x, boite.left), gy = Math.max(S.y, boite.top);
+            var dx = Math.min(S.x + S.w, boite.right), dy = Math.min(S.y + S.h, boite.bottom);
+            return {
+                transform: 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + k + ')',
+                clipPath: 'inset(' + ((gy - ty) / k) + 'px ' + (W - (dx - tx) / k) + 'px ' + (H - (dy - ty) / k) + 'px ' + ((gx - tx) / k) + 'px round ' + (rayon / k) + 'px)'
+            };
+        }
+
+        function creerVisionneuse(modal, n, surChangement, surFermeture, sourceDe) {
             if (!modal) return null;
 
             var fond = modal.querySelector('[data-visionneuse-fond]');
@@ -440,6 +487,32 @@
                 if (commandes) commandes.style.opacity = v ? '1' : '0';
             }
 
+            var DOUX = 'cubic-bezier(.2,.8,.2,1)';
+            var animFlip = null, cachee = null;
+
+            function arreterFlip() {
+                if (animFlip) { animFlip.forEach(function (a) { a.cancel(); }); animFlip = null; }
+                if (cachee) { cachee.style.visibility = ''; cachee = null; }
+                diapos.forEach(function (d) { d.style.transformOrigin = ''; });
+            }
+
+            // Joue la photo (diapo), le fond noir et les commandes ensemble.
+            function jouerFlip(diapo, images, ouvre, duree, fin) {
+                arreterFlip();
+                diapo.style.transformOrigin = '0 0';
+                var opts = { duration: duree, easing: DOUX, fill: 'both' };
+                animFlip = [
+                    diapo.animate(images, opts),
+                    fond.animate([{ opacity: ouvre ? 0 : parseFloat(getComputedStyle(fond).opacity) }, { opacity: ouvre ? 1 : 0 }], opts)
+                ];
+                if (commandes) animFlip.push(commandes.animate([{ opacity: ouvre ? 0 : 1 }, { opacity: ouvre ? 1 : 0 }], opts));
+                animFlip[0].onfinish = function () {
+                    cachee = null;
+                    arreterFlip();
+                    fin();
+                };
+            }
+
             function ouvrir(i) {
                 modal.classList.remove('hidden');
                 document.body.classList.add('overflow-hidden');
@@ -452,11 +525,24 @@
                 charger(index);
                 majIndicateurs();
                 placerPiste(0, false);
-                if (modal.animate && !reduit) modal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+                if (!modal.animate || reduit) return;
+
+                var source = sourceDe && sourceDe(index);
+                var depart = source && versSource(source, imgs[index], W, H, 0);
+                if (!depart) {
+                    modal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+                    return;
+                }
+                jouerFlip(diapos[index], [depart, { transform: 'translate3d(0,0,0) scale(1)', clipPath: 'inset(0px 0px 0px 0px round 0px)' }], true, 240, function () {
+                    source.style.visibility = '';
+                });
+                cachee = source;
+                source.style.visibility = 'hidden';
             }
 
             function fermer(versLeBas) {
                 if (!ouverte()) return;
+                arreterFlip();
                 var finir = function () {
                     modal.classList.add('hidden');
                     document.body.classList.remove('overflow-hidden');
@@ -467,6 +553,29 @@
                     remettreZoom();
                     surFermeture(index);
                 };
+                // La photo retourne à sa place dans la page (même depuis le
+                // geste « glisser vers le bas », en partant de là où elle est).
+                var source = !reduit && modal.animate && sourceDe && sourceDe(index);
+                if (source) {
+                    surFermeture(index); // la page montre la même photo
+                    remettreZoom();
+                    var arrivee = versSource(source, imgs[index], W, H, 0);
+                    if (arrivee) {
+                        var d = diapos[index];
+                        var m = new DOMMatrix(getComputedStyle(d).transform === 'none' ? undefined : getComputedStyle(d).transform);
+                        // Même transformation, exprimée depuis le coin haut gauche.
+                        var depart = 'translate3d(' + (m.e + (1 - m.a) * W / 2) + 'px,' + (m.f + (1 - m.d) * H / 2) + 'px,0) scale(' + m.a + ')';
+                        d.style.transition = 'none';
+                        fond.style.transition = 'none';
+                        jouerFlip(d, [{ transform: depart, clipPath: 'inset(0px 0px 0px 0px round 0px)' }, arrivee], false, versLeBas ? 200 : 220, function () {
+                            source.style.visibility = '';
+                            finir();
+                        });
+                        cachee = source;
+                        source.style.visibility = 'hidden';
+                        return;
+                    }
+                }
                 if (versLeBas && !reduit) {
                     diapos[index].style.transition = 'transform .2s ease-in';
                     diapos[index].style.transform = 'translate3d(0,' + H + 'px,0) scale(.8)';

@@ -48,6 +48,8 @@
             return;
         }
 
+        // Remplacé par resources/js/optimiste.js dès qu'il est chargé.
+        if (window.swpOptimiste) return;
         var bouton = e.target.closest('[data-suivre-url]');
         if (!bouton) return;
 

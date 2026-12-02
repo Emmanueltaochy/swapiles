@@ -28,7 +28,7 @@
     {{-- Onglets : lives des particuliers / des pros --}}
     <nav class="mt-6 grid grid-cols-2 rounded-2xl bg-gray-100 p-1" aria-label="Type de vendeurs">
         @foreach(['particuliers' => '👗 Particuliers', 'pros' => '🏪 Pros'] as $cle => $libelle)
-            <a href="{{ route('live.index', $cle === 'pros' ? ['vendeurs' => 'pros'] : []) }}" @if($onglet === $cle) aria-current="page" @endif
+            <a href="{{ route('live.index', $cle === 'pros' ? ['vendeurs' => 'pros'] : []) }}" @if($onglet === $cle) aria-current="page" @endif data-sans-glisse
                class="flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-extrabold {{ $onglet === $cle ? 'bg-white text-gray-900 shadow' : 'text-gray-500' }}">
                 {{ $libelle }}
                 @if($nbEnDirect[$cle] > 0)<span class="rounded-full bg-red-600 px-1.5 py-px text-[10px] font-extrabold text-white">{{ $nbEnDirect[$cle] }} LIVE</span>@endif

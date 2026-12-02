@@ -86,7 +86,7 @@
                             <form method="POST" action="{{ route('account.relay.deposit', $t) }}" class="shrink-0">
                                 @csrf
                                 @method('PATCH')
-                                <button class="rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold px-4 py-2.5 text-sm">
+                                <button data-swp-confirme="relais-recu" class="rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold px-4 py-2.5 text-sm">
                                     Colis reçu
                                 </button>
                             </form>
@@ -120,7 +120,7 @@
                                            placeholder="Ex : ABC234"
                                            class="mt-1 w-36 rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-bold uppercase tracking-widest focus:border-teal-500 focus:ring-teal-500 @error('pickup_code') border-red-500 @enderror">
                                 </div>
-                                <button class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 text-sm">
+                                <button data-swp-confirme="relais-remettre" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 text-sm">
                                     Remettre
                                 </button>
                             </form>
@@ -162,7 +162,7 @@
                                     <input id="code-r-{{ $t->id }}" name="pickup_code" required maxlength="12" autocomplete="off" placeholder="Ex : ABC234"
                                            class="mt-1 w-36 rounded-xl border border-gray-300 px-3 py-2 text-sm font-bold uppercase tracking-widest focus:border-teal-500 focus:ring-teal-500">
                                 </div>
-                                <button class="rounded-xl border border-emerald-600 text-emerald-700 font-bold px-4 py-2 text-sm">Remettre</button>
+                                <button data-swp-confirme="relais-remettre" class="rounded-xl border border-emerald-600 text-emerald-700 font-bold px-4 py-2 text-sm">Remettre</button>
                             </form>
                         </div>
                     @endforeach

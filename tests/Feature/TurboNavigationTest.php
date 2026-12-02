@@ -101,7 +101,7 @@ class TurboNavigationTest extends TestCase
 
         // Seules les recherches (GET, sans effet) passent par Turbo.
         $this->get('/')->assertOk()->assertSee('id="header-search-form"', false)
-            ->assertSee('data-turbo="true" class="flex-1 relative" id="header-search-form"', false);
+            ->assertSee('data-turbo="true" class="flex-1 sm:relative" id="header-search-form"', false);
         $this->get(route('search'))->assertOk()->assertSee('data-turbo="true" class="space-y-3"', false);
     }
 

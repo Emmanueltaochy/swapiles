@@ -604,13 +604,14 @@ document.addEventListener('turbo:load', function () {
 </div>
 @include('partials.app-banner')
     <header data-entete class="swp-safe-top sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-100">
-    <div class="max-w-7xl mx-auto px-4 py-3">
+    {{-- « relative » ici : sur téléphone, les suggestions prennent toute la largeur de l'en-tête. --}}
+    <div class="relative max-w-7xl mx-auto px-4 py-3">
         <div class="flex items-center gap-3">
             <a href="{{ route('home') }}" class="shrink-0 flex items-center">
                 <img src="{{ asset('images/logo.png') }}" alt="Swap'Îles" class="h-9 sm:h-10 w-auto">
             </a>
 
-            <form method="GET" action="{{ route('search') }}" data-turbo="true" class="flex-1 relative" id="header-search-form">
+            <form method="GET" action="{{ route('search') }}" data-turbo="true" class="flex-1 sm:relative" id="header-search-form">
                 <input
                     type="search"
                     name="q"
@@ -621,7 +622,7 @@ document.addEventListener('turbo:load', function () {
                 >
 
                 <div id="header-search-results"
-                     class="hidden absolute left-0 right-0 top-full mt-2 bg-white rounded-3xl border border-gray-100 shadow-2xl overflow-hidden z-[9999] max-h-[420px] overflow-y-auto">
+                     class="hidden absolute left-3 right-3 top-full -mt-1 sm:left-0 sm:right-0 sm:mt-2 bg-white rounded-3xl border border-gray-100 shadow-2xl overflow-hidden z-[9999] max-h-[420px] overflow-y-auto">
                 </div>
             </form>
 

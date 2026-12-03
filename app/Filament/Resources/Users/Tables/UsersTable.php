@@ -27,7 +27,8 @@ class UsersTable
             ->columns([
                 TextColumn::make('name')
                     ->label('Nom')
-                    ->searchable()
+                    // La recherche porte aussi sur l'e-mail (affiché sous le nom) et la raison sociale des pros.
+                    ->searchable(['name', 'email', 'pro_raison_sociale'])
                     ->weight('bold')
                     ->description(fn (User $record) => $record->email),
                 TextColumn::make('territoire')

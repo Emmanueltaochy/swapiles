@@ -44,10 +44,6 @@
     $conversationBlocked = $iBlockedThem || $theyBlockedMe;
     $flaggedPayment = isset($messages) && $messages->contains(fn ($m) => ($m->flag_kind ?? null) === 'payment_forced');
     $initiale = mb_strtoupper(mb_substr($user->name ?? '?', 0, 1));
-    $jourLisible = function (\Illuminate\Support\Carbon $d) {
-        return $d->isToday() ? 'Aujourd’hui' : ($d->isYesterday() ? 'Hier' : ucfirst($d->locale('fr')->translatedFormat($d->isCurrentYear() ? 'l j F' : 'j F Y')));
-    };
-    $extrait = fn ($m) => $m ? (filled($m->body) ? \Illuminate\Support\Str::limit($m->body, 90) : ($m->hasAttachment() ? ($m->isVideoAttachment() ? '🎥 Vidéo' : '📷 Photo') : '')) : '';
 @endphp
 
 {{-- Conversation plein écran, comme Instagram : en-tête en haut, messages au
@@ -112,133 +108,16 @@
     <div data-fil class="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-3 py-4">
         @php $jourPrecedent = null; @endphp
         @forelse($messages as $message)
-            @php
-                $mine = $message->sender_id === auth()->id();
-                $jour = $message->created_at->toDateString();
-            @endphp
+            @php $jour = $message->created_at->toDateString(); @endphp
 
             @if($jour !== $jourPrecedent)
-                <p class="my-3 text-center text-xs font-semibold text-gray-400">{{ $jourLisible($message->created_at) }}</p>
+                @include('account.messages.partials.jour', ['date' => $message->created_at])
                 @php $jourPrecedent = $jour; @endphp
             @endif
 
-            <div class="group relative mb-1.5 flex items-end {{ $mine ? 'justify-end' : 'justify-start' }}"
-                 data-message-id="{{ $message->id }}"
-                 data-message-auteur="{{ $mine ? 'ton message' : $user->name }}"
-                 data-message-extrait="{{ $extrait($message) }}">
-                {{-- Flèche « répondre » qui apparaît en glissant --}}
-                <span data-fleche-reponse class="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-lg text-gray-400 opacity-0" aria-hidden="true">↩</span>
-
-                @if($mine)
-                    <button type="button" data-repondre class="mr-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-gray-400 hover:bg-gray-100 md:group-hover:grid" aria-label="Répondre">↩</button>
-                @endif
-
-                <div data-bulle class="max-w-[78%] transition-transform will-change-transform">
-                    @if($message->replyTo)
-                        <button type="button" data-aller-a="{{ $message->replyTo->id }}"
-                                class="mb-0.5 block w-full rounded-2xl {{ $mine ? 'border-r-4 border-teal-300 bg-teal-50 text-right' : 'border-l-4 border-gray-300 bg-gray-50 text-left' }} px-3 py-1.5 text-xs text-gray-600">
-                            <span class="block font-semibold text-gray-700">{{ $message->replyTo->sender_id === auth()->id() ? 'Toi' : ($message->replyTo->sender->name ?? $user->name) }}</span>
-                            <span class="line-clamp-2">{{ $extrait($message->replyTo) }}</span>
-                        </button>
-                    @endif
-
-                    <div class="rounded-3xl px-4 py-2.5 text-[15px] leading-snug {{ $mine ? 'rounded-br-md bg-teal-600 text-white' : 'rounded-bl-md bg-gray-100 text-gray-900' }}">
-                        @if($message->hasAttachment())
-                            <div class="-mx-2 mb-2 overflow-hidden rounded-2xl">
-                                @if($message->isVideoAttachment())
-                                    <video controls preload="metadata" class="max-h-80 w-full rounded-2xl bg-black">
-                                        <source src="{{ $message->attachmentUrl() }}" type="{{ $message->attachment_mime }}">
-                                    </video>
-                                @else
-                                    <img src="{{ $message->attachmentUrl() }}" alt="Pièce jointe" loading="lazy" class="js-zoomable max-h-80 w-full cursor-zoom-in rounded-2xl object-cover">
-                                @endif
-                            </div>
-                        @endif
-                        @if(filled($message->body))
-                            <p class="whitespace-pre-line break-words">{{ $message->body }}</p>
-                        @endif
-
-                        @if($hasListing)
-                            @php
-                                $inlineOffer = null;
-
-                                if (!$mine && isset($pendingOffers) && str_contains((string) $message->body, 'Nouvelle offre')) {
-                                    foreach ($pendingOffers as $offer) {
-                                        if (str_contains($message->body, (string) $offer->amount)) {
-                                            $inlineOffer = $offer;
-                                            break;
-                                        }
-                                    }
-                                }
-
-                                $acceptedInlineOffer = null;
-
-                                if (!$mine && str_contains((string) $message->body, 'offre de') && str_contains((string) $message->body, 'acceptée')) {
-                                    foreach (\App\Models\ListingOffer::where('listing_id', $listing->id)
-                                        ->where('buyer_id', auth()->id())
-                                        ->where('status', 'accepted')
-                                        ->latest()
-                                        ->get() as $acceptedOffer) {
-                                        if (str_contains($message->body, (string) $acceptedOffer->amount)) {
-                                            $acceptedInlineOffer = $acceptedOffer;
-                                            break;
-                                        }
-                                    }
-                                }
-                            @endphp
-
-                            @if($acceptedInlineOffer)
-                                <div class="mt-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-emerald-900">
-                                    <p class="text-sm font-semibold">✅ Offre acceptée</p>
-                                    <a href="{{ route('checkout.show', ['listing' => $listing, 'offer' => $acceptedInlineOffer->id]) }}"
-                                       class="mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3.5 text-base font-bold text-white hover:bg-emerald-700">
-                                        Acheter à {{ number_format($acceptedInlineOffer->amount, 0, ',', ' ') }} €
-                                    </a>
-                                </div>
-                            @endif
-
-                            @if($inlineOffer)
-                                <div class="mt-3 rounded-2xl border border-teal-100 bg-white p-3 text-gray-900 shadow-sm">
-                                    <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-teal-700">Répondre à cette offre</p>
-                                    {{-- Fitts : l'action principale est grande et seule sur sa ligne ;
-                                         « Refuser » est un lien texte placé à part, loin d'« Accepter ». --}}
-                                    <form method="POST" action="{{ route('offers.accept', $inlineOffer) }}" data-envoi-unique="Acceptation…">
-                                        @csrf
-                                        <button class="flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-600 px-4 text-base font-bold text-white hover:bg-teal-700">Accepter {{ number_format($inlineOffer->amount, 0, ',', ' ') }} €</button>
-                                    </form>
-                                    <form method="POST" action="{{ route('offers.counter', ['listing' => $listing, 'user' => $user]) }}" class="mt-2 flex gap-2" data-envoi-unique="Envoi…">
-                                        @csrf
-                                        <input type="number" name="amount" min="1" required placeholder="Autre prix" inputmode="numeric" aria-label="Montant de la contre-offre"
-                                               class="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-gray-200 px-3 text-base text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
-                                        <button class="min-h-11 shrink-0 rounded-xl border-2 border-gray-900 bg-white px-4 text-sm font-bold text-gray-900 hover:bg-gray-50">Contre-offre</button>
-                                    </form>
-                                    <form method="POST" action="{{ route('offers.refuse', $inlineOffer) }}" class="mt-3 border-t border-gray-100 pt-1 text-center" data-envoi-unique="Refus…">
-                                        @csrf
-                                        <button class="min-h-11 px-4 text-sm font-semibold text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline">Refuser l’offre</button>
-                                    </form>
-                                </div>
-                            @endif
-                        @endif
-
-                        <p class="mt-1 text-right text-[10px] {{ $mine ? 'text-white/70' : 'text-gray-400' }}">{{ $message->created_at->format('H:i') }}</p>
-                    </div>
-                </div>
-
-                @unless($mine)
-                    <button type="button" data-repondre class="ml-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full text-gray-400 hover:bg-gray-100 md:group-hover:grid" aria-label="Répondre">↩</button>
-                @endunless
-            </div>
-
-            {{-- Demande d'acompte : avertissement juste sous le message, pour celui qui le reçoit. --}}
-            @if(! $mine && ($message->flag_kind ?? null) === 'acompte')
-                <div class="mb-3 mr-8 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" role="alert">
-                    <p class="font-bold">⚠️ Attention : demande d’acompte</p>
-                    <p class="mt-0.5">{{ \App\Support\MessageModeration::ACOMPTE_AVERTISSEMENT }}</p>
-                    <p class="mt-1">Un doute ? <a href="{{ route('profiles.show', $user) }}" class="font-semibold underline">Signale ce membre</a> depuis son profil.</p>
-                </div>
-            @endif
+            @include('account.messages.partials.bulle')
         @empty
-            <div class="flex h-full flex-col items-center justify-center py-16 text-center">
+            <div data-fil-vide class="flex h-full flex-col items-center justify-center py-16 text-center">
                 <span class="grid h-20 w-20 place-items-center rounded-full bg-teal-600 text-3xl font-bold text-white">{{ $initiale }}</span>
                 <h2 class="mt-3 text-lg font-bold text-gray-900">{{ $user->name }}</h2>
                 <p class="mt-1 text-sm text-gray-500">{{ $hasListing ? 'Envoie un premier message concernant cette annonce.' : 'Envoie un premier message à ce membre.' }}</p>
@@ -455,38 +334,30 @@
             if (!envoyer.disabled) form.requestSubmit ? form.requestSubmit() : form.submit();
         }
     });
-    form.addEventListener('submit', function () { envoyer.disabled = true; });
-
-    // Réponses rapides : un appui remplit le champ et envoie par le formulaire
-    // normal. Puces désactivées dès l'envoi (pas de double message sur double
-    // appui) ; masquées dès qu'on tape un message ou qu'on joint un fichier.
+    // Réponses rapides : un appui remplit le champ et envoie par le même
+    // formulaire (mêmes contrôles, modération et notifications). Puces
+    // désactivées pendant un envoi (pas de double message sur double appui) ;
+    // masquées dès qu'on tape un message ou qu'on joint un fichier.
     var rapides = form.querySelector('[data-reponses-rapides]');
+    var envoisEnVol = 0;
+    function majRapides() {
+        if (!rapides || !rapides.isConnected) return;
+        rapides.hidden = !!body.value.trim() || !!(input.files && input.files.length);
+        rapides.querySelectorAll('[data-reponse-rapide]').forEach(function (p) { p.disabled = envoisEnVol > 0; });
+    }
     if (rapides) {
-        var puces = rapides.querySelectorAll('[data-reponse-rapide]');
-        var envoiEnCours = false;
-        function majRapides() {
-            rapides.hidden = !!body.value.trim() || !!(input.files && input.files.length);
-        }
         body.addEventListener('input', majRapides);
         input.addEventListener('change', majRapides);
         document.getElementById('attachment-remove').addEventListener('click', majRapides);
         majRapides();
-        form.addEventListener('submit', function () {
-            envoiEnCours = true;
-            puces.forEach(function (p) { p.disabled = true; });
-        });
         // Retour arrière (cache du navigateur) : on réactive les puces.
-        window.addEventListener('pageshow', function (e) {
-            if (!e.persisted) return;
-            envoiEnCours = false;
-            puces.forEach(function (p) { p.disabled = false; });
-        });
-        puces.forEach(function (puce) {
+        window.addEventListener('pageshow', function (e) { if (e.persisted) majRapides(); });
+        rapides.querySelectorAll('[data-reponse-rapide]').forEach(function (puce) {
             puce.addEventListener('click', function () {
-                if (envoiEnCours || puce.disabled) return;
+                if (envoisEnVol > 0 || puce.disabled) return;
                 body.value = puce.dataset.reponseRapide;
                 majSaisie();
-                form.requestSubmit ? form.requestSubmit() : (form.dispatchEvent(new Event('submit')), form.submit());
+                form.requestSubmit ? form.requestSubmit() : (form.dispatchEvent(new Event('submit', { cancelable: true })) && form.submit());
             });
         });
     }
@@ -494,47 +365,49 @@
     // Pièce jointe
     var preview = document.getElementById('attachment-preview');
     var nameEl = document.getElementById('attachment-name');
-    input.addEventListener('change', function () {
-        if (input.files && input.files.length) {
-            nameEl.textContent = input.files[0].name;
-            preview.classList.remove('hidden'); preview.classList.add('flex');
-        }
+    function majPieceJointe() {
+        var aFichier = !!(input.files && input.files.length);
+        nameEl.textContent = aFichier ? input.files[0].name : '';
+        preview.classList.toggle('hidden', !aFichier); preview.classList.toggle('flex', aFichier);
         majSaisie();
-    });
+    }
+    input.addEventListener('change', majPieceJointe);
     document.getElementById('attachment-remove').addEventListener('click', function () {
         input.value = '';
-        preview.classList.add('hidden'); preview.classList.remove('flex');
-        majSaisie();
+        majPieceJointe();
     });
 
     // --- Répondre à un message (glisser vers la droite, ou ↩ sur ordinateur) ---
     var bandeau = ecran.querySelector('[data-reponse]');
     var champReponse = document.getElementById('reply_to_id');
-    function repondreA(ligne) {
+    function repondreA(ligne, sansFocus) {
         champReponse.value = ligne.dataset.messageId;
         bandeau.querySelector('[data-reponse-auteur]').textContent = ligne.dataset.messageAuteur;
         bandeau.querySelector('[data-reponse-extrait]').textContent = ligne.dataset.messageExtrait || '';
         bandeau.classList.remove('hidden'); bandeau.classList.add('flex');
+        if (sansFocus) return;
         body.focus();
         if (navigator.vibrate) navigator.vibrate(8);
     }
-    bandeau.querySelector('[data-reponse-annuler]').addEventListener('click', function () {
+    function annulerReponse() {
         champReponse.value = '';
         bandeau.classList.add('hidden'); bandeau.classList.remove('flex');
-    });
+    }
+    bandeau.querySelector('[data-reponse-annuler]').addEventListener('click', annulerReponse);
     if (champReponse.value) {
         var deja = fil.querySelector('[data-message-id="' + champReponse.value + '"]');
         if (deja) repondreA(deja);
     }
 
-    // Gestes sur les messages (répondre, citations) : rejoués quand de
-    // nouveaux messages arrivent sans recharger la page.
+    // Gestes sur les messages (répondre, citations) : branchés une seule fois
+    // par bulle, et rejoués pour les bulles qui arrivent sans recharger.
     function brancherMessages() {
-    fil.querySelectorAll('[data-repondre]').forEach(function (b) {
-        b.addEventListener('click', function () { repondreA(b.closest('[data-message-id]')); });
-    });
+    fil.querySelectorAll('[data-message-id]:not([data-swp-branche])').forEach(function (ligne) {
+        ligne.setAttribute('data-swp-branche', '');
+        ligne.querySelectorAll('[data-repondre]').forEach(function (b) {
+            b.addEventListener('click', function () { repondreA(ligne); });
+        });
 
-    fil.querySelectorAll('[data-message-id]').forEach(function (ligne) {
         var bulle = ligne.querySelector('[data-bulle]');
         var fleche = ligne.querySelector('[data-fleche-reponse]');
         var x0 = 0, y0 = 0, dx = 0, actif = false, decide = false;
@@ -557,15 +430,15 @@
             if (actif && dx > 60) repondreA(ligne);
             actif = false;
         });
-    });
 
-    // Toucher une citation : on remonte au message d'origine, mis en surbrillance.
-    fil.querySelectorAll('[data-aller-a]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var cible = fil.querySelector('[data-message-id="' + b.dataset.allerA + '"] [data-bulle]');
-            if (!cible) return;
-            cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            cible.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 700, iterations: 2 });
+        // Toucher une citation : on remonte au message d'origine, mis en surbrillance.
+        ligne.querySelectorAll('[data-aller-a]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var cible = fil.querySelector('[data-message-id="' + b.dataset.allerA + '"] [data-bulle]');
+                if (!cible) return;
+                cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                cible.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 700, iterations: 2 });
+            });
         });
     });
     }
@@ -577,9 +450,26 @@
     var signal = window.swpPage ? window.swpPage() : null;
     var bulleEcrit = ecran.querySelector('[data-ecrit]');
     var dernier = parseInt(ecran.dataset.dernier || '0', 10);
-    var enCours = false, minuteur = null, finie = false;
+    var enCours = false, minuteur = null, finie = false, aRafraichir = false;
+    // Messages envoyés depuis cette page (id → bulle) : jamais perdus ni
+    // doublés quand le fil est relu depuis le serveur.
+    var envoyes = {};
 
     function presDuBas() { return fil.scrollHeight - fil.scrollTop - fil.clientHeight < 160; }
+
+    function noterDernier(id) {
+        if (id > dernier) { dernier = id; ecran.dataset.dernier = String(id); }
+    }
+
+    /** Place une bulle confirmée à sa place (ordre des numéros de message). */
+    function placerSelonId(noeud, id) {
+        var lignes = fil.querySelectorAll('[data-message-id]');
+        for (var i = 0; i < lignes.length; i++) {
+            if (parseInt(lignes[i].dataset.messageId, 10) > id) { fil.insertBefore(noeud, lignes[i]); return; }
+        }
+        var premierEnvoi = fil.querySelector('[data-envoi-en-cours]');
+        premierEnvoi ? fil.insertBefore(noeud, premierEnvoi) : fil.appendChild(noeud);
+    }
 
     function rafraichirFil() {
         // La page elle-même, rendue par le serveur : mêmes bulles, mêmes offres.
@@ -587,10 +477,22 @@
             .then(function (r) { return r.ok ? r.text() : null; })
             .then(function (html) {
                 if (!html || finie) return;
+                // Un envoi est parti entre-temps : on relira après sa réponse.
+                if (envoisEnVol > 0) { aRafraichir = true; return; }
                 var neuf = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-fil]');
                 if (!neuf) return;
                 var enBasAvant = presDuBas();
+                var enEchec = Array.prototype.slice.call(fil.querySelectorAll('[data-envoi-en-cours]'));
                 fil.innerHTML = neuf.innerHTML;
+                // Dédoublonnage par numéro : un message envoyé d'ici que le
+                // serveur ne renvoyait pas encore est remis à sa place.
+                Object.keys(envoyes).forEach(function (id) {
+                    if (fil.querySelector('[data-message-id="' + id + '"]')) { delete envoyes[id]; return; }
+                    var vide = fil.querySelector('[data-fil-vide]');
+                    if (vide) vide.remove();
+                    placerSelonId(envoyes[id], parseInt(id, 10));
+                });
+                enEchec.forEach(function (n) { fil.appendChild(n); });
                 brancherMessages();
                 if (enBasAvant) enBas();
             });
@@ -607,6 +509,9 @@
                 bulleEcrit.classList.toggle('flex', !!etat.ecrit);
                 if (etat.ecrit && presDuBas()) enBas();
                 if (etat.dernier > dernier) {
+                    // Envoi en cours : le message arrive par sa propre réponse,
+                    // on relira le fil au prochain passage.
+                    if (envoisEnVol > 0) return;
                     dernier = etat.dernier;
                     bulleEcrit.classList.add('hidden'); bulleEcrit.classList.remove('flex');
                     return rafraichirFil();
@@ -621,6 +526,199 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') verifier(); }, signal ? { signal: signal } : undefined);
     if (signal) signal.addEventListener('abort', arreter);
     window.addEventListener('pagehide', arreter, { once: true });
+
+    // --- Envoi instantané (sans recharger la page) ---
+    // La bulle « envoi… » apparaît tout de suite, la saisie est vidée et garde
+    // le focus (le clavier reste ouvert), puis le serveur renvoie la bulle
+    // définitive (même gabarit que la page). Erreur : bulle rouge, texte remis
+    // dans la saisie, bouton « Réessayer ». Les envois partent un par un, dans
+    // l'ordre. Sans JavaScript, le formulaire reste un envoi classique.
+    var file = Promise.resolve();
+    var echecs = []; // envois refusés, en attente de « Réessayer »
+
+    function jetonCsrf() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        var champ = form.querySelector('input[name="_token"]');
+        return (meta && meta.content) || (champ && champ.value) || '';
+    }
+    function poserJeton(j) {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) meta.setAttribute('content', j);
+        document.querySelectorAll('input[name="_token"]').forEach(function (c) { c.value = j; });
+    }
+
+    function poster(donnees, deuxiemeEssai) {
+        donnees.set('_token', jetonCsrf());
+        return fetch(form.action, {
+            method: 'POST',
+            body: donnees,
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': jetonCsrf() },
+        }).then(function (r) {
+            return r.json().catch(function () { return null; }).then(function (d) {
+                // Page restée ouverte longtemps : jeton neuf, un seul nouvel essai.
+                if (r.status === 419 && d && d.jeton && !deuxiemeEssai) { poserJeton(d.jeton); return poster(donnees, true); }
+                return { statut: r.status, ok: r.ok, data: d };
+            });
+        });
+    }
+
+    function texteErreur(rep) {
+        if (!rep) return 'Pas de connexion, réessaie';
+        var d = rep.data || {};
+        if (d.erreur) return d.erreur;
+        if (rep.statut === 401) return 'Connecte-toi pour continuer';
+        if (rep.statut === 403) return 'Impossible d’envoyer ce message dans cette conversation.';
+        if (rep.statut === 419) return 'Page expirée, recharge-la';
+        if (rep.statut === 429) return 'Doucement… tu envoies beaucoup de messages, réessaie dans un instant';
+        if (rep.statut === 413) return 'Fichier trop lourd (50 Mo maximum).';
+        return 'Le serveur n’a pas répondu, réessaie';
+    }
+
+    function libererUrl(ligne) {
+        if (ligne && ligne._swpUrl) { var u = ligne._swpUrl; ligne._swpUrl = null; setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
+    }
+
+    /** Remet le message dans la saisie (si elle est libre) pour le corriger ou le renvoyer. */
+    function remettreDansSaisie(envoi) {
+        if (!body.value.trim() && envoi.texte) { body.value = envoi.texte; envoi.remis = true; }
+        if (envoi.fichier && !(input.files && input.files.length) && window.DataTransfer) {
+            try { var dt = new DataTransfer(); dt.items.add(envoi.fichier); input.files = dt.files; envoi.fichierRemis = true; } catch (x) { /* navigateur ancien */ }
+        }
+        if (envoi.reponse && !champReponse.value) {
+            var cite = fil.querySelector('[data-message-id="' + envoi.reponse + '"]');
+            if (cite) repondreA(cite, true);
+        }
+        majPieceJointe();
+        majRapides();
+    }
+    /** Réessai depuis la bulle : la saisie ne garde pas un double du même message. */
+    function reprendreDeSaisie(envoi) {
+        if (envoi.remis && body.value === envoi.texte) body.value = '';
+        if (envoi.fichierRemis && input.files && input.files[0] === envoi.fichier) input.value = '';
+        if (envoi.reponse && champReponse.value === String(envoi.reponse)) annulerReponse();
+        envoi.remis = envoi.fichierRemis = false;
+        majPieceJointe();
+        majRapides();
+    }
+
+    function reussite(envoi, d) {
+        var id = parseInt(d.id, 10);
+        noterDernier(id);
+        if (fil.querySelector('[data-message-id="' + id + '"]')) {
+            // Déjà arrivé par la relecture du fil : pas de doublon.
+            envoi.ligne.remove();
+        } else {
+            var modele = document.createElement('template');
+            modele.innerHTML = d.html;
+            var bulleServeur = modele.content.querySelector('[data-message-id]');
+            if (d.separateur && !fil.querySelector('[data-jour="' + d.jour + '"]')) {
+                var sep = document.createElement('template');
+                sep.innerHTML = d.separateur;
+                fil.insertBefore(sep.content, envoi.ligne);
+            }
+            envoi.ligne.replaceWith(modele.content);
+            if (bulleServeur) envoyes[id] = bulleServeur;
+        }
+        libererUrl(envoi.ligne);
+        var vide = fil.querySelector('[data-fil-vide]');
+        if (vide) vide.remove();
+        brancherMessages();
+        // Conversation lancée : plus de réponses rapides.
+        if (rapides && d.reponses_rapides === false) { rapides.remove(); rapides = null; }
+        if (envoi.enBas) enBas();
+    }
+
+    function echec(envoi, rep) {
+        var O = window.swpOptimiste;
+        var d = (rep && rep.data) || {};
+        remettreDansSaisie(envoi);
+        if (echecs.indexOf(envoi) < 0) echecs.push(envoi);
+        var actions;
+        if (d.moderation === 'paiement') {
+            actions = [
+                { libelle: 'Modifier mon message', action: function () { echecs = echecs.filter(function (x) { return x !== envoi; }); envoi.ligne.remove(); libererUrl(envoi.ligne); body.focus(); } },
+                { libelle: 'Envoyer quand même', principal: true, action: function () { envoi.donnees.set('moderation_confirm', '1'); reprendreDeSaisie(envoi); lancer(envoi); } },
+            ];
+        } else {
+            actions = [{ libelle: 'Réessayer', principal: true, action: function () { reprendreDeSaisie(envoi); lancer(envoi); } }];
+        }
+        O.etatBulleMessage(envoi.ligne, 'erreur', {
+            message: d.moderation === 'paiement' ? '⚠️ ' + texteErreur(rep) : texteErreur(rep),
+            lignes: d.lignes || [],
+            actions: actions,
+        });
+        if (presDuBas() || envoi.enBas) enBas();
+    }
+
+    function lancer(envoi) {
+        echecs = echecs.filter(function (x) { return x !== envoi; });
+        envoisEnVol++;
+        majRapides();
+        window.swpOptimiste.etatBulleMessage(envoi.ligne, 'envoi');
+        file = file.then(function () {
+            return poster(envoi.donnees).then(function (rep) {
+                if (rep.ok && rep.data && rep.data.id && rep.data.html) reussite(envoi, rep.data);
+                else echec(envoi, rep);
+            }, function () { echec(envoi, null); });
+        }).catch(function () {}).then(function () {
+            envoisEnVol--;
+            majRapides();
+            if (envoisEnVol === 0 && aRafraichir) { aRafraichir = false; rafraichirFil(); }
+        });
+    }
+
+    // Toucher la flèche n'enlève pas le focus de la saisie (clavier gardé ouvert).
+    envoyer.addEventListener('mousedown', function (e) { e.preventDefault(); });
+
+    form.addEventListener('submit', function (e) {
+        var O = window.swpOptimiste;
+        // Pas d'envoi en arrière-plan possible : envoi classique, comme avant.
+        if (!window.fetch || !window.FormData || !O || !O.bulleMessage || document.getElementById('moderation_confirm').value) {
+            envoyer.disabled = true;
+            if (rapides) rapides.querySelectorAll('[data-reponse-rapide]').forEach(function (p) { p.disabled = true; });
+            return;
+        }
+        e.preventDefault();
+
+        var texte = body.value;
+        var fichier = input.files && input.files.length ? input.files[0] : null;
+        if (!texte.trim() && !fichier) return;
+
+        var envoi = {
+            donnees: new FormData(form),
+            texte: texte,
+            fichier: fichier,
+            reponse: champReponse.value ? parseInt(champReponse.value, 10) : null,
+            enBas: true,
+        };
+        var avaitFocus = document.activeElement === body;
+        // Le message refusé, remis dans la saisie puis renvoyé tel quel : on
+        // retire l'ancienne bulle rouge (pas deux fois le même message).
+        echecs = echecs.filter(function (x) {
+            if (x.remis && x.texte === texte && x.ligne.isConnected) { x.ligne.remove(); libererUrl(x.ligne); return false; }
+            return true;
+        });
+
+        // 1) La bulle apparaît tout de suite…
+        envoi.ligne = O.bulleMessage({ texte: texte, fichier: fichier });
+        var vide = fil.querySelector('[data-fil-vide]');
+        if (vide) vide.remove();
+        fil.appendChild(envoi.ligne);
+        enBas();
+        O.entreeBulle(envoi.ligne);
+
+        // 2) …la saisie est vidée et garde le focus…
+        body.value = '';
+        input.value = '';
+        annulerReponse();
+        majPieceJointe();
+        majRapides();
+        if (avaitFocus) body.focus();
+
+        // 3) …et le message part en arrière-plan.
+        lancer(envoi);
+    });
 
     // « Je suis en train d'écrire » : prévenu au plus toutes les 3 secondes.
     var dernierEcrit = 0;

@@ -406,12 +406,152 @@ window.addEventListener('pagehide', () => {
 /* ---------------------------------------------------------------------------
  * 4. MESSAGERIE : la bulle apparaît tout de suite, avec « envoi… »
  *
- * Le formulaire reste un envoi classique (modération, pièce jointe, réponses
- * rapides inchangées) : on n'empêche rien, on montre seulement le message
- * pendant que la page suivante arrive. Si le serveur renvoie une erreur ou
- * l'avertissement de modération, la page rechargée l'affiche à la place.
+ * La page de conversation envoie le message en arrière-plan (fetch, voir
+ * account/messages/show.blade.php) : elle crée la bulle avec bulleMessage(),
+ * puis la remplace par la bulle rendue par le serveur, ou la passe en rouge
+ * avec « Réessayer » (etatBulleMessage). Si cet envoi en arrière-plan n'est
+ * pas possible, le formulaire part de façon classique et bulleEnvoi() montre
+ * le message pendant que la page suivante arrive.
  * ------------------------------------------------------------------------- */
 
+const CLASSES_BULLE = 'rounded-3xl rounded-br-md px-4 py-2.5 text-[15px] leading-snug';
+const BULLE_ENVOI = 'bg-teal-600 text-white opacity-80';
+const BULLE_ERREUR = 'bg-red-50 text-red-900 ring-1 ring-red-300';
+
+/** Bulle « envoi… » d'un message (texte et/ou photo choisie), pas encore dans le fil. */
+export function bulleMessage({ texte = '', fichier = null } = {}) {
+    const ligne = document.createElement('div');
+    ligne.setAttribute('data-envoi-en-cours', '');
+    ligne.className = 'group relative mb-1.5 flex flex-col items-end';
+
+    const bulle = document.createElement('div');
+    bulle.className = 'max-w-[78%]';
+    const corps = document.createElement('div');
+    corps.setAttribute('data-envoi-corps', '');
+    corps.className = CLASSES_BULLE + ' ' + BULLE_ENVOI;
+
+    if (fichier) {
+        const type = String(fichier.type || '');
+        let url = '';
+        if ((type.startsWith('image/') || type.startsWith('video/')) && window.URL && URL.createObjectURL) {
+            try { url = URL.createObjectURL(fichier); } catch (x) { url = ''; }
+        }
+        const nomSeul = () => {
+            const pj = document.createElement('p');
+            pj.className = 'mb-1 truncate text-sm opacity-90';
+            pj.textContent = '📎 ' + (fichier.name || 'Pièce jointe');
+            return pj;
+        };
+        if (url) {
+            ligne._swpUrl = url;
+            const cadre = document.createElement('div');
+            cadre.className = '-mx-2 mb-2 overflow-hidden rounded-2xl';
+            const media = document.createElement(type.startsWith('video/') ? 'video' : 'img');
+            media.src = url;
+            media.className = 'max-h-80 w-full rounded-2xl object-cover' + (media.tagName === 'VIDEO' ? ' bg-black' : '');
+            if (media.tagName === 'VIDEO') { media.muted = true; media.playsInline = true; media.preload = 'metadata'; } else { media.alt = 'Pièce jointe'; }
+            // Format que le navigateur ne sait pas afficher (HEIC sur Android…) : le nom suffit.
+            media.addEventListener('error', () => cadre.replaceWith(nomSeul()), { once: true });
+            cadre.appendChild(media);
+            corps.appendChild(cadre);
+        } else {
+            corps.appendChild(nomSeul());
+        }
+    }
+    if (texte.trim()) {
+        const p = document.createElement('p');
+        p.className = 'whitespace-pre-line break-words';
+        p.textContent = texte;
+        corps.appendChild(p);
+    }
+    const etat = document.createElement('p');
+    etat.setAttribute('data-envoi-etat', '');
+    etat.setAttribute('aria-live', 'polite');
+    etat.className = 'mt-1 text-right text-[10px] text-white/70';
+    etat.textContent = 'envoi…';
+    corps.appendChild(etat);
+
+    bulle.appendChild(corps);
+    ligne.appendChild(bulle);
+    return ligne;
+}
+
+/** Apparition douce d'une bulle qui vient d'entrer dans le fil. */
+export function entreeBulle(ligne) {
+    if (ligne && ligne.animate && !mouvementReduit()) {
+        ligne.animate([
+            { opacity: 0, transform: 'translateY(8px) scale(.97)' },
+            { opacity: 1, transform: 'none' },
+        ], { duration: 160, easing: 'ease-out' });
+    }
+}
+
+/**
+ * État d'une bulle d'envoi : « envoi » (teal, « envoi… ») ou « erreur »
+ * (rouge, explication et boutons, ex. « Réessayer »).
+ */
+export function etatBulleMessage(ligne, etat, { message = '', lignes = [], actions = [] } = {}) {
+    const corps = ligne.querySelector('[data-envoi-corps]');
+    const libelle = ligne.querySelector('[data-envoi-etat]');
+    ligne.querySelectorAll('[data-envoi-erreur]').forEach((n) => n.remove());
+    clearTimeout(ligne._swpLent);
+    if (!corps || !libelle) return;
+
+    if (etat === 'erreur') {
+        ligne.setAttribute('data-envoi-echec', '');
+        corps.className = CLASSES_BULLE + ' ' + BULLE_ERREUR;
+        libelle.className = 'mt-1 text-right text-[10px] font-semibold text-red-700';
+        libelle.textContent = 'Non envoyé';
+
+        const boite = document.createElement('div');
+        boite.setAttribute('data-envoi-erreur', '');
+        boite.setAttribute('role', 'alert');
+        boite.className = 'mt-1 max-w-[85%] text-right text-xs text-red-700';
+        const p = document.createElement('p');
+        p.className = 'font-semibold';
+        p.textContent = message;
+        boite.appendChild(p);
+        lignes.forEach((t) => {
+            const l = document.createElement('p');
+            l.className = 'mt-0.5 text-left text-red-800';
+            l.textContent = t;
+            boite.appendChild(l);
+        });
+        if (actions.length) {
+            const barre = document.createElement('div');
+            barre.className = 'mt-1 flex flex-wrap justify-end gap-2';
+            actions.forEach((a) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = a.libelle;
+                b.className = a.principal
+                    ? 'min-h-11 rounded-full bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-700'
+                    : 'min-h-11 rounded-full border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50';
+                // Garder le clavier ouvert si l'on était en train d'écrire.
+                b.addEventListener('mousedown', (e) => e.preventDefault());
+                b.addEventListener('click', a.action, { once: true });
+                barre.appendChild(b);
+            });
+            boite.appendChild(barre);
+        }
+        ligne.appendChild(boite);
+        if (ligne.animate && !mouvementReduit()) {
+            corps.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 180 });
+        }
+        return;
+    }
+
+    ligne.removeAttribute('data-envoi-echec');
+    corps.className = CLASSES_BULLE + ' ' + BULLE_ENVOI;
+    libelle.className = 'mt-1 text-right text-[10px] text-white/70';
+    libelle.textContent = 'envoi…';
+    // Toujours rien après 12 s : on le dit.
+    ligne._swpLent = setTimeout(() => {
+        if (ligne.isConnected && !ligne.hasAttribute('data-envoi-echec')) libelle.textContent = 'envoi lent… vérifie ta connexion';
+    }, 12000);
+}
+
+/** Envoi classique (page rechargée) : la bulle tient compagnie en attendant. */
 function bulleEnvoi(form) {
     const fil = document.querySelector('[data-conversation] [data-fil]');
     const champ = form.querySelector('#body');
@@ -419,53 +559,15 @@ function bulleEnvoi(form) {
     if (!fil || !champ) return;
 
     const texte = champ.value.trim();
-    const nomFichier = fichier && fichier.files && fichier.files.length ? fichier.files[0].name : '';
-    if (!texte && !nomFichier) return;
+    const piece = fichier && fichier.files && fichier.files.length ? fichier.files[0] : null;
+    if (!texte && !piece) return;
 
     fil.querySelectorAll('[data-envoi-en-cours]').forEach((n) => n.remove());
-
-    const ligne = document.createElement('div');
-    ligne.setAttribute('data-envoi-en-cours', '');
-    ligne.className = 'group relative mb-1.5 flex items-end justify-end';
-
-    const bulle = document.createElement('div');
-    bulle.className = 'max-w-[78%]';
-    const corps = document.createElement('div');
-    corps.className = 'rounded-3xl rounded-br-md bg-teal-600 px-4 py-2.5 text-[15px] leading-snug text-white opacity-80';
-
-    if (nomFichier) {
-        const pj = document.createElement('p');
-        pj.className = 'mb-1 truncate text-sm text-white/90';
-        pj.textContent = '📎 ' + nomFichier;
-        corps.appendChild(pj);
-    }
-    if (texte) {
-        const p = document.createElement('p');
-        p.className = 'whitespace-pre-line break-words';
-        p.textContent = texte;
-        corps.appendChild(p);
-    }
-    const etat = document.createElement('p');
-    etat.className = 'mt-1 text-right text-[10px] text-white/70';
-    etat.textContent = 'envoi…';
-    corps.appendChild(etat);
-
-    bulle.appendChild(corps);
-    ligne.appendChild(bulle);
+    const ligne = bulleMessage({ texte, fichier: piece });
     fil.appendChild(ligne);
     fil.scrollTop = fil.scrollHeight;
-
-    if (ligne.animate && !mouvementReduit()) {
-        ligne.animate([
-            { opacity: 0, transform: 'translateY(8px) scale(.97)' },
-            { opacity: 1, transform: 'none' },
-        ], { duration: 160, easing: 'ease-out' });
-    }
-
-    // Toujours pas de nouvelle page après 12 s : on le dit.
-    setTimeout(() => {
-        if (ligne.isConnected) etat.textContent = 'envoi lent… vérifie ta connexion';
-    }, 12000);
+    entreeBulle(ligne);
+    etatBulleMessage(ligne, 'envoi');
 }
 
 /* ---------------------------------------------------------------------------
@@ -539,6 +641,9 @@ window.addEventListener('pageshow', (e) => {
 window.swpOptimiste = {
     toast,
     echanger,
+    bulleMessage,
+    entreeBulle,
+    etatBulleMessage,
     /** Bascule (ou force) le favori d'un bouton ; renvoie l'état affiché. */
     favori(bouton, force) {
         const url = bouton.id === 'favorite-toggle' ? bouton.dataset.url : bouton.dataset.favoriUrl;

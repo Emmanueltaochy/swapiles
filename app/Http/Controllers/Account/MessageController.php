@@ -181,11 +181,13 @@ class MessageController extends Controller
 
         abort_if($authId === $user->id, 403);
 
-        if ($blocked = $this->blockGuard($user)) {
+        if ($blocked = $this->blockGuard($request, $user)) {
             return $blocked;
         }
 
-        $request->validate(self::messageRules(), self::messageMessages());
+        if ($invalide = $this->valider($request)) {
+            return $invalide;
+        }
 
         $screen = $this->screenMessage($request, null, $user->id);
         if (isset($screen['stop'])) {
@@ -201,6 +203,10 @@ class MessageController extends Controller
         }
         if (($screen['flag']['kind'] ?? null) === 'acompte') {
             $this->apresAcompte($message, $user);
+        }
+
+        if ($this->veutJson($request)) {
+            return $this->reponseJson($message, $user, null);
         }
 
         return redirect()->route('account.messages.show.general', [
@@ -284,19 +290,23 @@ class MessageController extends Controller
      * Empêche l'envoi d'un message si l'un des deux membres a bloqué l'autre.
      * Renvoie une redirection à retourner tel quel, ou null si l'échange est permis.
      */
-    private function blockGuard(User $other): ?\Illuminate\Http\RedirectResponse
+    private function blockGuard(Request $request, User $other): ?\Symfony\Component\HttpFoundation\Response
     {
         $me = Auth::user();
 
-        if ($me->hasBlocked($other)) {
-            return back()->with('error', 'Vous avez bloqué ce membre. Débloquez-le depuis son profil pour lui écrire.');
+        $texte = match (true) {
+            $me->hasBlocked($other) => 'Vous avez bloqué ce membre. Débloquez-le depuis son profil pour lui écrire.',
+            $me->isBlockedBy($other) => "Vous ne pouvez plus échanger avec ce membre.",
+            default => null,
+        };
+
+        if ($texte === null) {
+            return null;
         }
 
-        if ($me->isBlockedBy($other)) {
-            return back()->with('error', "Vous ne pouvez plus échanger avec ce membre.");
-        }
-
-        return null;
+        return $this->veutJson($request)
+            ? $this->refusJson($texte, 403, ['bloque' => true])
+            : back()->with('error', $texte);
     }
 
     private function safeNotifyMessage(User $user, Message $message): void
@@ -333,11 +343,13 @@ class MessageController extends Controller
 
         abort_unless($isSeller || $isBuyer, 403);
 
-        if ($blocked = $this->blockGuard($user)) {
+        if ($blocked = $this->blockGuard($request, $user)) {
             return $blocked;
         }
 
-        $request->validate(self::messageRules(), self::messageMessages());
+        if ($invalide = $this->valider($request)) {
+            return $invalide;
+        }
 
         $screen = $this->screenMessage($request, $listing->id, $user->id);
         if (isset($screen['stop'])) {
@@ -355,10 +367,90 @@ class MessageController extends Controller
             $this->apresAcompte($message, $user);
         }
 
+        if ($this->veutJson($request)) {
+            return $this->reponseJson($message, $user, $listing);
+        }
+
         return redirect()->route('account.messages.show', [
             'listing' => $listing,
             'user' => $user,
         ]);
+    }
+
+    /*
+     |--------------------------------------------------------------------------
+     | Envoi instantané (sans recharger la page)
+     |--------------------------------------------------------------------------
+     | Le formulaire de la conversation est envoyé en arrière-plan avec
+     | « Accept: application/json ». Même chemin que l'envoi classique
+     | (blocage, validation, modération, notifications, e-mail, offres) : seul
+     | le format de la réponse change. Sans JavaScript, rien ne change.
+     */
+
+    private function veutJson(Request $request): bool
+    {
+        return $request->wantsJson();
+    }
+
+    /** Refus en JSON : même phrase que celle affichée par la page. */
+    private function refusJson(string $texte, int $statut, array $plus = []): \Illuminate\Http\JsonResponse
+    {
+        return response()->json(['message' => $texte, 'erreur' => $texte] + $plus, $statut);
+    }
+
+    /**
+     * Validation : envoi classique inchangé (retour à la page avec l'erreur) ;
+     * en JSON, la première erreur, telle que la page l'affiche sous la saisie.
+     */
+    private function valider(Request $request): ?\Illuminate\Http\JsonResponse
+    {
+        if (! $this->veutJson($request)) {
+            $request->validate(self::messageRules(), self::messageMessages());
+
+            return null;
+        }
+
+        $validateur = \Illuminate\Support\Facades\Validator::make($request->all(), self::messageRules(), self::messageMessages());
+        if ($validateur->fails()) {
+            return $this->refusJson($validateur->errors()->first(), 422, ['errors' => $validateur->errors()->toArray()]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Message créé : la bulle rendue par le MÊME gabarit que la page
+     * (partials/bulle), le séparateur de jour s'il faut en ajouter un, et
+     * si les réponses rapides doivent encore être proposées.
+     */
+    private function reponseJson(Message $message, User $user, ?Listing $listing): \Illuminate\Http\JsonResponse
+    {
+        $authId = Auth::id();
+        $message->loadMissing(['sender', 'receiver', 'replyTo.sender']);
+
+        $conversation = Message::query()
+            ->when($listing, fn ($q) => $q->where('listing_id', $listing->id), fn ($q) => $q->whereNull('listing_id'))
+            ->where(fn ($q) => $q->where(fn ($s) => $s->where('sender_id', $authId)->where('receiver_id', $user->id))
+                ->orWhere(fn ($s) => $s->where('sender_id', $user->id)->where('receiver_id', $authId)));
+
+        $precedent = (clone $conversation)->where('id', '<', $message->id)->latest('id')->first();
+        $nouveauJour = ! $precedent || $precedent->created_at->toDateString() !== $message->created_at->toDateString();
+
+        $html = view('account.messages.partials.bulle', [
+            'message' => $message,
+            'user' => $user,
+            'listing' => $listing,
+            'hasListing' => (bool) $listing,
+            'pendingOffers' => collect(),
+        ])->render();
+
+        return response()->json([
+            'id' => $message->id,
+            'html' => trim($html),
+            'jour' => $message->created_at->toDateString(),
+            'separateur' => $nouveauJour ? trim(view('account.messages.partials.jour', ['date' => $message->created_at])->render()) : null,
+            'reponses_rapides' => ! empty(self::reponsesRapides($listing, $authId, (clone $conversation)->count())),
+        ], 201)->header('Cache-Control', 'no-store');
     }
 
     /**
@@ -440,7 +532,7 @@ class MessageController extends Controller
      *  - Numéro / contact hors plateforme sur les premiers messages → simple
      *    signalement (le message part normalement).
      *
-     * @return array{stop?:\Illuminate\Http\RedirectResponse, flag?:array}
+     * @return array{stop?:\Symfony\Component\HttpFoundation\Response, flag?:array}
      */
     private function screenMessage(Request $request, ?int $listingId, int $receiverId): array
     {
@@ -452,14 +544,25 @@ class MessageController extends Controller
 
             // Option B : le message n'est pas délivré du tout.
             if (config('features.moderation_block_mode', 'A') === 'B') {
-                return ['stop' => back()->withInput()->withErrors([
-                    'body' => \App\Support\MessageModeration::PAYMENT_WARNING_TITLE
-                        . ". Utilise le paiement sécurisé Swap'Îles ou les espèces en main propre.",
-                ])];
+                $texte = \App\Support\MessageModeration::PAYMENT_WARNING_TITLE
+                    . ". Utilise le paiement sécurisé Swap'Îles ou les espèces en main propre.";
+
+                return ['stop' => $this->veutJson($request)
+                    ? $this->refusJson($texte, 422, ['errors' => ['body' => [$texte]]])
+                    : back()->withInput()->withErrors(['body' => $texte])];
             }
 
             // Option A : blocage à l'envoi tant que l'expéditeur n'a pas confirmé.
             if (! $request->boolean('moderation_confirm')) {
+                // Envoi instantané : même avertissement, affiché dans la bulle
+                // avec « Envoyer quand même » (la pièce jointe est conservée).
+                if ($this->veutJson($request)) {
+                    return ['stop' => $this->refusJson(\App\Support\MessageModeration::PAYMENT_WARNING_TITLE, 422, [
+                        'moderation' => 'paiement',
+                        'lignes' => \App\Support\MessageModeration::paymentWarningLines(),
+                    ])];
+                }
+
                 return ['stop' => back()
                     ->withInput()
                     ->with('moderation_payment_warning', $payments)

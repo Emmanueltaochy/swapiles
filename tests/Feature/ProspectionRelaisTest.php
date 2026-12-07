@@ -250,4 +250,30 @@ class ProspectionRelaisTest extends TestCase
         ProspectionRelais::importer('La Réunion');
         Http::assertSent(fn ($r) => str_contains((string) $r['data'], 'shoe_repair') && str_contains((string) $r['data'], 'hairdresser'));
     }
+
+    public function test_serveur_de_carte_en_panne_on_passe_au_suivant(): void
+    {
+        Http::fake([
+            'overpass-api.de/*' => Http::response('', 504),
+            'overpass.private.coffee/*' => Http::response('<html>Error: runtime error</html>'),
+            'maps.mail.ru/*' => Http::response(['elements' => [
+                ['type' => 'node', 'id' => 50, 'lat' => -21.3, 'lon' => 55.4, 'tags' => ['shop' => 'tobacco', 'name' => 'Tabac Secours']],
+            ]]),
+        ]);
+
+        $this->assertSame(['trouves' => 1, 'nouveaux' => 1], ProspectionRelais::importer('La Réunion'));
+        Http::assertSent(fn ($r) => str_contains((string) $r['data'], '(-21.4,55.2,-20.85,55.85)'));
+    }
+
+    public function test_tous_les_serveurs_en_panne_message_clair(): void
+    {
+        Http::fake(['*' => Http::response('', 429)]);
+
+        try {
+            ProspectionRelais::importer('Martinique');
+            $this->fail('Une erreur était attendue.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('overpass-api.de HTTP 429', $e->getMessage());
+        }
+    }
 }

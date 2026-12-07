@@ -29,8 +29,26 @@ class ProspectionRelais
         'Mayotte' => 'YT',
     ];
 
-    /** Numéro de département, pour retrouver l'île quel que soit le code posé sur la carte. */
-    private const DEPARTEMENTS = ['RE' => '974', 'GP' => '971', 'MQ' => '972', 'GF' => '973', 'YT' => '976'];
+    /**
+     * Cadre de chaque île sur la carte (sud, ouest, nord, est). Une recherche
+     * dans un cadre est bien plus légère pour les serveurs de la carte qu'une
+     * recherche « dans la région », qui échouait souvent (délai dépassé).
+     */
+    private const CADRES = [
+        'RE' => [-21.40, 55.20, -20.85, 55.85],
+        'GP' => [15.80, -61.85, 16.55, -60.95],
+        'MQ' => [14.38, -61.25, 14.90, -60.80],
+        'GF' => [2.10, -54.65, 5.80, -51.60],
+        'YT' => [-13.05, 44.95, -12.60, 45.35],
+    ];
+
+    /** Serveurs publics de la carte, essayés dans l'ordre (ils tombent parfois en panne). */
+    public const SERVEURS_CARTE = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.private.coffee/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+    ];
 
     /** Types de commerces qui font de bons points relais (tag OSM => libellé). */
     public const TYPES = [
@@ -105,29 +123,34 @@ class ProspectionRelais
         }
 
         $shops = implode('|', array_keys(array_diff_key(self::TYPES, ['fuel' => true])));
-        $requete = '[out:json][timeout:120];'
-            // L'île peut porter son code pays (RE) ou son code de région (FR-974 / FR-RE).
-            . '(area["ISO3166-1"="' . $code . '"];area["ISO3166-2"="FR-' . self::DEPARTEMENTS[$code] . '"];area["ISO3166-2"="FR-' . $code . '"];)->.a;'
-            . '(nwr["shop"~"^(' . $shops . ')$"]["name"](area.a);nwr["amenity"="fuel"]["name"](area.a););'
+        $cadre = implode(',', self::CADRES[$code]);
+        $requete = '[out:json][timeout:90];'
+            . '(nwr["shop"~"^(' . $shops . ')$"]["name"](' . $cadre . ');nwr["amenity"="fuel"]["name"](' . $cadre . '););'
             . 'out center tags;';
 
         $elements = null;
         $problemes = [];
-        foreach (['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'] as $serveur) {
-            try {
-                $reponse = Http::timeout(150)->withHeaders(['User-Agent' => 'Swapiles/1.0 (+https://swapiles.com)'])
-                    ->asForm()->post($serveur, ['data' => $requete]);
-                if ($reponse->successful() && is_array($reponse->json('elements'))) {
-                    $elements = $reponse->json('elements');
-                    break;
+        // Deux tours : un serveur saturé (429, 504) répond souvent quelques secondes plus tard.
+        foreach ([1, 2] as $tour) {
+            foreach (self::SERVEURS_CARTE as $serveur) {
+                try {
+                    $reponse = Http::timeout(120)->withHeaders(['User-Agent' => 'Swapiles/1.0 (+https://swapiles.com)'])
+                        ->asForm()->post($serveur, ['data' => $requete]);
+                    if ($reponse->successful() && is_array($reponse->json('elements'))) {
+                        $elements = $reponse->json('elements');
+                        break 2;
+                    }
+                    $problemes[] = parse_url($serveur, PHP_URL_HOST) . ' ' . ($reponse->successful() ? 'en panne' : 'HTTP ' . $reponse->status());
+                } catch (Throwable $e) {
+                    $problemes[] = parse_url($serveur, PHP_URL_HOST) . ' ' . Str::limit($e->getMessage(), 60);
                 }
-                $problemes[] = parse_url($serveur, PHP_URL_HOST) . ' HTTP ' . $reponse->status();
-            } catch (Throwable $e) {
-                $problemes[] = parse_url($serveur, PHP_URL_HOST) . ' ' . Str::limit($e->getMessage(), 80);
+            }
+            if ($tour === 1 && ! app()->runningUnitTests()) {
+                sleep(10);
             }
         }
         if (! is_array($elements)) {
-            throw new \RuntimeException('OpenStreetMap ne répond pas (' . implode(' ; ', $problemes) . ').');
+            throw new \RuntimeException('OpenStreetMap ne répond pas (' . implode(' ; ', array_unique($problemes)) . ').');
         }
 
         $relaisExistants = RelayPoint::query()->pluck('name')->map(fn ($n) => Str::lower(trim((string) $n)))->all();
@@ -136,7 +159,8 @@ class ProspectionRelais
         foreach ($elements as $el) {
             $t = $el['tags'] ?? [];
             $nom = trim((string) ($t['name'] ?? ''));
-            if ($nom === '') {
+            // Le cadre de la Guyane déborde un peu sur les pays voisins.
+            if ($nom === '' || (isset($t['addr:country']) && strtoupper((string) $t['addr:country']) !== 'FR' && strtoupper((string) $t['addr:country']) !== $code)) {
                 continue;
             }
 

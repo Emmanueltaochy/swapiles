@@ -231,4 +231,23 @@ class ProspectionRelaisTest extends TestCase
         $this->assertStringContainsString('550', $lisible);
         $this->assertStringContainsString('refusé 2 envoi(s)', ProspectionRelais::raisonAucunEnvoi(['cause' => 'serveur', 'erreurs' => 2, 'erreur' => $lisible]));
     }
+
+    public function test_email_masque_trouve_sur_les_mentions_legales(): void
+    {
+        Http::fake([
+            'commerce-test.re/mentions-legales' => Http::response('<p>Écrire à : boutique [at] commerce-test [dot] re</p>'),
+            '*' => Http::response('<p>Bienvenue</p>'),
+        ]);
+
+        $this->assertSame('boutique@commerce-test.re', ProspectionRelais::emailDuSite('commerce-test.re'));
+    }
+
+    public function test_nouveaux_types_de_commerces_demandes_a_la_carte(): void
+    {
+        $this->assertArrayHasKey('shoe_repair', ProspectionRelais::TYPES);
+        $this->assertArrayHasKey('hairdresser', ProspectionRelais::TYPES);
+        Http::fake(['*' => Http::response(['elements' => []])]);
+        ProspectionRelais::importer('La Réunion');
+        Http::assertSent(fn ($r) => str_contains((string) $r['data'], 'shoe_repair') && str_contains((string) $r['data'], 'hairdresser'));
+    }
 }

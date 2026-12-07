@@ -60,6 +60,22 @@ class ProspectionRelais
         'clothes' => 'Vêtements',
         'shoes' => 'Chaussures',
         'bakery' => 'Boulangerie',
+        // Commerces de proximité ajoutés pour élargir la liste (ouverts toute la journée, comptoir).
+        'shoe_repair' => 'Cordonnerie',
+        'tailor' => 'Retouches',
+        'hairdresser' => 'Coiffeur',
+        'beauty' => 'Institut de beauté',
+        'cosmetics' => 'Cosmétiques',
+        'optician' => 'Opticien',
+        'jewelry' => 'Bijouterie',
+        'sports' => 'Sport',
+        'bicycle' => 'Vélos',
+        'photo' => 'Photo',
+        'music' => 'Musique',
+        'garden_centre' => 'Jardinerie',
+        'car_parts' => 'Pièces auto',
+        'houseware' => 'Équipement maison',
+        'bag' => 'Maroquinerie',
         'fuel' => 'Station-service',
     ];
 
@@ -203,14 +219,18 @@ class ProspectionRelais
         }
 
         $base = rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', $site), '/');
-        foreach (array_unique([$site, $base . '/contact', $base . '/nous-contacter']) as $page) {
+        $pages = [$site, $base . '/contact', $base . '/nous-contacter', $base . '/contactez-nous', $base . '/mentions-legales'];
+        foreach (array_unique($pages) as $page) {
             try {
                 $html = Http::timeout(5)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; SwapilesBot/1.0; +https://swapiles.com)'])
                     ->get($page)->body();
             } catch (Throwable) {
                 continue;
             }
-            $html = html_entity_decode(str_ireplace(['[at]', '(at)', ' arobase '], '@', $html));
+            // Adresses masquées contre les robots : « nom [at] site [dot] re », « nom (arobase) site.re ».
+            $html = html_entity_decode(rawurldecode(str_ireplace(['[at]', '(at)', ' arobase ', '(arobase)', '[arobase]'], '@', $html)));
+            $html = preg_replace('/\s*[\[(]\s*(dot|point)\s*[\])]\s*/i', '.', $html);
+            $html = preg_replace('/\s*@\s*/', '@', $html);
             if (preg_match_all('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $html, $m)) {
                 foreach ($m[0] as $candidat) {
                     if ($email = self::emailValide($candidat)) {

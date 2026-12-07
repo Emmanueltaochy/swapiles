@@ -17,6 +17,9 @@ class EnvoyerProspectionRelais extends Command
 {
     public const PAUSE = 'relais.prospection.pause';
 
+    /** Bilan du dernier envoi (lu par le bouton de l'admin pour dire pourquoi 0 mail est parti). */
+    public const BILAN = 'relais.prospection.dernier_bilan';
+
     protected $signature = 'relais:prospection-envoyer {--max= : envois au plus (sinon le plafond du jour)} {--ile=} {--force : même en pause (bouton de l’admin)}';
 
     protected $description = 'Prospection points relais : envoie les mails de présentation du jour';
@@ -32,6 +35,7 @@ class EnvoyerProspectionRelais extends Command
         $place = ProspectionRelais::plafondJour() - ProspectionRelais::envoyesAujourdhui();
         $max = min($place, $this->option('max') !== null ? (int) $this->option('max') : $place);
         if ($max <= 0) {
+            Cache::put(self::BILAN, ['envoyes' => 0, 'erreurs' => 0, 'cause' => 'plafond'], now()->addHour());
             $this->info('Plafond du jour atteint.');
 
             return self::SUCCESS;
@@ -44,6 +48,8 @@ class EnvoyerProspectionRelais extends Command
             ->limit($max)->get();
 
         $envoyes = 0;
+        $erreurs = 0;
+        $derniereErreur = null;
         foreach ($prospects as $p) {
             // Envoi du matin (planificateur) : une petite pause entre deux mails pour ne
             // pas saturer le serveur mail (code 421), qui sert aussi aux mails des membres.
@@ -54,8 +60,14 @@ class EnvoyerProspectionRelais extends Command
                 $envoyes += ProspectionRelais::envoyer($p) ? 1 : 0;
             } catch (Throwable $e) {
                 report($e);
+                $erreurs++;
+                $derniereErreur = ProspectionRelais::erreurLisible($e);
             }
         }
+        Cache::put(self::BILAN, [
+            'envoyes' => $envoyes, 'erreurs' => $erreurs, 'erreur' => $derniereErreur,
+            'cause' => $prospects->isEmpty() ? 'personne' : ($erreurs > 0 ? 'serveur' : null),
+        ], now()->addHour());
         $this->info("Mails envoyés : {$envoyes}");
 
         return self::SUCCESS;

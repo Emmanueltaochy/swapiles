@@ -74,11 +74,24 @@ class ListRelaisProspects extends ListRecords
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalDescription(fn () => 'Envoie la présentation aux commerces « À contacter » qui ont un e-mail, villes les plus demandées d’abord, dans la limite de '
-                    . ProspectionRelais::plafondJour() . ' par jour (déjà ' . ProspectionRelais::envoyesAujourdhui() . ' aujourd’hui).')
+                    . ProspectionRelais::plafondJour() . ' par jour (déjà ' . ProspectionRelais::envoyesAujourdhui() . ' aujourd’hui). '
+                    . RelaisProspect::query()->contactable()->count() . ' commerce(s) à contacter avec un e-mail.')
                 ->action(function () {
                     $avant = ProspectionRelais::envoyesAujourdhui();
+                    Cache::forget(EnvoyerProspectionRelais::BILAN);
                     Artisan::call('relais:prospection-envoyer', ['--force' => true]);
-                    Notification::make()->title((ProspectionRelais::envoyesAujourdhui() - $avant) . ' mail(s) envoyé(s)')->success()->send();
+                    $n = ProspectionRelais::envoyesAujourdhui() - $avant;
+                    $bilan = (array) Cache::get(EnvoyerProspectionRelais::BILAN, []);
+                    if ($n > 0) {
+                        Notification::make()->title($n . ' mail(s) envoyé(s)')
+                            ->body(($bilan['erreurs'] ?? 0) > 0 ? ProspectionRelais::raisonAucunEnvoi($bilan) : null)
+                            ->success()->send();
+                    } else {
+                        // Dire pourquoi rien n'est parti (plafond, personne à contacter, serveur d'e-mail).
+                        Notification::make()->title('Aucun mail envoyé')
+                            ->body(ProspectionRelais::raisonAucunEnvoi($bilan))
+                            ->warning()->persistent()->send();
+                    }
                 }),
             Action::make('pause')
                 ->label(fn () => Cache::get(EnvoyerProspectionRelais::PAUSE) ? 'Reprendre l’envoi auto' : 'Mettre l’envoi auto en pause')

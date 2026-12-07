@@ -194,4 +194,41 @@ class ProspectionRelaisTest extends TestCase
         $this->actingAs($admin)->get('/admin/relais-prospects')->assertOk()
             ->assertSee('Laverie Bleue')->assertSee('Laverie')->assertSee('Rechercher des commerces');
     }
+
+    public function test_le_bouton_dit_pourquoi_aucun_mail_n_est_parti(): void
+    {
+        Mail::fake();
+        config()->set('relais.prospection_par_jour', 1);
+
+        // Personne à contacter : un commerce sans e-mail, un déjà contacté.
+        RelaisProspect::create(['source_id' => 'osm:node/20', 'nom' => 'Sans Mail', 'ville' => 'Le Port', 'territoire' => 'La Réunion']);
+        $deja = RelaisProspect::create(['source_id' => 'osm:node/21', 'nom' => 'Déjà Vu', 'ville' => 'Le Port', 'territoire' => 'La Réunion', 'email' => 'vu@commerce.re']);
+        $deja->forceFill(['statut' => 'contacte', 'contacte_at' => now()->subDays(3)])->save();
+
+        $this->artisan('relais:prospection-envoyer', ['--force' => true])->assertSuccessful();
+        $bilan = Cache::get(EnvoyerProspectionRelais::BILAN);
+        $this->assertSame('personne', $bilan['cause']);
+        $raison = ProspectionRelais::raisonAucunEnvoi($bilan);
+        $this->assertStringContainsString('Aucun commerce à contacter', $raison);
+        $this->assertStringContainsString('1 ont déjà été contactés', $raison);
+        $this->assertStringContainsString('1 n’ont pas d’e-mail', $raison);
+
+        // Plafond du jour atteint (envois automatiques de la journée).
+        RelaisProspect::create(['source_id' => 'osm:node/22', 'nom' => 'Nouveau', 'ville' => 'Le Port', 'territoire' => 'La Réunion', 'email' => 'nouveau@commerce.re'])
+            ->forceFill(['statut' => 'contacte', 'contacte_at' => now()])->save();
+        RelaisProspect::create(['source_id' => 'osm:node/23', 'nom' => 'Autre', 'ville' => 'Le Port', 'territoire' => 'La Réunion', 'email' => 'autre@commerce.re']);
+        $this->artisan('relais:prospection-envoyer', ['--force' => true])->assertSuccessful();
+        $bilan = Cache::get(EnvoyerProspectionRelais::BILAN);
+        $this->assertSame('plafond', $bilan['cause']);
+        $this->assertStringContainsString('Plafond du jour atteint : 1 mail(s)', ProspectionRelais::raisonAucunEnvoi($bilan));
+    }
+
+    public function test_erreur_du_serveur_mail_racontee_sans_adresse(): void
+    {
+        $e = new \RuntimeException('Expected response code 250 but got 550 for <bleue@commerce.re>: mailbox full');
+        $lisible = ProspectionRelais::erreurLisible($e);
+        $this->assertStringNotContainsString('bleue@commerce.re', $lisible);
+        $this->assertStringContainsString('550', $lisible);
+        $this->assertStringContainsString('refusé 2 envoi(s)', ProspectionRelais::raisonAucunEnvoi(['cause' => 'serveur', 'erreurs' => 2, 'erreur' => $lisible]));
+    }
 }

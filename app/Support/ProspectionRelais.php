@@ -313,4 +313,37 @@ class ProspectionRelais
 
         return true;
     }
+
+    /** Erreur d'envoi lisible, sans adresse e-mail ni secret. */
+    public static function erreurLisible(\Throwable $e): string
+    {
+        $m = preg_replace('/[^\s<>"\']+@[^\s<>"\']+/', '[adresse]', $e->getMessage());
+
+        return mb_strimwidth(trim((string) $m), 0, 160, '…');
+    }
+
+    /**
+     * Pourquoi l'envoi manuel n'a rien envoyé, en mots simples (admin).
+     *
+     * @param  array{cause?: ?string, erreurs?: int, erreur?: ?string}  $bilan
+     */
+    public static function raisonAucunEnvoi(array $bilan): string
+    {
+        $plafond = self::plafondJour();
+        $deja = self::envoyesAujourdhui();
+        if (($bilan['cause'] ?? null) === 'plafond' || $deja >= $plafond) {
+            return "Plafond du jour atteint : {$deja} mail(s) de prospection déjà partis aujourd’hui sur {$plafond} autorisés "
+                . '(commerces + collectivités + relances, envoyés aussi automatiquement dans la journée). Ça repart demain.';
+        }
+        if (($bilan['erreurs'] ?? 0) > 0) {
+            return 'Le serveur d’e-mail a refusé ' . $bilan['erreurs'] . ' envoi(s)' . (filled($bilan['erreur'] ?? null) ? ' : « ' . $bilan['erreur'] . ' »' : '') . '.';
+        }
+        $total = RelaisProspect::count();
+        $sansEmail = RelaisProspect::where('statut', 'nouveau')->where(fn ($q) => $q->whereNull('email')->orWhere('email', ''))->count();
+        $dejaContactes = RelaisProspect::where('statut', '!=', 'nouveau')->count();
+
+        return "Aucun commerce à contacter : il en faut un au suivi « À contacter » avec un e-mail. Sur {$total} commerce(s), "
+            . "{$dejaContactes} ont déjà été contactés (ou ont un autre suivi) et {$sansEmail} n’ont pas d’e-mail. "
+            . 'Lancez « Rechercher des commerces » pour en trouver de nouveaux.';
+    }
 }

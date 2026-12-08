@@ -144,7 +144,7 @@
 @endphp
 
 {{-- Barre de navigation --}}
-<section class="bg-white border-b border-gray-100">
+<section data-barre-retour class="bg-white border-b border-gray-100">
     {{-- Cibles d'au moins 44 px de haut (doigt), sans grossir la bande. --}}
     <div class="max-w-6xl mx-auto px-2 sm:px-4 lg:px-6 py-0.5 flex items-center justify-between gap-3">
         <a href="{{ url()->previous() }}"
@@ -157,6 +157,39 @@
         @endif
     </div>
 </section>
+
+{{-- Retour flottant (mobile) : quand « ← Retour » sort de l'écran, une flèche ronde
+     reste sous l'en-tête, en haut à gauche, pour revenir sans remonter la page. --}}
+<a href="{{ url()->previous() }}" data-retour-flottant aria-label="Retour" tabindex="-1"
+   onclick="if (window.history.length > 1) { event.preventDefault(); window.history.back(); }"
+   class="lg:hidden fixed left-3 z-40 grid h-11 w-11 place-items-center rounded-full bg-white/90 text-gray-900 shadow-lg shadow-black/15 ring-1 ring-black/5 backdrop-blur-md transition duration-200 opacity-0 -translate-x-3 pointer-events-none"
+   style="top:72px">
+    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+</a>
+<script>
+    (function () {
+        var bouton = document.querySelector('[data-retour-flottant]');
+        var barre = document.querySelector('[data-barre-retour]');
+        if (!bouton || !barre || !('IntersectionObserver' in window)) return;
+        var entete = document.querySelector('[data-entete]');
+        var placer = function () {
+            var bas = entete ? Math.max(0, entete.getBoundingClientRect().bottom) : 0;
+            bouton.style.top = (bas + 10) + 'px';
+        };
+        var obs = new IntersectionObserver(function (entrees) {
+            var cache = entrees[0].isIntersecting;
+            placer();
+            bouton.classList.toggle('opacity-0', cache);
+            bouton.classList.toggle('-translate-x-3', cache);
+            bouton.classList.toggle('pointer-events-none', cache);
+            bouton.tabIndex = cache ? -1 : 0;
+        }, { rootMargin: '-' + (entete ? entete.offsetHeight : 0) + 'px 0px 0px 0px' });
+        obs.observe(barre);
+        var page = window.swpPage ? window.swpPage() : null;
+        window.addEventListener('scroll', placer, { passive: true, signal: page || undefined });
+        document.addEventListener('turbo:before-render', function () { obs.disconnect(); }, { once: true });
+    })();
+</script>
 
 <section class="bg-gray-50 min-h-screen">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">

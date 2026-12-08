@@ -257,4 +257,14 @@ class FicheActionsMobileTest extends TestCase
             ->assertSee('<link rel="preload" as="image" href="https://example.com/1.jpg" fetchpriority="high">', false)
             ->assertSee('id="main-listing-image"', false);
     }
+
+    public function test_bouton_retour_flottant_sur_la_fiche(): void
+    {
+        $annonce = $this->annonce($this->vendeurPayable());
+
+        $html = $this->get(route('listings.show', $annonce))->assertOk()->getContent();
+        $this->assertStringContainsString('data-retour-flottant', $html);
+        $this->assertStringContainsString('data-barre-retour', $html);
+        $this->assertStringContainsString('aria-label="Retour"', $html);
+    }
 }

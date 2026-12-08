@@ -966,7 +966,7 @@ document.addEventListener('turbo:load', function () {
     <nav data-barre-bas aria-label="Menu principal"
          class="lg:hidden fixed inset-x-3 z-50"
          style="bottom:calc(10px + env(safe-area-inset-bottom))">
-        <div class="relative grid h-16 grid-cols-5 rounded-[28px] bg-white/90 text-[11px] font-bold shadow-[0_10px_30px_-8px_rgba(15,23,42,.35)] ring-1 ring-black/5 backdrop-blur-xl">
+        <div class="relative grid h-14 grid-cols-5 rounded-[28px] bg-white/90 text-[11px] font-bold shadow-[0_10px_30px_-8px_rgba(15,23,42,.35)] ring-1 ring-black/5 backdrop-blur-xl">
             <span data-bulle aria-hidden="true"
                   class="pointer-events-none absolute inset-y-1.5 left-0 w-1/5 transition-[transform,opacity] duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] {{ $ongletActif === null ? 'opacity-0' : '' }}"
                   style="transform:translateX({{ ($ongletActif ?? 0) * 100 }}%)">
@@ -975,16 +975,16 @@ document.addEventListener('turbo:load', function () {
 
             <a href="{{ route('home') }}" data-onglet="0" @if($ongletActif === 0) aria-current="page" @endif class="relative flex flex-col items-center justify-center gap-0.5 transition-colors {{ $classeOnglet(0) }}">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
-                <span>Accueil</span>
+                <span class="sr-only">Accueil</span>
             </a>
 
             <a href="{{ route('search') }}" data-onglet="1" @if($ongletActif === 1) aria-current="page" @endif class="relative flex flex-col items-center justify-center gap-0.5 transition-colors {{ $classeOnglet(1) }}">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <span>Produits</span>
+                <span class="sr-only">Produits</span>
             </a>
 
             <a href="/deposer-une-annonce" aria-label="Déposer une annonce" class="relative flex flex-col items-center justify-center gap-0.5 text-teal-800">
-                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal-700/30">
+                <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal-700/30">
                     <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </span>
                 <span class="sr-only">Déposer</span>
@@ -992,9 +992,9 @@ document.addEventListener('turbo:load', function () {
 
             <a href="{{ route('account.messages.index') }}" data-onglet="3" @if($ongletActif === 3) aria-current="page" @endif class="relative flex flex-col items-center justify-center gap-0.5 transition-colors {{ $classeOnglet(3) }}">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>
-                <span>Messages</span>
+                <span class="sr-only">Messages</span>
                 @if($unreadMessagesCount > 0)
-                    <span class="absolute top-1.5 right-[22%] flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
+                    <span class="absolute top-1 right-[24%] flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
                         {{ $unreadMessagesCount > 9 ? '9+' : $unreadMessagesCount }}
                     </span>
                 @endif
@@ -1002,9 +1002,9 @@ document.addEventListener('turbo:load', function () {
 
             <a href="{{ route('account.dashboard') }}" data-onglet="4" @if($ongletActif === 4) aria-current="page" @endif class="relative flex flex-col items-center justify-center gap-0.5 transition-colors {{ $classeOnglet(4) }}">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-                <span>Compte</span>
+                <span class="sr-only">Compte</span>
                 @if($unreadNotificationsCount > 0)
-                    <span class="absolute top-1.5 right-[22%] flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
+                    <span class="absolute top-1 right-[24%] flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
                         {{ $unreadNotificationsCount > 9 ? '9+' : $unreadNotificationsCount }}
                     </span>
                 @endif

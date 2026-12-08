@@ -34,6 +34,15 @@
                 </div>
             @endif
 
+            @if($google ?? null)
+                <div class="mt-5 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-900">
+                    Compte Google <strong>{{ $google['email'] }}</strong> : choisis ton île pour terminer.
+                    <a href="{{ route('register', ['sans_google' => 1]) }}" class="mt-1 block font-semibold text-teal-700 underline">Utiliser plutôt un e-mail et un mot de passe</a>
+                </div>
+            @else
+                @include('auth.partials.google')
+            @endif
+
             <form method="POST" action="{{ route('register.store') }}" class="mt-6 space-y-4">
                 @csrf
                 <input type="hidden" name="device_fingerprint" value="">
@@ -41,17 +50,19 @@
 
                 <div>
                     <label for="name" class="mb-1 block text-sm font-semibold text-gray-700">Nom</label>
-                    <input id="name" type="text" name="name" value="{{ old('name') }}" required autofocus autocomplete="name"
+                    <input id="name" type="text" name="name" value="{{ old('name', $google['name'] ?? '') }}" required autofocus autocomplete="name"
                            class="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 @error('name') border-red-300 @enderror">
                     @error('name')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
 
+                @unless($google ?? null)
                 <div>
                     <label for="email" class="mb-1 block text-sm font-semibold text-gray-700">Email</label>
                     <input id="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email"
                            class="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 @error('email') border-red-300 @enderror">
                     @error('email')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
+                @endunless
 
                 @php
                     $territoiresInscription = [
@@ -75,6 +86,7 @@
                     @error('territoire')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
 
+                @unless($google ?? null)
                 <div>
                     <label for="password" class="mb-1 block text-sm font-semibold text-gray-700">Mot de passe</label>
                     <input id="password" type="password" name="password" required autocomplete="new-password"
@@ -87,6 +99,7 @@
                     <input id="password_confirmation" type="password" name="password_confirmation" required autocomplete="new-password"
                            class="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
                 </div>
+                @endunless
 
                 @php
                     $commentConnuOptions = [

@@ -20,6 +20,7 @@
             <h2 class="text-xl font-bold text-gray-900 pt-4">2. Données collectées</h2>
             <ul class="list-disc pl-6 space-y-1">
                 <li>Données d'inscription : nom, e-mail, mot de passe (chiffré), territoire.</li>
+                <li>Connexion avec Google (si vous la choisissez) : Google nous transmet uniquement votre nom, votre adresse e-mail et un identifiant de compte. Nous n'avons accès ni à votre mot de passe Google ni à vos contacts.</li>
                 <li>Données de profil et d'annonces : photos, descriptions, adresse d'expédition.</li>
                 <li>Données de transaction : historique d'achats/ventes, coordonnées de livraison.</li>
                 <li>Données de paiement : gérées directement par Stripe — Swap'Îles ne stocke jamais votre numéro de carte ni votre IBAN.</li>

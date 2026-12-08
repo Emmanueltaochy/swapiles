@@ -278,6 +278,10 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/inscription', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/inscription', [AuthController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
+
+    // « Continuer avec Google »
+    Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.google');
+    Route::get('/auth/google/retour', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.google.retour');
 });
 
 // Confirmation d'adresse e-mail (lien signé, accessible même déconnecté).

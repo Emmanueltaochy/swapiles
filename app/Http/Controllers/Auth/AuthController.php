@@ -7,6 +7,7 @@ use App\Jobs\SendEmailVerification;
 use App\Jobs\SendWelcomeEmail;
 use App\Models\User;
 use App\Support\TerritoireContext;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -31,7 +32,13 @@ class AuthController extends Controller
             $parrain = null;
         }
 
+        if ($request->boolean('sans_google')) {
+            $request->session()->forget(GoogleAuthController::SESSION);
+        }
+
         return view('auth.register', [
+            // Inscription commencée avec Google : nom et e-mail déjà connus, pas de mot de passe.
+            'google' => $request->session()->get(GoogleAuthController::SESSION),
             'territoirePreselect' => TerritoireContext::resolve($request),
             'parrainageVisible' => config('referral.enabled') || $parrain !== null,
             'codeParrainage' => $parrain?->code_parrainage,
@@ -59,7 +66,7 @@ class AuthController extends Controller
 
         // Ne pas revenir sur une page d'auth (éviterait une boucle).
         $path = (string) parse_url($previous, PHP_URL_PATH);
-        foreach (['/connexion', '/inscription', '/deconnexion', '/mot-de-passe', '/magic-link', '/admin'] as $authPath) {
+        foreach (['/connexion', '/inscription', '/deconnexion', '/mot-de-passe', '/magic-link', '/admin', '/auth/'] as $authPath) {
             if (str_starts_with($path, $authPath)) {
                 return;
             }
@@ -134,6 +141,14 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
+        // Inscription commencée avec Google : l'e-mail vient de Google (vérifié), pas de mot de passe.
+        $google = $request->session()->get(GoogleAuthController::SESSION);
+        if (is_array($google) && filled($google['email'] ?? null)) {
+            $request->merge(['email' => $google['email']]);
+        } else {
+            $google = null;
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email', function ($attribute, $value, $fail) {
@@ -141,7 +156,7 @@ class AuthController extends Controller
                     $fail("Cette adresse e-mail n’est pas autorisée à s’inscrire.");
                 }
             }],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => $google ? ['nullable'] : ['required', 'string', 'min:8', 'confirmed'],
             'comment_connu' => ['nullable', 'string', 'max:255'],
             'comment_connu_autre' => ['nullable', 'string', 'max:255'],
             'reseaux' => ['nullable', 'array'],
@@ -173,12 +188,18 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'email' => strtolower($data['email']),
-            'password' => Hash::make($data['password']),
+            // Compte Google : mot de passe aléatoire (connexion par Google ou « mot de passe oublié »).
+            'password' => Hash::make($google ? \Illuminate\Support\Str::random(40) : $data['password']),
             'territoire' => $data['territoire'],
             'comment_connu' => $commentConnu,
             'rating' => 0,
             'transactions_count' => 0,
         ]);
+
+        if ($google) {
+            $user->forceFill(['google_id' => $google['id'], 'email_verified_at' => now()])->save();
+            $request->session()->forget(GoogleAuthController::SESSION);
+        }
 
         // Un membre qui vient de s'inscrire reste connecté : le renvoyer vers
         // l'écran de connexion quelques heures plus tard le ferait fuir.
@@ -206,7 +227,9 @@ class AuthController extends Controller
             // Deux e-mails distincts, volontairement : la confirmation d'adresse
             // part seule (texte + HTML, un seul lien) pour arriver à coup sûr,
             // l'e-mail de bienvenue reste l'e-mail d'accueil.
-            SendEmailVerification::dispatch($user->id);
+            if (! $google) {
+                SendEmailVerification::dispatch($user->id);
+            }
             SendWelcomeEmail::dispatch($user->id);
         } catch (\Throwable $e) {
             report($e);

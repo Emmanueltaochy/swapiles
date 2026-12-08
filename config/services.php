@@ -14,6 +14,14 @@ return [
     |
     */
 
+    // « Continuer avec Google » (inscription / connexion). Bouton masqué tant
+    // que l'identifiant est vide (secrets GitHub GOOGLE_CLIENT_ID / _SECRET).
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('APP_URL', 'https://swapiles.com') . '/auth/google/retour',
+    ],
+
     // Intégration Shopify des vendeurs pros (Admin GraphQL API ; app du Dev
     // Dashboard par boutique, jeton obtenu par « client credentials grant »).
     'shopify' => [

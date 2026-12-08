@@ -21,6 +21,15 @@ class ForceCanonicalHost
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // www.swapiles.com → swapiles.com (301). Sans ça, la session (cookie propre
+        // à chaque hôte) était perdue au retour de Google / Facebook, qui reviennent
+        // toujours sur swapiles.com : « connexion échouée ». Bon aussi pour le
+        // référencement (une seule adresse par page). Formulaires (POST) non touchés.
+        $hoteCanonique = (string) parse_url((string) env('APP_CANONICAL_URL', 'https://swapiles.com'), PHP_URL_HOST);
+        if ($hoteCanonique !== '' && $request->getHost() === 'www.' . $hoteCanonique && $request->isMethodSafe()) {
+            return redirect()->away('https://' . $hoteCanonique . $request->getRequestUri(), 301);
+        }
+
         // On n'intervient pas sur l'admin et Livewire (hôte propre à Filament).
         if (! $request->is('admin*') && ! $request->is('livewire*')) {
             $canonical = env('APP_CANONICAL_URL', 'https://swapiles.com');

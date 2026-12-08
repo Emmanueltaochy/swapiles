@@ -78,7 +78,7 @@ class ConnexionSociale
         ])->save();
 
         Auth::login($user, true);
-        \App\Models\UserSession::record($user->id, $request, 'login');
+        \App\Models\UserSession::record($user->id, $request, 'login', $fournisseur);
         $request->session()->regenerate();
         TerritoireContext::rememberForUser($user);
 

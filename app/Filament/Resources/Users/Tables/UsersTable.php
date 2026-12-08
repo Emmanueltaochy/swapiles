@@ -31,6 +31,18 @@ class UsersTable
                     ->searchable(['name', 'email', 'pro_raison_sociale'])
                     ->weight('bold')
                     ->description(fn (User $record) => $record->email),
+                // Moyen d'inscription, et comptes Google / Apple / Facebook reliés ensuite.
+                TextColumn::make('inscrit_via')
+                    ->label('Inscrit via')
+                    ->badge()
+                    ->placeholder('—')
+                    ->formatStateUsing(fn (?string $state) => \App\Models\UserSession::METHODES[$state] ?? $state)
+                    ->color(fn (?string $state) => \App\Models\UserSession::COULEURS[$state] ?? 'gray')
+                    ->description(fn (User $record) => collect(['google' => 'Google', 'apple' => 'Apple', 'facebook' => 'Facebook'])
+                        ->filter(fn ($nom, $f) => filled($record->{$f . '_id'}) && $record->inscrit_via !== $f)
+                        ->whenNotEmpty(fn ($c) => collect(['Relié : ' . $c->implode(', ')]))
+                        ->first())
+                    ->toggleable(),
                 TextColumn::make('territoire')
                     ->label('Île')
                     ->badge()
@@ -68,6 +80,17 @@ class UsersTable
             ->filters([
                 TernaryFilter::make('is_banned')
                     ->label('Bannis'),
+                SelectFilter::make('inscrit_via')
+                    ->label('Inscrit via')
+                    ->options(\App\Models\UserSession::METHODES),
+                SelectFilter::make('compte_relie')
+                    ->label('Compte relié')
+                    ->options(['google' => 'Google', 'apple' => 'Apple', 'facebook' => 'Facebook'])
+                    ->query(function (Builder $query, array $data) {
+                        return in_array($data['value'] ?? null, ['google', 'apple', 'facebook'], true)
+                            ? $query->whereNotNull($data['value'] . '_id')
+                            : $query;
+                    }),
                 TernaryFilter::make('is_pro')
                     ->label('Comptes Pro'),
                 SelectFilter::make('territoire')

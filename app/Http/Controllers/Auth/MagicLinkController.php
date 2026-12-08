@@ -66,7 +66,7 @@ class MagicLinkController extends Controller
         // Le lien magique prouve la possession de l'adresse e-mail : on
         // mémorise la connexion, comme pour une connexion classique.
         Auth::login($user, true);
-        \App\Models\UserSession::record($user->id, $request, 'login');
+        \App\Models\UserSession::record($user->id, $request, 'login', 'magic');
         $request->session()->regenerate();
 
         // Même règle qu'à la connexion classique : l'île suit le compte.

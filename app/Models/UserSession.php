@@ -13,7 +13,7 @@ class UserSession extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['user_id', 'ip', 'user_agent', 'device_fingerprint', 'event_type', 'created_at'];
+    protected $fillable = ['user_id', 'ip', 'user_agent', 'device_fingerprint', 'event_type', 'methode', 'created_at'];
 
     protected $casts = ['created_at' => 'datetime'];
 
@@ -27,7 +27,18 @@ class UserSession extends Model
      *
      * @param  string  $eventType  registration | login
      */
-    public static function record(?int $userId, Request $request, string $eventType): void
+    /** Moyen de connexion / d'inscription (affiché dans l'admin). */
+    public const METHODES = [
+        'email' => '✉️ E-mail',
+        'magic' => '🔗 Lien magique',
+        'google' => 'Google',
+        'apple' => 'Apple',
+        'facebook' => 'Facebook',
+    ];
+
+    public const COULEURS = ['email' => 'gray', 'magic' => 'gray', 'google' => 'danger', 'apple' => 'gray', 'facebook' => 'info'];
+
+    public static function record(?int $userId, Request $request, string $eventType, ?string $methode = null): void
     {
         try {
             static::create([
@@ -36,6 +47,7 @@ class UserSession extends Model
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 1000) ?: null,
                 'device_fingerprint' => static::deviceFingerprint($request),
                 'event_type' => $eventType,
+                'methode' => $methode,
                 'created_at' => now(),
             ]);
         } catch (\Throwable $e) {

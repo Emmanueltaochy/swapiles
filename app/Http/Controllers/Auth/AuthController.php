@@ -120,7 +120,7 @@ class AuthController extends Controller
                 ])->onlyInput('email');
             }
 
-            \App\Models\UserSession::record(Auth::id(), $request, 'login');
+            \App\Models\UserSession::record(Auth::id(), $request, 'login', 'email');
 
             $request->session()->regenerate();
 
@@ -203,15 +203,17 @@ class AuthController extends Controller
 
         if ($google) {
             $colonne = ConnexionSociale::COLONNES[$google['fournisseur'] ?? 'google'] ?? 'google_id';
-            $user->forceFill([$colonne => $google['id'], 'email_verified_at' => now()])->save();
+            $user->forceFill([$colonne => $google['id'], 'email_verified_at' => now(), 'inscrit_via' => $google['fournisseur'] ?? 'google'])->save();
             $request->session()->forget(ConnexionSociale::SESSION);
+        } else {
+            $user->forceFill(['inscrit_via' => 'email'])->save();
         }
 
         // Un membre qui vient de s'inscrire reste connecté : le renvoyer vers
         // l'écran de connexion quelques heures plus tard le ferait fuir.
         Auth::login($user, true);
 
-        \App\Models\UserSession::record($user->id, $request, 'registration');
+        \App\Models\UserSession::record($user->id, $request, 'registration', $google['fournisseur'] ?? ($google ? 'google' : 'email'));
 
         // Parrainage : rattachement au parrain (jamais bloquant pour l'inscription).
         $parrainageGa = null;

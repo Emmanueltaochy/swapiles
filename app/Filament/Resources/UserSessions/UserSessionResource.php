@@ -48,6 +48,12 @@ class UserSessionResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (string $state) => $state === 'registration' ? 'Inscription' : 'Connexion')
                     ->color(fn (string $state) => $state === 'registration' ? 'warning' : 'gray'),
+                TextColumn::make('methode')
+                    ->label('Via')
+                    ->badge()
+                    ->placeholder('—')
+                    ->formatStateUsing(fn (?string $state) => UserSession::METHODES[$state] ?? $state)
+                    ->color(fn (?string $state) => UserSession::COULEURS[$state] ?? 'gray'),
                 TextColumn::make('ip')
                     ->label('IP')
                     ->default('—')
@@ -76,6 +82,9 @@ class UserSessionResource extends Resource
                         'registration' => 'Inscription',
                         'login' => 'Connexion',
                     ]),
+                SelectFilter::make('methode')
+                    ->label('Via')
+                    ->options(UserSession::METHODES),
             ])
             ->recordActions([
                 Action::make('linked')

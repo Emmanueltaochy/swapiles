@@ -14,8 +14,7 @@ class FacebookAuthController extends Controller
 {
     public static function disponible(?Request $request = null): bool
     {
-        return filled(config('services.facebook.client_id')) && filled(config('services.facebook.client_secret'))
-            && ! ConnexionSociale::dansAppli($request);
+        return filled(config('services.facebook.client_id')) && filled(config('services.facebook.client_secret'));
     }
 
     public function redirect(Request $request): RedirectResponse
@@ -24,7 +23,7 @@ class FacebookAuthController extends Controller
             return ConnexionSociale::echec('La connexion avec Facebook n’est pas disponible ici. Utilise ton e-mail.');
         }
 
-        return Socialite::driver('facebook')->scopes(['email', 'public_profile'])->redirect();
+        return \App\Support\ConnexionAppli::retenir($request, Socialite::driver('facebook')->scopes(['email', 'public_profile'])->redirect());
     }
 
     public function retour(Request $request): RedirectResponse

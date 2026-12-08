@@ -26,8 +26,7 @@ class AppleAuthController extends Controller
     public static function disponible(?Request $request = null): bool
     {
         return filled(config('services.apple.client_id')) && filled(config('services.apple.team_id'))
-            && filled(config('services.apple.key_id')) && filled(self::clePrivee())
-            && ! ConnexionSociale::dansAppli($request);
+            && filled(config('services.apple.key_id')) && filled(self::clePrivee());
     }
 
     private static function clePrivee(): ?string
@@ -65,8 +64,8 @@ class AppleAuthController extends Controller
             'state' => $etat,
         ]);
 
-        return redirect()->away($url)
-            ->withCookie(Cookie::make(self::COOKIE_ETAT, $etat, 10, '/', null, true, true, false, 'none'));
+        return \App\Support\ConnexionAppli::retenir($request, redirect()->away($url)
+            ->withCookie(Cookie::make(self::COOKIE_ETAT, $etat, 10, '/', null, true, true, false, 'none')));
     }
 
     public function retour(Request $request): RedirectResponse

@@ -284,6 +284,10 @@ Route::middleware('guest')->group(function () {
     Route::get('/auth/google/retour', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.google.retour');
     Route::get('/auth/facebook', [\App\Http\Controllers\Auth\FacebookAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.facebook');
     Route::get('/auth/facebook/retour', [\App\Http\Controllers\Auth\FacebookAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.facebook.retour');
+    // Connexion sociale dans l'appli : retour du navigateur du téléphone, puis échange du jeton.
+    Route::get('/auth/appli/ouvrir/{jeton}', [\App\Http\Controllers\Auth\ConnexionAppliController::class, 'ouvrir'])->middleware('throttle:30,1')->name('auth.appli.ouvrir');
+    Route::get('/auth/appli/retour', [\App\Http\Controllers\Auth\ConnexionAppliController::class, 'retour'])->middleware('throttle:30,1')->name('auth.appli.retour');
+    Route::post('/auth/apple/natif', [\App\Http\Controllers\Auth\ConnexionAppliController::class, 'appleNatif'])->middleware('throttle:20,1')->name('auth.apple.natif');
     // « Continuer avec Apple » (retour en POST depuis appleid.apple.com)
     Route::get('/auth/apple', [\App\Http\Controllers\Auth\AppleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.apple');
     Route::post('/auth/apple/retour', [\App\Http\Controllers\Auth\AppleAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.apple.retour');

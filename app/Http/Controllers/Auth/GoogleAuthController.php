@@ -12,11 +12,10 @@ use Throwable;
 /** « Continuer avec Google » (site uniquement, voir ConnexionSociale). */
 class GoogleAuthController extends Controller
 {
-    /** Bouton affiché ? Oui si configuré, et pas dans l'appli (Google y refuse sa connexion). */
+    /** Configuré ? (dans l'appli, le bouton passe par le navigateur du téléphone). */
     public static function disponible(?Request $request = null): bool
     {
-        return filled(config('services.google.client_id')) && filled(config('services.google.client_secret'))
-            && ! ConnexionSociale::dansAppli($request);
+        return filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
     }
 
     public function redirect(Request $request): RedirectResponse
@@ -25,7 +24,7 @@ class GoogleAuthController extends Controller
             return ConnexionSociale::echec('La connexion avec Google n’est pas disponible ici. Utilise ton e-mail.');
         }
 
-        return Socialite::driver('google')->scopes(['openid', 'email', 'profile'])->redirect();
+        return \App\Support\ConnexionAppli::retenir($request, Socialite::driver('google')->scopes(['openid', 'email', 'profile'])->redirect());
     }
 
     public function retour(Request $request): RedirectResponse

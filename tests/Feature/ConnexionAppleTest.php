@@ -56,7 +56,7 @@ class ConnexionAppleTest extends TestCase
         $this->assertStringContainsString('response_mode=form_post', $r->headers->get('Location'));
         $r->assertCookie(AppleAuthController::COOKIE_ETAT);
 
-        $this->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) SwapilesApp')->get(route('login'))->assertDontSee('Continuer avec Apple');
+        $this->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) SwapilesApp')->get(route('login'))->assertSee('data-connexion="apple" hidden data-connexion-cachee', false);
         config()->set('services.apple.key_id', null);
         $this->withHeader('User-Agent', 'Mozilla/5.0')->get(route('login'))->assertDontSee('Continuer avec Apple');
     }

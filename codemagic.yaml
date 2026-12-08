@@ -84,6 +84,8 @@ workflows:
           python3 scripts/android-live-permissions.py
           # Écran de démarrage Android 12+ : fond vert et palmier (plus de carré sur fond noir).
           python3 scripts/android-splash.py
+          # Liens swapiles.com qui ouvrent l'appli + retour de connexion Google / Facebook.
+          python3 scripts/android-liens-connexion.py
       - name: Build APK debug (non signé)
         script: |
           export JAVA_HOME=$(/usr/libexec/java_home -v 21)
@@ -112,7 +114,7 @@ workflows:
         BUNDLE_ID: "com.swapiles.app"
         # Version affichée sur l'App Store. Le numéro de build, lui, est repris
         # du compteur Codemagic à chaque lancement (voir l'étape Info.plist).
-        MARKETING_VERSION: "1.0.1"
+        MARKETING_VERSION: "1.1.0"
       node: 20
       xcode: latest
       cocoapods: default
@@ -140,6 +142,10 @@ workflows:
           # Le modèle Capacitor ne contient rien pour les notifications : sans
           # ce correctif, aucun iPhone ne reçoit de notification (voir le script).
           python3 scripts/ios-push.py
+      - name: Liens qui ouvrent l'appli + Se connecter avec Apple
+        script: |
+          cd mobile
+          python3 scripts/ios-liens-connexion.py
       - name: Retour par glissement depuis le bord gauche (comme Safari)
         script: |
           cd mobile
@@ -233,6 +239,11 @@ workflows:
             app-store-connect bundle-ids enable-capabilities "$BUNDLE_RESOURCE_ID" --capability PUSH_NOTIFICATIONS \
               && echo "Notifications activées sur $BUNDLE_ID." \
               || echo "Activation automatique des notifications impossible (voir plus bas)."
+            # Liens swapiles.com et « Se connecter avec Apple » (même principe).
+            app-store-connect bundle-ids enable-capabilities "$BUNDLE_RESOURCE_ID" --capability ASSOCIATED_DOMAINS \
+              || echo "Activation automatique des liens (Associated Domains) impossible (voir plus bas)."
+            app-store-connect bundle-ids enable-capabilities "$BUNDLE_RESOURCE_ID" --capability APPLE_ID_AUTH \
+              || echo "Activation automatique de Se connecter avec Apple impossible (voir plus bas)."
           fi
 
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
@@ -263,6 +274,23 @@ workflows:
             echo "!!! puis supprimer l'ancien profil App Store de l'appli (Profiles) et relancer ce build."
             (cd mobile && python3 scripts/ios-push.py --retirer)
           fi
+          # Même vérification pour les liens et « Se connecter avec Apple » : sans
+          # elles dans le profil, on les retire pour que le build réussisse.
+          DOMAINES_OK=0; APPLE_OK=0
+          for PROFIL in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision \
+                        "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision; do
+            [ -f "$PROFIL" ] || continue
+            CONTENU=$(security cms -D -i "$PROFIL" 2>/dev/null || true)
+            echo "$CONTENU" | grep -q "$BUNDLE_ID" || continue
+            echo "$CONTENU" | grep -q "associated-domains" && DOMAINES_OK=1
+            echo "$CONTENU" | grep -q "applesignin" && APPLE_OK=1
+          done
+          if [ "$DOMAINES_OK" = "1" ]; then echo "=== Liens swapiles.com : ACTIFS ==="; else
+            echo "!!! Profil sans Associated Domains : liens swapiles.com NON actifs dans ce build."
+            (cd mobile && python3 scripts/ios-liens-connexion.py --sans-domaines); fi
+          if [ "$APPLE_OK" = "1" ]; then echo "=== Se connecter avec Apple : ACTIF ==="; else
+            echo "!!! Profil sans Sign in with Apple : bouton Apple NON actif dans ce build."
+            (cd mobile && python3 scripts/ios-liens-connexion.py --sans-apple); fi
           echo "=== Profils téléchargés ==="
           ls -la "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/" "$HOME/Library/MobileDevice/Provisioning Profiles/" 2>/dev/null || true
           cd mobile/ios/App
@@ -295,7 +323,7 @@ workflows:
       vars:
         PACKAGE_NAME: "com.swapiles.app"
         # Numéro de version affiché sur Google Play (le même que sur iPhone).
-        VERSION_NAME: "1.0.1"
+        VERSION_NAME: "1.1.0"
       node: 20
     scripts:
       - name: Utiliser JDK 21 (requis par Capacitor 7)
@@ -349,6 +377,8 @@ workflows:
           python3 scripts/android-live-permissions.py
           # Écran de démarrage Android 12+ : fond vert et palmier (plus de carré sur fond noir).
           python3 scripts/android-splash.py
+          # Liens swapiles.com qui ouvrent l'appli + retour de connexion Google / Facebook.
+          python3 scripts/android-liens-connexion.py
       - name: Injecter signature + versionCode unique dans build.gradle
         script: |
           cd mobile

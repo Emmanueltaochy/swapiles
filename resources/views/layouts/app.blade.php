@@ -1354,6 +1354,54 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 })();
 </script>
+<script>
+(function () {
+    // LIENS VERS L'APPLI (version avec le module « App ») :
+    //  - un lien swapiles.com ouvert depuis un e-mail, WhatsApp, un SMS… ouvre
+    //    l'appli : on affiche la bonne page au lieu de l'accueil ;
+    //  - swapiles://connexion?jeton=… : retour de Google / Facebook / Apple
+    //    ouverts dans le navigateur du téléphone (voir public/js/connexion-appli.js).
+    if (window.swpLiensAppli) return;
+    var cap = window.Capacitor;
+    if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return;
+    var P = cap.Plugins || {};
+    if (!P.App || typeof P.App.addListener !== 'function') return;
+    window.swpLiensAppli = true;
+
+    function ouvrir(url) {
+        if (!url) return;
+        if (url.indexOf('swapiles://connexion') === 0) {
+            var jeton = (url.match(/[?&]jeton=([A-Za-z0-9]+)/) || [])[1];
+            var secret = '';
+            try {
+                var m = JSON.parse(localStorage.getItem('swp-connexion-v') || 'null');
+                if (m && Date.now() - m.t < 15 * 60 * 1000) secret = m.v;
+                localStorage.removeItem('swp-connexion-v');
+            } catch (e) { /* rien */ }
+            if (P.Browser && typeof P.Browser.close === 'function') { try { Promise.resolve(P.Browser.close()).catch(function () {}); } catch (e) { /* rien */ } }
+            if (jeton) window.location.href = '/auth/appli/retour?jeton=' + encodeURIComponent(jeton) + '&v=' + encodeURIComponent(secret);
+            return;
+        }
+        var u;
+        try { u = new URL(url); } catch (e) { return; }
+        if (u.hostname !== 'swapiles.com' && u.hostname !== 'www.swapiles.com') return;
+        var chemin = u.pathname + u.search + u.hash;
+        if (chemin === window.location.pathname + window.location.search + window.location.hash) return;
+        if (window.Turbo && typeof window.Turbo.visit === 'function') window.Turbo.visit(chemin);
+        else window.location.href = chemin;
+    }
+
+    P.App.addListener('appUrlOpen', function (e) { ouvrir(e && e.url); });
+    // Appli fermée puis ouverte par un lien : une seule fois par lancement.
+    if (typeof P.App.getLaunchUrl === 'function') {
+        Promise.resolve(P.App.getLaunchUrl()).then(function (r) {
+            var url = r && r.url;
+            try { if (!url || sessionStorage.getItem('swp-lien-lancement') === url) return; sessionStorage.setItem('swp-lien-lancement', url); } catch (e) { /* rien */ }
+            ouvrir(url);
+        }).catch(function () {});
+    }
+})();
+</script>
 @auth
     @if(\App\Support\NoteAppli::natifDu(auth()->user()))
         <div id="swp-note-natif" hidden data-url="{{ route('app.noter.natif') }}"></div>

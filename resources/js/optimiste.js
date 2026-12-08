@@ -315,6 +315,7 @@ const favoris = creerBascule({
             b.setAttribute('aria-label', favori ? 'Retirer des favoris' : 'Ajouter aux favoris');
             echanger(b, favori ? COEUR_PLEIN : COEUR_VIDE);
             if (anime && favori && !avant && !mouvementReduit()) rebond(b);
+            if (anime && favori && !avant && typeof window.swpVibrer === 'function') window.swpVibrer('LIGHT');
         });
     },
     compter(url, compteServeur, voulu, serveur) {

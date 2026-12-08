@@ -36,10 +36,10 @@ class ConnexionGoogleTest extends TestCase
         $this->get(route('register'))->assertOk()->assertSee('Continuer avec Google');
         $this->get(route('login'))->assertOk()->assertSee('Continuer avec Google');
 
-        $this->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) SwapilesApp')->get(route('login'))->assertDontSee('Continuer avec Google');
+        $this->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) SwapilesApp')->get(route('login'))->assertSee('data-connexion="google" hidden data-connexion-cachee', false);
 
         config()->set('services.google.client_id', null);
-        $this->get(route('login'))->assertDontSee('Continuer avec Google');
+        $this->withHeader('User-Agent', 'Mozilla/5.0')->get(route('login'))->assertDontSee('Continuer avec Google');
     }
 
     public function test_membre_existant_connecte_et_compte_relie(): void

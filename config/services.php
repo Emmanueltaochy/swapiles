@@ -37,6 +37,8 @@ return [
         'key_id' => env('APPLE_SIGNIN_KEY_ID'),
         'key_path' => env('APPLE_SIGNIN_KEY_PATH', storage_path('app/apple/signin-key.p8')),
         'redirect' => env('APP_URL', 'https://swapiles.com') . '/auth/apple/retour',
+        // Connexion intégrée à l'iPhone : le jeton est destiné à l'appli elle-même.
+        'bundle_id' => env('APPLE_BUNDLE_ID', 'com.swapiles.app'),
     ],
 
     // Intégration Shopify des vendeurs pros (Admin GraphQL API ; app du Dev

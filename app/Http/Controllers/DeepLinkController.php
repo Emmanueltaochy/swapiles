@@ -51,8 +51,9 @@ class DeepLinkController extends Controller
                 'details' => [[
                     'appID' => $teamId . '.' . $bundleId,
                     // Tout le site ouvre l'app, sauf l'administration et les
-                    // pages qui doivent rester dans un navigateur.
-                    'paths' => ['NOT /admin/*', 'NOT /.well-known/*', '*'],
+                    // pages qui doivent rester dans un navigateur (connexion
+                    // Google / Facebook / Apple : le retour doit s'y terminer).
+                    'paths' => ['NOT /admin/*', 'NOT /.well-known/*', 'NOT /auth/*', '*'],
                 ]],
             ],
         ]);

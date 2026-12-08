@@ -33,7 +33,7 @@ class ConnexionFacebookTest extends TestCase
     public function test_bouton_visible_sur_le_site_seulement(): void
     {
         $this->get(route('register'))->assertSee('Continuer avec Facebook');
-        $this->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 14; wv) SwapilesApp')->get(route('login'))->assertDontSee('Continuer avec Facebook');
+        $this->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 14; wv) SwapilesApp')->get(route('login'))->assertSee('data-connexion="facebook" hidden data-connexion-cachee', false)->assertSee('js/connexion-appli.js', false);
     }
 
     public function test_nouveau_membre_et_membre_existant(): void

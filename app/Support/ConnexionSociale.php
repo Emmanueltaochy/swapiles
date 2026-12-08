@@ -23,7 +23,10 @@ class ConnexionSociale
 
     public const NOMS = ['google' => 'Google', 'apple' => 'Apple', 'facebook' => 'Facebook'];
 
-    /** Dans l'appli, Google et Apple refusent leur connexion web : boutons masqués. */
+    /**
+     * Dans l'appli : les boutons ne marchent qu'à partir de la version qui sait
+     * ouvrir le navigateur du téléphone (le script de la page les révèle alors).
+     */
     public static function dansAppli(?Request $request = null): bool
     {
         $ua = (string) ($request ?? request())->userAgent();
@@ -38,6 +41,11 @@ class ConnexionSociale
 
     public static function terminer(Request $request, string $fournisseur, string $id, string $email, bool $verifie, ?string $nom): RedirectResponse
     {
+        // Parcours lancé depuis l'appli : le navigateur du téléphone remet un jeton à l'appli.
+        if (ConnexionAppli::enCours($request) && ! $request->routeIs('auth.appli.retour', 'auth.apple.natif')) {
+            return ConnexionAppli::remettre($request, compact('fournisseur', 'id', 'email', 'verifie', 'nom'));
+        }
+
         $email = mb_strtolower(trim($email));
         $colonne = self::COLONNES[$fournisseur];
 

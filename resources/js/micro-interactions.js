@@ -55,8 +55,23 @@ function swpEnvoi(bouton, actif) {
     }
 }
 
+/**
+ * Petite vibration dans l'appli (version avec le module « Haptics ») : un
+ * tapotement léger, comme les applis natives. Rien sur le site web ni dans
+ * une ancienne version de l'appli.
+ */
+function swpVibrer(force = 'LIGHT') {
+    const cap = window.Capacitor;
+    const haptique = cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Haptics;
+    if (!haptique || typeof haptique.impact !== 'function') return;
+    try { Promise.resolve(haptique.impact({ style: force })).catch(() => {}); } catch (e) { /* rien */ }
+}
+
+window.swpVibrer = swpVibrer;
+
 function swpConfirme(bouton) {
     if (!bouton || !bouton.isConnected) return;
+    swpVibrer('MEDIUM');
     swpEnvoi(bouton, false);
     bouton.querySelectorAll(':scope > .swp-mi-coche').forEach((c) => c.remove());
     bouton.classList.remove('swp-mi-confirme');

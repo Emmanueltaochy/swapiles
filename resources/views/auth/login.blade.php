@@ -22,7 +22,7 @@
                 </div>
             @endif
 
-            @include('auth.partials.google')
+            @include('auth.partials.connexion-sociale')
 
             <form method="POST" action="{{ route('login.store') }}" class="mt-6 space-y-4">
                 @csrf

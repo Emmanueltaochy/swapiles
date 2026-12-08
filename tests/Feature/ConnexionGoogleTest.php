@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Support\ConnexionSociale;
 use App\Models\BlockedEmail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,7 +72,7 @@ class ConnexionGoogleTest extends TestCase
         $this->assertSame('Guadeloupe', $u->territoire);
         $this->assertNotNull($u->email_verified_at);
         $this->assertFalse(User::where('email', 'pirate@ex.com')->exists());
-        $this->assertNull(session(GoogleAuthController::SESSION));
+        $this->assertNull(session(\App\Support\ConnexionSociale::SESSION));
     }
 
     public function test_adresse_non_verifiee_bloquee_ou_bannie_refusee(): void

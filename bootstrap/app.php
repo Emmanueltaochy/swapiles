@@ -38,6 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'stripe/webhook',
             // Désinscription en un clic depuis la messagerie (en-tête List-Unsubscribe).
             'collectivites/ne-plus-me-contacter/*',
+            // Retour de « Continuer avec Apple » : POST envoyé par Apple (état vérifié par cookie).
+            'auth/apple/retour',
         ]);
         //
     })

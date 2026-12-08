@@ -22,6 +22,16 @@ return [
         'redirect' => env('APP_URL', 'https://swapiles.com') . '/auth/google/retour',
     ],
 
+    // « Continuer avec Apple » (site). Identifiant de services (ex. com.swapiles.web),
+    // équipe, et clé « Sign in with Apple » (.p8 déposée par le déploiement).
+    'apple' => [
+        'client_id' => env('APPLE_SIGNIN_CLIENT_ID'),
+        'team_id' => env('APPLE_SIGNIN_TEAM_ID', env('APNS_TEAM_ID')),
+        'key_id' => env('APPLE_SIGNIN_KEY_ID'),
+        'key_path' => env('APPLE_SIGNIN_KEY_PATH', storage_path('app/apple/signin-key.p8')),
+        'redirect' => env('APP_URL', 'https://swapiles.com') . '/auth/apple/retour',
+    ],
+
     // Intégration Shopify des vendeurs pros (Admin GraphQL API ; app du Dev
     // Dashboard par boutique, jeton obtenu par « client credentials grant »).
     'shopify' => [

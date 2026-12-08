@@ -36,11 +36,11 @@
 
             @if($google ?? null)
                 <div class="mt-5 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-900">
-                    Compte Google <strong>{{ $google['email'] }}</strong> : choisis ton île pour terminer.
+                    Compte {{ \App\Support\ConnexionSociale::NOMS[$google['fournisseur'] ?? 'google'] ?? 'Google' }} <strong>{{ $google['email'] }}</strong> : choisis ton île pour terminer.
                     <a href="{{ route('register', ['sans_google' => 1]) }}" class="mt-1 block font-semibold text-teal-700 underline">Utiliser plutôt un e-mail et un mot de passe</a>
                 </div>
             @else
-                @include('auth.partials.google')
+                @include('auth.partials.connexion-sociale')
             @endif
 
             <form method="POST" action="{{ route('register.store') }}" class="mt-6 space-y-4">

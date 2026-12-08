@@ -7,7 +7,7 @@ use App\Jobs\SendEmailVerification;
 use App\Jobs\SendWelcomeEmail;
 use App\Models\User;
 use App\Support\TerritoireContext;
-use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Support\ConnexionSociale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -33,12 +33,12 @@ class AuthController extends Controller
         }
 
         if ($request->boolean('sans_google')) {
-            $request->session()->forget(GoogleAuthController::SESSION);
+            $request->session()->forget(ConnexionSociale::SESSION);
         }
 
         return view('auth.register', [
-            // Inscription commencée avec Google : nom et e-mail déjà connus, pas de mot de passe.
-            'google' => $request->session()->get(GoogleAuthController::SESSION),
+            // Inscription commencée avec Google / Apple : nom et e-mail déjà connus, pas de mot de passe.
+            'google' => $request->session()->get(ConnexionSociale::SESSION),
             'territoirePreselect' => TerritoireContext::resolve($request),
             'parrainageVisible' => config('referral.enabled') || $parrain !== null,
             'codeParrainage' => $parrain?->code_parrainage,
@@ -56,6 +56,11 @@ class AuthController extends Controller
         // Ne pas écraser une destination déjà mémorisée (ex. connexion -> inscription,
         // ou intended posé par le middleware auth sur une route protégée).
         if ($request->session()->has('url.intended')) {
+            return;
+        }
+
+        // Aucune page précédente connue (ex. retour d'Apple, nouvelle session) : pas de destination.
+        if (! $request->headers->has('referer') && ! $request->session()->has('_previous.url')) {
             return;
         }
 
@@ -141,8 +146,8 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        // Inscription commencée avec Google : l'e-mail vient de Google (vérifié), pas de mot de passe.
-        $google = $request->session()->get(GoogleAuthController::SESSION);
+        // Inscription commencée avec Google / Apple : e-mail vérifié par eux, pas de mot de passe.
+        $google = $request->session()->get(ConnexionSociale::SESSION);
         if (is_array($google) && filled($google['email'] ?? null)) {
             $request->merge(['email' => $google['email']]);
         } else {
@@ -188,7 +193,7 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'email' => strtolower($data['email']),
-            // Compte Google : mot de passe aléatoire (connexion par Google ou « mot de passe oublié »).
+            // Compte Google / Apple : mot de passe aléatoire (connexion par Google ou « mot de passe oublié »).
             'password' => Hash::make($google ? \Illuminate\Support\Str::random(40) : $data['password']),
             'territoire' => $data['territoire'],
             'comment_connu' => $commentConnu,
@@ -197,8 +202,9 @@ class AuthController extends Controller
         ]);
 
         if ($google) {
-            $user->forceFill(['google_id' => $google['id'], 'email_verified_at' => now()])->save();
-            $request->session()->forget(GoogleAuthController::SESSION);
+            $colonne = ConnexionSociale::COLONNES[$google['fournisseur'] ?? 'google'] ?? 'google_id';
+            $user->forceFill([$colonne => $google['id'], 'email_verified_at' => now()])->save();
+            $request->session()->forget(ConnexionSociale::SESSION);
         }
 
         // Un membre qui vient de s'inscrire reste connecté : le renvoyer vers

@@ -282,6 +282,9 @@ Route::middleware('guest')->group(function () {
     // « Continuer avec Google »
     Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.google');
     Route::get('/auth/google/retour', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.google.retour');
+    // « Continuer avec Apple » (retour en POST depuis appleid.apple.com)
+    Route::get('/auth/apple', [\App\Http\Controllers\Auth\AppleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.apple');
+    Route::post('/auth/apple/retour', [\App\Http\Controllers\Auth\AppleAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.apple.retour');
 });
 
 // Confirmation d'adresse e-mail (lien signé, accessible même déconnecté).

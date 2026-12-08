@@ -22,6 +22,13 @@ return [
         'redirect' => env('APP_URL', 'https://swapiles.com') . '/auth/google/retour',
     ],
 
+    // « Continuer avec Facebook » (appli Meta, secrets FACEBOOK_CLIENT_ID / _SECRET).
+    'facebook' => [
+        'client_id' => env('FACEBOOK_CLIENT_ID'),
+        'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
+        'redirect' => env('APP_URL', 'https://swapiles.com') . '/auth/facebook/retour',
+    ],
+
     // « Continuer avec Apple » (site). Identifiant de services (ex. com.swapiles.web),
     // équipe, et clé « Sign in with Apple » (.p8 déposée par le déploiement).
     'apple' => [

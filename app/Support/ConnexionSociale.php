@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Fin commune de « Continuer avec Google / Apple » : connexion d'un membre
+ * Fin commune de « Continuer avec Google / Apple / Facebook » : connexion d'un membre
  * existant (même compte relié, ou même e-mail), ou début d'inscription (l'île
  * et le parrainage se choisissent ensuite sur la page d'inscription).
  */
@@ -19,9 +19,9 @@ class ConnexionSociale
     public const SESSION = 'inscription_sociale';
 
     /** Colonne qui relie le compte, par fournisseur. */
-    public const COLONNES = ['google' => 'google_id', 'apple' => 'apple_id'];
+    public const COLONNES = ['google' => 'google_id', 'apple' => 'apple_id', 'facebook' => 'facebook_id'];
 
-    public const NOMS = ['google' => 'Google', 'apple' => 'Apple'];
+    public const NOMS = ['google' => 'Google', 'apple' => 'Apple', 'facebook' => 'Facebook'];
 
     /** Dans l'appli, Google et Apple refusent leur connexion web : boutons masqués. */
     public static function dansAppli(?Request $request = null): bool
@@ -49,7 +49,9 @@ class ConnexionSociale
         $user = User::where($colonne, $id)->first();
         if (! $user) {
             if ($email === '' || ! $verifie) {
-                return self::echec('Ton adresse ' . self::NOMS[$fournisseur] . ' n’est pas vérifiée. Utilise ton e-mail et un mot de passe.');
+                return self::echec($fournisseur === 'facebook' && $email === ''
+                    ? 'Ton compte Facebook n’a pas d’adresse e-mail. Inscris-toi avec ton e-mail et un mot de passe.'
+                    : 'Ton adresse ' . self::NOMS[$fournisseur] . ' n’est pas vérifiée. Utilise ton e-mail et un mot de passe.');
             }
             $user = User::where('email', $email)->first();
         }

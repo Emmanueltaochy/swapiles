@@ -282,6 +282,8 @@ Route::middleware('guest')->group(function () {
     // « Continuer avec Google »
     Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.google');
     Route::get('/auth/google/retour', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.google.retour');
+    Route::get('/auth/facebook', [\App\Http\Controllers\Auth\FacebookAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.facebook');
+    Route::get('/auth/facebook/retour', [\App\Http\Controllers\Auth\FacebookAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.facebook.retour');
     // « Continuer avec Apple » (retour en POST depuis appleid.apple.com)
     Route::get('/auth/apple', [\App\Http\Controllers\Auth\AppleAuthController::class, 'redirect'])->middleware('throttle:20,1')->name('auth.apple');
     Route::post('/auth/apple/retour', [\App\Http\Controllers\Auth\AppleAuthController::class, 'retour'])->middleware('throttle:20,1')->name('auth.apple.retour');

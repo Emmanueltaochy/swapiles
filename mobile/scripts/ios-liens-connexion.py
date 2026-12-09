@@ -57,7 +57,7 @@ def poser() -> None:
         print("Projet iOS introuvable : liens et connexion NON configurés.")
         return
     donnees = lire()
-    donnees[DOMAINES] = ["applinks:swapiles.com"]
+    donnees[DOMAINES] = ["applinks:swapiles.com", "applinks:www.swapiles.com"]
     donnees[APPLE] = ["Default"]
     ecrire(donnees)
     branche = brancher()

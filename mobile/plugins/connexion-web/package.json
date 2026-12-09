@@ -1,0 +1,14 @@
+{
+  "name": "swapiles-connexion-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iPhone : connexion Google / Facebook dans la fenêtre de connexion d'Apple (ASWebAuthenticationSession), qui partage les sessions de Safari.",
+  "license": "UNLICENSED",
+  "files": ["ios/", "SwapilesConnexionWeb.podspec"],
+  "capacitor": {
+    "ios": { "src": "ios" }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=7.0.0"
+  }
+}

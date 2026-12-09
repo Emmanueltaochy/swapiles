@@ -47,6 +47,16 @@
         return empreinte(secret).then(function (h) {
             var url = new URL(lien, window.location.origin);
             url.searchParams.set('appli', h);
+            // iPhone (appli ≥ 1.1.1) : fenêtre de connexion d'Apple, qui partage
+            // les sessions de Safari → « Continuer en tant que … » sans ressaisir
+            // son mot de passe Google / Facebook. Le retour swapiles:// est
+            // rendu ici au lieu de passer par appUrlOpen.
+            if (ios && dispo('ConnexionWeb') && P.ConnexionWeb) {
+                return P.ConnexionWeb.ouvrir({ url: url.toString(), schema: 'swapiles' }).then(function (r) {
+                    if (!r || !r.url) return; // fenêtre fermée par le membre
+                    if (typeof window.swpOuvrirLienAppli === 'function') window.swpOuvrirLienAppli(r.url);
+                });
+            }
             return P.Browser.open({ url: url.toString(), presentationStyle: 'popover' });
         });
     }

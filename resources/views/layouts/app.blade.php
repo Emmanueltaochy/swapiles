@@ -1391,6 +1391,9 @@ document.addEventListener('DOMContentLoaded', function () {
         else window.location.href = chemin;
     }
 
+    // Aussi appelé par public/js/connexion-appli.js quand la fenêtre de
+    // connexion d'Apple (iPhone) rend elle-même le lien swapiles://connexion.
+    window.swpOuvrirLienAppli = ouvrir;
     P.App.addListener('appUrlOpen', function (e) { ouvrir(e && e.url); });
     // Appli fermée puis ouverte par un lien : une seule fois par lancement.
     if (typeof P.App.getLaunchUrl === 'function') {

@@ -23,7 +23,8 @@
     "@capacitor/push-notifications": "^7.0.0",
     "@capacitor/share": "^7.0.0",
     "@capacitor/splash-screen": "^7.0.0",
-    "@capacitor/status-bar": "^7.0.0"
+    "@capacitor/status-bar": "^7.0.0",
+    "swapiles-connexion-web": "file:plugins/connexion-web"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

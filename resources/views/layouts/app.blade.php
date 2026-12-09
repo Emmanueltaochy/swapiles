@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr"@if(\App\Support\ConnexionSociale::dansAppli()) data-appli="1"@endif>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -151,6 +151,18 @@ html, body {
         overflow-x: clip;
     }
 }
+/* DANS L'APPLI : pas de pied de page de site (une appli n'en a pas). Les
+   pages d'aide et juridiques sont dans le menu, rubrique « Aide et infos »
+   (exigé par Apple et Google). On garde de la place sous le contenu pour
+   que la barre du bas ne cache pas les derniers éléments. */
+[data-seulement-appli] { display: none; }
+html[data-appli] [data-seulement-appli] { display: block; }
+html[data-appli] [data-pied-site] { display: none; }
+html[data-appli] main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) {
+    html[data-appli] main { padding-bottom: 2rem; }
+}
+
 /* Zones de sécurité (encoches / barres système) : en mode edge-to-edge sur
    Android 15 et iPhone, le contenu passe sous les barres. On décale l'entête
    sous la barre d'état et on remonte le menu du bas au-dessus des 3 boutons
@@ -490,6 +502,8 @@ img { -webkit-touch-callout: none; }
             window.SWP.ga4 = function () {};
             window.SWP.meta = function () {};
             document.documentElement.setAttribute('data-sans-traceurs', '1');
+            // Dans l'appli : pas de pied de page du site, rubrique « Aide et infos » dans le menu.
+            document.documentElement.setAttribute('data-appli', '1');
 
             return;
         }
@@ -836,10 +850,24 @@ document.addEventListener('turbo:load', function () {
                 <a href="{{ route('partenaires.index') }}" class="{{ $menuLien }}"><span>🤝 Enseignes partenaires</span></a>
             </div>
         </details>
-        {{-- Conditions generales et Confidentialite ne sont plus dans le menu :
-             il servait a naviguer, pas a lire des pages juridiques. Les deux
-             pages restent liees depuis le pied de page, ce qu'Apple et Google
-             exigent. --}}
+        {{-- Aide et pages juridiques : sur le site, elles sont dans le pied de
+             page. Dans l'appli, qui n'a pas de pied de page, elles sont ici
+             (Apple et Google exigent CGU et confidentialité accessibles). --}}
+        <details data-seulement-appli class="group/aide border-t border-gray-100">
+            <summary class="{{ $menuLien }} cursor-pointer list-none font-semibold marker:content-[''] [&::-webkit-details-marker]:hidden">
+                <span>ℹ️ Aide et infos</span>
+                <span class="text-gray-300 group-open/aide:rotate-90" aria-hidden="true">›</span>
+            </summary>
+            <div class="bg-gray-50/40">
+                <a href="{{ route('faq') }}" class="{{ $menuLien }}"><span>❓ Questions fréquentes</span></a>
+                <a href="mailto:contact@swapiles.com" class="{{ $menuLien }}"><span>✉️ Nous contacter</span></a>
+                <p class="{{ $menuTitre }}">Informations légales</p>
+                <a href="{{ route('legal.cgu') }}" class="{{ $menuLien }}"><span>📄 Conditions d'utilisation</span></a>
+                <a href="{{ route('legal.cgv') }}" class="{{ $menuLien }}"><span>🧾 Conditions de vente</span></a>
+                <a href="{{ route('legal.privacy') }}" class="{{ $menuLien }}"><span>🔒 Confidentialité</span></a>
+                <a href="{{ route('legal.mentions') }}" class="{{ $menuLien }}"><span>🏛️ Mentions légales</span></a>
+            </div>
+        </details>
 
         @auth
             <form method="POST" action="{{ route('logout') }}" class="mt-2 border-t border-gray-100">
@@ -1012,7 +1040,7 @@ document.addEventListener('turbo:load', function () {
         </div>
     </nav>
 
-    <footer class="bg-white border-t border-gray-100 mt-16 pb-24 lg:pb-0">
+    <footer data-pied-site class="bg-white border-t border-gray-100 mt-16 pb-24 lg:pb-0">
         <div class="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 md:grid-cols-4 gap-8 text-sm">
             <div>
                 <a href="{{ route('home') }}" class="inline-flex items-center">

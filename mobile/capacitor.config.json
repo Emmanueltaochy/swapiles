@@ -10,7 +10,7 @@
     "errorPath": "error.html"
   },
   "ios": {
-    "contentInset": "always"
+    "contentInset": "never"
   },
   "plugins": {
     "SplashScreen": {

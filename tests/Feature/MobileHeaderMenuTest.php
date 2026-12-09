@@ -84,9 +84,14 @@ class MobileHeaderMenuTest extends TestCase
         $html = $this->get('/')->assertOk()->getContent();
         $menu = $this->contenuDuMenu($html);
 
-        // Le menu sert a naviguer dans la boutique, pas a lire du juridique.
-        $this->assertStringNotContainsString('Conditions générales', $menu);
-        $this->assertStringNotContainsString('Confidentialité', $menu);
+        // Sur le site, le menu sert a naviguer dans la boutique : le juridique
+        // n'y figure que dans la rubrique « Aide et infos », reservee a
+        // l'appli (cachee ailleurs par data-seulement-appli). On l'ote avant
+        // de verifier le reste du menu.
+        $horsAppli = preg_replace('#<details data-seulement-appli.*?</details>#s', '', $menu);
+        $this->assertStringNotContainsString('Conditions générales', $horsAppli);
+        $this->assertStringNotContainsString('Confidentialité', $horsAppli);
+        $this->assertStringNotContainsString('data-appli="1"', $html);
 
         // Mais les deux pages restent liees ailleurs : Apple et Google l'exigent,
         // et les retirer partout ferait refuser l'application.

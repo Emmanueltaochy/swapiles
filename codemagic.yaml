@@ -150,6 +150,10 @@ workflows:
         script: |
           cd mobile
           python3 scripts/ios-swipe-back.py
+      - name: Cible minimale iOS 15 (exigée par Xcode 27)
+        script: |
+          cd mobile
+          python3 scripts/ios-cible-15.py
       - name: Installer les pods
         script: |
           cd mobile/ios/App

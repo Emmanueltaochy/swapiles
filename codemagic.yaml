@@ -298,7 +298,15 @@ workflows:
       - name: Build IPA
         script: |
           cd mobile/ios/App
-          xcode-project build-ipa --workspace App.xcworkspace --scheme App
+          # En cas d'échec, Xcode ne montre que « exit code 65 » : on affiche
+          # ici les vraies lignes d'erreur de son journal.
+          if ! xcode-project build-ipa --workspace App.xcworkspace --scheme App; then
+            echo "================ ERREURS XCODE ================"
+            grep -h -E "error:|error -|Provisioning profile|requires a provisioning|entitlement|Signing for" /tmp/xcodebuild_logs/*.log 2>/dev/null \
+              | grep -v "^\s*$" | sort -u | head -60 || true
+            echo "==============================================="
+            exit 65
+          fi
     artifacts:
       - mobile/ios/App/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

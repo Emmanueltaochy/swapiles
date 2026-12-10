@@ -95,7 +95,22 @@ class VisiteursEnDirect
             'appareil' => $appli ? 'appli' : self::appareil($request->userAgent()),
             'appli' => $appli,
             'last_seen_at' => now(),
-        ])->save();
+        ]);
+
+        try {
+            $presence->save();
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            // Deux requêtes du même visiteur au même instant (page + battement
+            // de présence) : l'autre vient de créer la ligne. On met à jour la
+            // sienne au lieu d'échouer.
+            $existante = Presence::where('cle', $cle)->first();
+            if (! $existante) {
+                throw $e;
+            }
+            $existante->fill(\Illuminate\Support\Arr::only($presence->getAttributes(), ['ip_hash', 'user_id', 'territoire', 'path', 'appareil', 'appli', 'last_seen_at']))->save();
+            $presence = $existante;
+            $dejaCompteAujourdhui = true; // l'autre requête l'a déjà compté
+        }
 
         // Premier signe de vie du jour : un visiteur unique de plus.
         if (! $dejaCompteAujourdhui) {

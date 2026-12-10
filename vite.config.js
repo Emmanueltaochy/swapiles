@@ -16,6 +16,13 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    build: {
+        // NE PAS vider public/build avant de construire : pendant les ~30 s
+        // de construction au déploiement, le site n'avait plus de manifest et
+        // affichait des erreurs (« Vite manifest »). Les anciens fichiers
+        // restent jusqu'au ménage fait par scripts/deploy.sh.
+        emptyOutDir: false,
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

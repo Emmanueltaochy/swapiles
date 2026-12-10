@@ -75,7 +75,7 @@ class TrackAnalyticsPageView
 
             AnalyticsEvent::create([
                 'user_id' => optional($request->user())->id,
-                'session_id' => optional($request->session())->getId(),
+                'session_id' => $request->hasSession() ? $request->session()->getId() : null,
                 'visitor_id' => $request->attributes->get('swp_vid'),
                 'ip_address' => $request->ip(),
 

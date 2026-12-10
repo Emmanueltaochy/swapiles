@@ -59,6 +59,9 @@ if [ -f package.json ]; then
   echo "==> npm ci && npm run build"
   npm ci --no-audit --no-fund
   npm run build
+  # Ménage : anciens fichiers de plus de 3 jours (une page ouverte avant le
+  # déploiement peut encore les demander : on les garde un peu).
+  find public/build/assets -type f -mtime +3 -delete 2>/dev/null || true
 fi
 
 # ---------------------------------------------------------------------------
@@ -185,6 +188,8 @@ for f in $(ls -1t storage/logs/*.log 2>/dev/null | head -2); do
       # Codes techniques sans données personnelles : réponse du serveur mail, code SQL.
       if (match($0, /got code \\?"[0-9]+/)) { c = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", c); type = type " (SMTP " c ")" }
       if (match($0, /SQLSTATE\[[0-9A-Z]+\]: [A-Za-z ,]+: [0-9]+/)) type = type " (" substr($0, RSTART, RLENGTH) ")"
+      else if (match($0, /SQLSTATE\[[0-9A-Z]+\] \[[0-9]+\]/)) type = type " (" substr($0, RSTART, RLENGTH) ")"
+      if (match($0, /got empty code/)) type = type " (SMTP : connexion coupée)"
       cherche = 1; next
     }
     /^\[20[0-9-]+ [0-9:]+\]/ { garder(); date = ""; cherche = 0; next }

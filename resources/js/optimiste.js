@@ -348,13 +348,33 @@ function memoriserFavori(url, favori) {
 function appliquerMemoireFavoris() {
     const m = lireMemoireFavoris();
     const maintenant = Date.now();
+    const recent = (souvenir) => souvenir && maintenant - souvenir.t <= DUREE_MEMOIRE_FAVORIS;
     document.querySelectorAll('button[data-favori-url], #favorite-toggle[data-url]').forEach((b) => {
         const url = b.id === 'favorite-toggle' ? b.dataset.url : b.dataset.favoriUrl;
         const souvenir = m[url];
-        if (!souvenir || maintenant - souvenir.t > DUREE_MEMOIRE_FAVORIS) return;
+        if (!recent(souvenir)) return;
         if (estFavori(b) !== !!souvenir.f) peindreBoutonFavori(b, !!souvenir.f, false);
     });
+    // Même mémoire pour « Suivre » un dressing (clé « suivre:<vendeur> »).
+    document.querySelectorAll('[data-suivre-url]').forEach((b) => {
+        const souvenir = m['suivre:' + b.dataset.suivreVendeur];
+        if (!recent(souvenir)) return;
+        if ((b.dataset.suivi === '1') !== !!souvenir.f) peindreBoutonSuivre(b, !!souvenir.f, false);
+    });
 }
+
+// Avant de garder une page en mémoire pour le retour arrière : on termine
+// d'un coup les fondus en cours (cœur, « Suivre »…). Sinon la copie gardait
+// l'ancien et le nouveau texte superposés (« Suivre✓ Abonné »).
+document.addEventListener('turbo:before-cache', () => {
+    document.querySelectorAll('[data-swp-ech]').forEach((pile) => {
+        const el = pile.parentElement;
+        if (!el) return;
+        if (el._swpAnims) el._swpAnims.forEach((x) => x.cancel());
+        el._swpAnims = null;
+        el.innerHTML = el._swpCible !== undefined ? el._swpCible : (pile.lastElementChild ? pile.lastElementChild.innerHTML : '');
+    });
+});
 
 document.addEventListener('turbo:load', appliquerMemoireFavoris);
 document.addEventListener('turbo:render', appliquerMemoireFavoris);
@@ -408,6 +428,19 @@ document.addEventListener('click', (e) => {
  * 2. SUIVRE UN DRESSING
  * ------------------------------------------------------------------------- */
 
+function peindreBoutonSuivre(b, suivi, anime) {
+    b.dataset.suivi = suivi ? '1' : '0';
+    b.setAttribute('aria-pressed', suivi ? 'true' : 'false');
+    const libelle = b.querySelector('[data-suivre-libelle]');
+    if (!libelle) return;
+    const texte = suivi ? '✓ Abonné' : 'Suivre';
+    if (anime) { echanger(libelle, texte); return; }
+    if (libelle._swpAnims) libelle._swpAnims.forEach((x) => x.cancel());
+    libelle._swpAnims = null;
+    libelle._swpCible = texte;
+    libelle.innerHTML = texte;
+}
+
 function boutonsSuivre(vendeur) {
     return Array.from(document.querySelectorAll('[data-suivre-url]'))
         .filter((b) => b.dataset.suivreVendeur === vendeur);
@@ -421,12 +454,8 @@ const suivis = creerBascule({
     },
     lireReponse: (data) => !!data.following,
     peindre(vendeur, suivi) {
-        boutonsSuivre(vendeur).forEach((b) => {
-            b.dataset.suivi = suivi ? '1' : '0';
-            b.setAttribute('aria-pressed', suivi ? 'true' : 'false');
-            const libelle = b.querySelector('[data-suivre-libelle]');
-            if (libelle) echanger(libelle, suivi ? '✓ Abonné' : 'Suivre');
-        });
+        memoriserFavori('suivre:' + vendeur, suivi);
+        boutonsSuivre(vendeur).forEach((b) => peindreBoutonSuivre(b, suivi, true));
     },
     compter(vendeur, compteServeur, voulu, serveur) {
         document.querySelectorAll('[data-abonnes-de="' + vendeur + '"]').forEach((el) => {

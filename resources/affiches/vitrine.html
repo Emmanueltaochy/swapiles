@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: P; font-weight: 600; src: url(../../public/fonts/Poppins-SemiBold.ttf); }
+  @font-face { font-family: P; font-weight: 700; src: url(../../public/fonts/Poppins-Bold.ttf); }
+  @font-face { font-family: P; font-weight: 800; src: url(../../public/fonts/Poppins-ExtraBold.ttf); }
+  @font-face { font-family: P; font-weight: 800; font-style: italic; src: url(../../public/fonts/Poppins-ExtraBoldItalic.ttf); }
+  :root { --fond: #0c5a53; --lime: #c4f135; --cyan: #2dd4bf; --teal: #0f5e57; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 210mm; height: 297mm; }
+  body { font-family: P, sans-serif; color: #fff; position: relative; overflow: hidden;
+         background: radial-gradient(ellipse 90% 60% at 50% 38%, #137168 0%, var(--fond) 60%, #0a4d47 100%); }
+  .abs { position: absolute; }
+  .c { left: 0; right: 0; text-align: center; }
+</style>
+</head>
+<body>
+  <!-- Vague cyan en haut à gauche -->
+  <svg class="abs" style="left:0;top:0;width:80mm;height:70mm" viewBox="0 0 80 70">
+    <path d="M0 0 H52 C30 6 10 26 0 52 Z" fill="#0e675f"/>
+    <path d="M0 46 C9 22 28 6 50 0" stroke="var(--cyan)" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Logo + accroche -->
+  <img class="abs" src="../../public/images/affiches/logo-blanc.png" style="left:42mm;top:15mm;width:126mm;">
+  <div class="abs c" style="top:60mm;font-weight:800;font-style:italic;font-size:17pt;">
+    <span style="display:inline-block;width:13mm;height:1.1mm;background:var(--lime);border-radius:1mm;vertical-align:middle;margin-right:5mm"></span>La marketplace des îles<span style="display:inline-block;width:13mm;height:1.1mm;background:var(--lime);border-radius:1mm;vertical-align:middle;margin-left:5mm"></span>
+  </div>
+
+  <!-- Repère avec colis -->
+  <svg class="abs" style="left:82mm;top:70mm;width:46mm;height:56.2mm" viewBox="0 0 54 66">
+    <path d="M27 63 C16 50 4 38 4 24 A23 23 0 0 1 50 24 C50 38 38 50 27 63 Z" fill="none" stroke="#fff" stroke-width="4.2" stroke-linejoin="round"/>
+    <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M27 11 L39 17 L39 31 L27 37 L15 31 L15 17 Z"/>
+      <path d="M15 17 L27 23 L39 17 M27 23 V37"/>
+      <path d="M21 14 L33 20 V25"/>
+    </g>
+  </svg>
+
+  <!-- Point Relais + Partenaire -->
+  <div class="abs c" style="top:128mm;font-weight:800;font-size:66pt;line-height:1;letter-spacing:-0.5mm;">Point Relais</div>
+  <svg class="abs" style="left:170mm;top:118mm;width:20mm;height:20mm" viewBox="0 0 20 20">
+    <g stroke="var(--lime)" stroke-width="2.2" stroke-linecap="round"><path d="M4 10 L8 2"/><path d="M9 13 L16 6"/><path d="M11 18 L19 15"/></g>
+  </svg>
+  <div class="abs" style="left:50mm;width:110mm;top:156mm;height:21mm;border-radius:11mm;background:#fff;color:var(--teal);text-align:center;font-weight:800;font-style:italic;font-size:38pt;line-height:21mm;">Partenaire</div>
+
+  <!-- 3 avantages -->
+  <div class="abs" style="left:14mm;right:14mm;top:184mm;display:flex;justify-content:space-between;align-items:flex-start;">
+    <div style="width:56mm;text-align:center;">
+      <div style="width:24mm;height:20mm;margin:0 auto;border-radius:4mm;background:#fff;display:flex;align-items:center;justify-content:center;">
+        <svg width="62" height="50" viewBox="0 0 32 26" fill="none" stroke="#0f5e57" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M3 7 L13 3 L23 7 V19 L13 23 L3 19 Z"/><path d="M3 7 L13 11 L23 7 M13 11 V23"/><path d="M24 14 H31 M28 11 L31 14 L28 17"/></svg>
+      </div>
+      <div style="margin-top:3mm;font-weight:700;font-size:15pt;line-height:1.15;">Déposez<br>un colis</div>
+    </div>
+    <div style="width:0.6mm;height:22mm;background:rgba(255,255,255,.55);margin-top:3mm;border-radius:1mm"></div>
+    <div style="width:56mm;text-align:center;">
+      <div style="width:24mm;height:20mm;margin:0 auto;border-radius:4mm;background:#fff;display:flex;align-items:center;justify-content:center;">
+        <svg width="52" height="54" viewBox="0 0 26 27" fill="none" stroke="#0f5e57" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M4 9 H22 L21 25 H5 Z"/><path d="M9 12 V7 A4 4 0 0 1 17 7 V12"/></svg>
+      </div>
+      <div style="margin-top:3mm;font-weight:700;font-size:15pt;line-height:1.15;">Retirez<br>un colis</div>
+    </div>
+    <div style="width:0.6mm;height:22mm;background:rgba(255,255,255,.55);margin-top:3mm;border-radius:1mm"></div>
+    <div style="width:56mm;text-align:center;">
+      <div style="width:24mm;height:20mm;margin:0 auto;border-radius:4mm;background:#fff;display:flex;align-items:center;justify-content:center;">
+        <svg width="56" height="52" viewBox="0 0 28 26" fill="none" stroke="#0f5e57" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+          <rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10 H22"/><circle cx="21" cy="18" r="5.5" fill="#fff"/><path d="M18.5 18 L20.4 20 L23.8 16.3"/></svg>
+      </div>
+      <div style="margin-top:3mm;font-weight:700;font-size:15pt;line-height:1.15;">Rien à payer<br>sur place</div>
+    </div>
+  </div>
+
+  <!-- Zone nom du commerce (texte ajouté par Swap'Îles) -->
+  <div id="zone-commerce" class="abs" style="left:24mm;right:24mm;top:223mm;height:15mm;border-radius:7.5mm;background:rgba(255,255,255,.10);"></div>
+
+  <!-- QR code -->
+  <div id="zone-qr" class="abs" style="left:46mm;top:245mm;width:36mm;height:36mm;border-radius:3mm;background:#fff;"></div>
+  <svg class="abs" style="left:42mm;top:241mm;width:44mm;height:44mm" viewBox="0 0 44 44" fill="none" stroke="var(--lime)" stroke-width="1.6" stroke-linecap="round">
+    <path d="M1 10 V4 A3 3 0 0 1 4 1 H10"/><path d="M34 1 H40 A3 3 0 0 1 43 4 V10"/><path d="M43 34 V40 A3 3 0 0 1 40 43 H34"/><path d="M10 43 H4 A3 3 0 0 1 1 40 V34"/>
+  </svg>
+  <svg class="abs" style="left:30mm;top:254mm;width:10mm;height:18mm" viewBox="0 0 10 18">
+    <g stroke="var(--lime)" stroke-width="1.6" stroke-linecap="round"><path d="M2 2 L8 5"/><path d="M1 9 H8"/><path d="M2 16 L8 13"/></g>
+  </svg>
+  <svg class="abs" style="left:96mm;top:244mm;width:30mm;height:12mm" viewBox="0 0 30 12" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 10 C24 2 12 0 3 5"/><path d="M3 5 L8 2.5 M3 5 L7 9"/>
+  </svg>
+  <div class="abs" style="left:100mm;top:255mm;width:62mm;height:16mm;border-radius:8mm;background:var(--lime);color:#0b3f3a;text-align:center;font-weight:700;font-size:15pt;line-height:1.05;display:flex;align-items:center;justify-content:center;">Scannez<br>le QR code</div>
+  <div class="abs" style="left:100mm;width:62mm;top:273mm;text-align:center;font-weight:600;font-size:11.5pt;line-height:1.25;">et découvrez<br><span style="font-weight:800;font-size:14pt">l’appli Swap’Îles</span></div>
+
+  <!-- Vagues du bas -->
+  <svg class="abs" style="left:0;bottom:0;width:210mm;height:16mm" viewBox="0 0 210 16" preserveAspectRatio="none">
+    <path d="M0 11 C60 4 130 15 210 2 V16 H0 Z" fill="var(--lime)"/>
+    <path d="M0 13.5 C70 8 140 16 210 7 V16 H0 Z" fill="#fff"/>
+  </svg>
+</body>
+</html>

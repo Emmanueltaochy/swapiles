@@ -40,7 +40,7 @@ class AffichesRelais
         ],
         'autocollants' => [
             'titre' => 'Autocollants « Point relais »',
-            'format' => '4 par page A4 · 9,5 × 9,5 cm',
+            'format' => '4 ronds par page A4 · 9,5 cm',
             'conseil' => 'À imprimer sur papier autocollant (ou à scotcher) : porte, caisse, étagère des colis.',
             'papier' => 'A4', 'vue' => 'autocollants', 'echelle' => 1, 'l' => 210, 'h' => 297,
         ],
@@ -87,7 +87,8 @@ class AffichesRelais
             'garde' => (int) config('relais.delai_garde_jours', 10),
             'poids' => rtrim(rtrim(number_format((float) config('relais.poids_max_kg', 15), 1, ',', ''), '0'), ','),
             'qr' => self::qr(self::lien($cle)),
-            'logo' => $pourPdf ? public_path('images/logo-affiche.png') : asset('images/logo-affiche.png'),
+            // Fichier public : chemin disque pour Dompdf, adresse web pour l'aperçu.
+            'f' => fn (string $chemin) => $pourPdf ? public_path($chemin) : asset($chemin),
             'pourPdf' => $pourPdf,
         ];
     }
@@ -104,6 +105,15 @@ class AffichesRelais
         $options->set('defaultFont', 'DejaVu Sans');
         $options->set('isRemoteEnabled', false);
         $options->setChroot([public_path(), base_path('vendor/dompdf/dompdf')]);
+        // Police des affiches (Poppins) : Dompdf range ses mesures dans storage.
+        $polices = storage_path('fonts');
+        if (! is_dir($polices)) {
+            @mkdir($polices, 0775, true);
+        }
+        $options->set('fontDir', $polices);
+        $options->set('fontCache', $polices);
+        // Poppins est haute (1,4 em) : ce ratio redonne l'interligne CSS habituel.
+        $options->set('fontHeightRatio', 0.72);
 
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml(view('pdf.affiches.' . self::AFFICHES[$cle]['vue'], self::donnees($cle, $point, true))->render(), 'UTF-8');

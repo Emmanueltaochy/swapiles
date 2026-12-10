@@ -2,29 +2,20 @@
 <html lang="fr">
 <head>@include('pdf.affiches._tete')
 <style>
-    .planche { width: 100%; margin-top: 48mm; }
-    .planche td { width: 105mm; height: 100mm; text-align: center; vertical-align: middle; }
-    .sticker { display: inline-block; width: 95mm; height: 95mm; border-radius: 6mm; background: #0f766e; color: #fff; text-align: center; }
-    .pastille { display: inline-block; background: #fff; border-radius: 4mm; padding: 3mm 5mm; margin-top: 11mm; }
+    body { background: #fff; }
+    .rond { position: absolute; width: 90mm; height: 90mm; border-radius: 45mm; background: #0c5a53; border: 2.5mm solid #c4f135; }
+    .coupe { position: absolute; width: 96mm; height: 96mm; border-radius: 48mm; border: 0.3mm dashed #cbd5e1; }
 </style>
 </head>
 <body>
-    <div class="c gris" style="position: absolute; top: 14mm; left: 0; width: 100%; font-size: 9pt;">À imprimer sur papier autocollant (ou à scotcher), puis découper. · {{ $nom }}</div>
-    <table class="planche">
-        @foreach([0, 1] as $ligne)
-            <tr>
-                @foreach([0, 1] as $col)
-                    <td>
-                        <div class="sticker">
-                            <div class="pastille"><img src="{{ $logo }}" alt="Swap’Îles" style="width: 52mm;"></div>
-                            <div class="b" style="font-size: 25pt; letter-spacing: 0.5mm; margin-top: 8mm;">POINT</div>
-                            <div class="b" style="font-size: 25pt; letter-spacing: 0.5mm;">RELAIS</div>
-                            <div class="clair" style="font-size: 10pt; margin-top: 4mm;">Colis déposés et retirés ici</div>
-                        </div>
-                    </td>
-                @endforeach
-            </tr>
-        @endforeach
-    </table>
+    <div class="abs c" style="left: 0; width: 210mm; top: 10mm; font-size: 9pt; color: #64748b;">À imprimer sur papier autocollant (ou à scotcher), puis découper en suivant les pointillés. · {{ $nom }}</div>
+    @foreach([[12, 40], [108, 40], [12, 158], [108, 158]] as [$x, $y])
+        <div class="coupe" style="left: {{ $x - 3 }}mm; top: {{ $y - 3 }}mm;"></div>
+        <div class="rond" style="left: {{ $x - 2.5 }}mm; top: {{ $y - 2.5 }}mm;"></div>
+        <img class="abs" src="{{ $f('images/affiches/logo-blanc.png') }}" alt="Swap’Îles" style="left: {{ $x + 15 }}mm; top: {{ $y + 13 }}mm; width: 60mm;">
+        <div class="abs c b" style="left: {{ $x }}mm; width: 90mm; top: {{ $y + 38 }}mm; font-size: 28pt; line-height: 1;">Point</div>
+        <div class="abs c b" style="left: {{ $x }}mm; width: 90mm; top: {{ $y + 50 }}mm; font-size: 28pt; line-height: 1;">Relais</div>
+        <div class="abs c pill b" style="left: {{ $x + 17 }}mm; width: 56mm; top: {{ $y + 65 }}mm; padding: 1.5mm 0; border-radius: 4mm; font-size: 8.5pt;">Colis déposés et retirés ici</div>
+    @endforeach
 </body>
 </html>

@@ -1,59 +1,29 @@
 @php
+    // Positions issues du fond (resources/affiches/vitrine.html), en mm sur A4 ; l'A3 les agrandit.
     $m = fn ($v) => round($v * $s, 2) . 'mm';
     $p = fn ($v) => round($v * $s, 1) . 'pt';
+    $nomCourt = \Illuminate\Support\Str::limit($nom, 38);
+    $horairesCourts = \Illuminate\Support\Str::limit($horaires, 80);
 @endphp
 <!doctype html>
 <html lang="fr">
-<head>@include('pdf.affiches._tete')</head>
+<head>@include('pdf.affiches._tete')
+<style>
+    .fond { position: absolute; left: 0; top: 0; width: {{ $m(210) }}; height: {{ $m(297) }}; }
+    .commerce { position: absolute; left: {{ $m(24) }}; width: {{ $m(162) }}; text-align: center; color: #fff; }
+</style>
+</head>
 <body>
-    {{-- Logo --}}
-    <div class="c" style="padding: {{ $m(12) }} 0 {{ $m(8) }};">
-        <img src="{{ $logo }}" alt="Swap’Îles" style="width: {{ $m(78) }};">
-    </div>
+    <img class="fond" src="{{ $f('images/affiches/vitrine-fond.jpg') }}" alt="">
 
-    {{-- Bandeau --}}
-    <div class="teal c" style="padding: {{ $m(11) }} {{ $m(10) }} {{ $m(12) }};">
-        <div class="b" style="font-size: {{ $p(58) }}; letter-spacing: {{ $m(1.2) }}; line-height: 1.05;">POINT RELAIS</div>
-        <div class="clair" style="font-size: {{ $p(17) }}; margin-top: {{ $m(4) }};">Vos colis Swap’Îles se déposent et se retirent ici</div>
-    </div>
+    @if($horairesCourts)
+        <div class="commerce" style="top: {{ $m(224.6) }}; font-weight: bold; font-size: {{ $p(13) }}; line-height: 1.2;">{{ $nomCourt }}</div>
+        <div class="commerce" style="top: {{ $m(231.4) }}; font-size: {{ $p(8.5) }}; line-height: 1.2; color: #ccfbf1;">{{ $horairesCourts }}</div>
+    @else
+        <div class="commerce" style="top: {{ $m(226.8) }}; font-weight: bold; font-size: {{ $p(14) }}; line-height: 1.2;">{{ $nomCourt }}</div>
+    @endif
 
-    {{-- Vendu / acheté --}}
-    <table style="width: 100%; margin-top: {{ $m(10) }};">
-        <tr>
-            <td style="width: 50%; padding: 0 {{ $m(5) }} 0 {{ $m(14) }};">
-                <div style="border: {{ $m(0.8) }} solid #99f6e4; border-radius: {{ $m(4) }}; padding: {{ $m(6) }} {{ $m(6) }}; height: {{ $m(38) }};">
-                    <div class="b" style="font-size: {{ $p(17) }}; color: #0f766e;">Vous avez vendu ?</div>
-                    <div style="font-size: {{ $p(13) }}; margin-top: {{ $m(3) }}; line-height: 1.35;">Déposez votre colis emballé à la caisse.</div>
-                </div>
-            </td>
-            <td style="width: 50%; padding: 0 {{ $m(14) }} 0 {{ $m(5) }};">
-                <div style="border: {{ $m(0.8) }} solid #99f6e4; border-radius: {{ $m(4) }}; padding: {{ $m(6) }} {{ $m(6) }}; height: {{ $m(38) }};">
-                    <div class="b" style="font-size: {{ $p(17) }}; color: #0f766e;">Vous avez acheté ?</div>
-                    <div style="font-size: {{ $p(13) }}; margin-top: {{ $m(3) }}; line-height: 1.35;">Retirez-le ici avec votre code de retrait.</div>
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    {{-- Le commerce --}}
-    <div class="c" style="margin: {{ $m(9) }} {{ $m(14) }} 0; padding: {{ $m(6) }} {{ $m(6) }}; background: #f0fdfa; border-radius: {{ $m(4) }};">
-        <div class="b" style="font-size: {{ $p(20) }};">{{ $nom }}</div>
-        @if($adresse)<div class="gris" style="font-size: {{ $p(11) }}; margin-top: {{ $m(1.5) }};">{{ $adresse }}</div>@endif
-        @if($horaires)<div style="font-size: {{ $p(11) }}; margin-top: {{ $m(2.5) }};"><span class="b">Horaires :</span> {{ $horaires }}</div>@endif
-    </div>
-
-    {{-- QR code --}}
-    <table style="width: 100%; margin-top: {{ $m(10) }};">
-        <tr>
-            <td style="width: {{ $m(66) }}; padding-left: {{ $m(14) }};">
-                <img src="{{ $qr }}" alt="QR code vers l’appli Swap’Îles" style="width: {{ $m(48) }}; height: {{ $m(48) }};">
-            </td>
-            <td style="padding: {{ $m(5) }} {{ $m(14) }} 0 0;">
-                <div class="b" style="font-size: {{ $p(18) }}; line-height: 1.25;">Achetez et vendez d’occasion près de chez vous</div>
-                <div class="gris" style="font-size: {{ $p(12) }}; margin-top: {{ $m(3) }}; line-height: 1.4;">Scannez pour télécharger l’appli gratuite Swap’Îles.<br>Annonce gratuite, 0 % de commission pour le vendeur.</div>
-                <div class="b" style="font-size: {{ $p(14) }}; margin-top: {{ $m(3) }}; color: #0f766e;">swapiles.com</div>
-            </td>
-        </tr>
-    </table>
+    <img src="{{ $qr }}" alt="QR code vers l’appli Swap’Îles"
+         style="position: absolute; left: {{ $m(48.5) }}; top: {{ $m(247.5) }}; width: {{ $m(31) }}; height: {{ $m(31) }};">
 </body>
 </html>

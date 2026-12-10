@@ -2,17 +2,20 @@
 <meta charset="utf-8">
 <title>{{ $a['titre'] }} — Swap’Îles</title>
 <style>
+    @font-face { font-family: 'Poppins'; font-weight: bold; src: url('{{ $f('fonts/Poppins-Bold.ttf') }}') format('truetype'); }
+    @font-face { font-family: 'Poppins'; font-weight: normal; src: url('{{ $f('fonts/Poppins-SemiBold.ttf') }}') format('truetype'); }
     @page { size: {{ $a['l'] }}mm {{ $a['h'] }}mm; margin: 0; }
     html, body { margin: 0; padding: 0; }
-    body { font-family: 'DejaVu Sans', sans-serif; color: #134e4a; }
+    body { font-family: 'Poppins', 'DejaVu Sans', sans-serif; color: #fff; background: #0c5a53; }
     @unless($pourPdf)
-        body { width: {{ $a['l'] }}mm; min-height: {{ $a['h'] }}mm; background: #fff; overflow: hidden; }
+        body { width: {{ $a['l'] }}mm; height: {{ $a['h'] }}mm; position: relative; overflow: hidden; }
     @endunless
     table { border-collapse: collapse; }
     td { vertical-align: top; padding: 0; }
     .c { text-align: center; }
     .b { font-weight: bold; }
-    .teal { background: #0f766e; color: #fff; }
     .clair { color: #ccfbf1; }
-    .gris { color: #4b5563; }
+    .lime { color: #c4f135; }
+    .pill { background: #c4f135; color: #0b3f3a; }
+    .abs { position: absolute; }
 </style>

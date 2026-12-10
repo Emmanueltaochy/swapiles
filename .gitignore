@@ -58,3 +58,4 @@ yarn-error.log
 # Caches Python (scripts de build mobile)
 __pycache__/
 *.pyc
+/storage/fonts

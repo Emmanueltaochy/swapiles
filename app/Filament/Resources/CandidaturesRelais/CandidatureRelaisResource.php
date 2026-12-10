@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\DomTomGeo;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -45,6 +46,8 @@ class CandidatureRelaisResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
+            // Un clic sur la ligne ouvre le dossier (ou « Suivi » pour les anciennes demandes sans SIRET).
+            ->recordAction(fn (CandidatureRelais $r) => filled($r->siret) ? 'dossier' : 'suivi')
             ->columns([
                 TextColumn::make('created_at')->label('Reçue le')->date('d/m/Y')->sortable(),
                 TextColumn::make('commerce')->label('Commerce')->weight('bold')->searchable()
@@ -52,18 +55,18 @@ class CandidatureRelaisResource extends Resource
                 TextColumn::make('verdict')->label('Vérifications')->badge()->placeholder('—')
                     ->formatStateUsing(fn (?string $state) => \App\Support\VerificationRelais::VERDICTS[$state] ?? $state)
                     ->color(fn (?string $state) => match ($state) { 'conforme' => 'success', 'a_regarder' => 'warning', 'non_conforme' => 'danger', default => 'gray' }),
-                TextColumn::make('contact')->label('Contact')->searchable()->placeholder('—')
-                    ->description(fn (CandidatureRelais $r) => $r->user_id ? 'A un compte Swap’Îles' : 'Pas encore de compte'),
-                TextColumn::make('telephone')->label('Téléphone')->placeholder('—')
-                    ->url(fn (CandidatureRelais $r) => $r->telephone ? 'tel:' . preg_replace('/[^0-9+]/', '', $r->telephone) : null),
-                TextColumn::make('email')->label('E-mail')->placeholder('—')->toggleable(),
-                TextColumn::make('horaires')->label('Horaires')->placeholder('à demander')->limit(40)->toggleable(),
-                TextColumn::make('message')->label('Message')->placeholder('—')->limit(60)->wrap()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('statut')->label('Suivi')->badge()
                     ->formatStateUsing(fn (?string $state) => CandidatureRelais::STATUTS[$state] ?? $state)
                     ->color(fn (?string $state) => match ($state) {
                         'nouvelle', 'a_valider' => 'warning', 'contactee', 'infos_attendues', 'validee' => 'info', 'point_relais_cree' => 'success', 'refusee' => 'danger', default => 'gray',
                     }),
+                TextColumn::make('contact')->label('Contact')->searchable()->placeholder('—')
+                    ->description(fn (CandidatureRelais $r) => $r->user_id ? 'A un compte Swap’Îles' : 'Pas encore de compte'),
+                TextColumn::make('telephone')->label('Téléphone')->placeholder('—')
+                    ->url(fn (CandidatureRelais $r) => $r->telephone ? 'tel:' . preg_replace('/[^0-9+]/', '', $r->telephone) : null),
+                TextColumn::make('email')->label('E-mail')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('horaires')->label('Horaires')->placeholder('à demander')->limit(40)->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('message')->label('Message')->placeholder('—')->limit(60)->wrap()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('notes')->label('Notes')->placeholder('—')->limit(60)->wrap()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
@@ -88,77 +91,79 @@ class CandidatureRelaisResource extends Resource
                         static::actionRefuser('dossierRefuser')->cancelParentActions(),
                     ]),
                 static::actionValider('valider'),
-                static::actionPreciser('preciser'),
-                static::actionRefuser('refuser'),
-                Action::make('reverifier')
-                    ->label('Revérifier')
-                    ->icon('heroicon-o-arrow-path-rounded-square')
-                    ->color('gray')
-                    ->visible(fn (CandidatureRelais $r) => filled($r->siret) && in_array($r->statut, ['a_valider', 'infos_attendues'], true))
-                    ->action(function (CandidatureRelais $r) {
-                        \App\Support\VerificationRelais::verifier($r);
-                        Notification::make()->title('Vérifications relancées')->body(\App\Support\VerificationRelais::VERDICTS[$r->verdict] ?? '')->success()->send();
-                    }),
-                Action::make('creerRelais')
-                    ->label('Créer le point relais')
-                    ->icon('heroicon-o-map-pin')
-                    ->color('success')
-                    ->visible(fn (CandidatureRelais $r) => ! $r->relay_point_id && blank($r->siret))
-                    ->modalDescription('Ancienne demande (sans dossier complet). Le point relais apparaît sur la carte dès qu’il est actif. À sa première connexion, le commerçant accepte la charte.')
-                    ->fillForm(fn (CandidatureRelais $r) => [
-                        'name' => $r->commerce,
-                        'compte_email' => $r->user?->email ?? $r->email,
-                        'territoire' => $r->territoire ?: 'La Réunion',
-                        'city' => $r->ville,
-                        'contact_name' => $r->contact,
-                        'contact_phone' => $r->telephone,
-                        'opening_hours' => $r->horaires,
-                        'is_active' => true,
-                    ])
-                    ->schema([
-                        TextInput::make('name')->label('Nom du point relais')->required()->maxLength(191),
-                        TextInput::make('compte_email')->label('E-mail du compte Swap’Îles du commerçant')->email()
-                            ->rule(fn () => function (string $attribut, $valeur, \Closure $echec) {
-                                if (filled($valeur) && ! User::whereRaw('LOWER(email) = ?', [mb_strtolower(trim($valeur))])->exists()) {
-                                    $echec('Aucun compte Swap’Îles avec cet e-mail : le commerçant doit d’abord créer son compte.');
-                                }
-                            })
-                            ->helperText('Le compte qui valide les dépôts et retraits. Laissez vide si le commerçant n’a pas encore de compte.'),
-                        Select::make('territoire')->label('Île')->options(array_combine(DomTomGeo::territoires(), DomTomGeo::territoires()))->required()->native(false),
-                        TextInput::make('address')->label('Adresse')->required()->maxLength(191),
-                        TextInput::make('postal_code')->label('Code postal')->required()->maxLength(10),
-                        TextInput::make('city')->label('Ville')->required()->maxLength(120),
-                        TextInput::make('contact_name')->label('Contact')->maxLength(120),
-                        TextInput::make('contact_phone')->label('Téléphone')->maxLength(40),
-                        TextInput::make('opening_hours')->label('Horaires d’ouverture')->maxLength(191),
-                        Toggle::make('is_active')->label('Actif (visible sur la carte)'),
-                    ])
-                    ->action(function (CandidatureRelais $r, array $data) {
-                        $email = mb_strtolower(trim((string) ($data['compte_email'] ?? '')));
-                        unset($data['compte_email']);
-                        $data['manager_user_id'] = $email !== '' ? User::whereRaw('LOWER(email) = ?', [$email])->value('id') : null;
-                        $relais = RelayPoint::create($data);
-                        $r->update(['statut' => 'point_relais_cree', 'relay_point_id' => $relais->id,
-                            'notes' => trim(($r->notes ? $r->notes . "\n" : '') . now()->format('d/m/Y') . ' : point relais créé')]);
-                        Notification::make()->title('Point relais créé 🏪')->body($relais->name . ' — ' . $relais->city)->success()->send();
-                    }),
-                Action::make('suivi')
-                    ->label('Suivi')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('gray')
-                    ->schema([
-                        Select::make('statut')->label('Où en est cette candidature ?')->options(CandidatureRelais::STATUTS)->required(),
-                        Textarea::make('notes')->label('Notes')->rows(3),
-                    ])
-                    ->fillForm(fn (CandidatureRelais $r) => ['statut' => $r->statut, 'notes' => $r->notes])
-                    ->action(fn (CandidatureRelais $r, array $data) => $r->update($data)),
-                Action::make('ecrire')
-                    ->label('Écrire')
-                    ->icon('heroicon-o-envelope')
-                    ->color('gray')
-                    ->visible(fn (CandidatureRelais $r) => filled($r->email))
-                    ->url(fn (CandidatureRelais $r) => 'mailto:' . $r->email . '?subject=' . rawurlencode('Re: Point relais partenaire — ' . $r->commerce . ($r->ville ? ' (' . $r->ville . ')' : ''))),
-                DeleteAction::make(),
+                ActionGroup::make([
+                    static::actionPreciser('preciser'),
+                    static::actionRefuser('refuser'),
+                    Action::make('reverifier')
+                        ->label('Revérifier')
+                        ->icon('heroicon-o-arrow-path-rounded-square')
+                        ->color('gray')
+                        ->visible(fn (CandidatureRelais $r) => filled($r->siret) && in_array($r->statut, ['a_valider', 'infos_attendues'], true))
+                        ->action(function (CandidatureRelais $r) {
+                            \App\Support\VerificationRelais::verifier($r);
+                            Notification::make()->title('Vérifications relancées')->body(\App\Support\VerificationRelais::VERDICTS[$r->verdict] ?? '')->success()->send();
+                        }),
+                    Action::make('creerRelais')
+                        ->label('Créer le point relais')
+                        ->icon('heroicon-o-map-pin')
+                        ->color('success')
+                        ->visible(fn (CandidatureRelais $r) => ! $r->relay_point_id && blank($r->siret))
+                        ->modalDescription('Ancienne demande (sans dossier complet). Le point relais apparaît sur la carte dès qu’il est actif. À sa première connexion, le commerçant accepte la charte.')
+                        ->fillForm(fn (CandidatureRelais $r) => [
+                            'name' => $r->commerce,
+                            'compte_email' => $r->user?->email ?? $r->email,
+                            'territoire' => $r->territoire ?: 'La Réunion',
+                            'city' => $r->ville,
+                            'contact_name' => $r->contact,
+                            'contact_phone' => $r->telephone,
+                            'opening_hours' => $r->horaires,
+                            'is_active' => true,
+                        ])
+                        ->schema([
+                            TextInput::make('name')->label('Nom du point relais')->required()->maxLength(191),
+                            TextInput::make('compte_email')->label('E-mail du compte Swap’Îles du commerçant')->email()
+                                ->rule(fn () => function (string $attribut, $valeur, \Closure $echec) {
+                                    if (filled($valeur) && ! User::whereRaw('LOWER(email) = ?', [mb_strtolower(trim($valeur))])->exists()) {
+                                        $echec('Aucun compte Swap’Îles avec cet e-mail : le commerçant doit d’abord créer son compte.');
+                                    }
+                                })
+                                ->helperText('Le compte qui valide les dépôts et retraits. Laissez vide si le commerçant n’a pas encore de compte.'),
+                            Select::make('territoire')->label('Île')->options(array_combine(DomTomGeo::territoires(), DomTomGeo::territoires()))->required()->native(false),
+                            TextInput::make('address')->label('Adresse')->required()->maxLength(191),
+                            TextInput::make('postal_code')->label('Code postal')->required()->maxLength(10),
+                            TextInput::make('city')->label('Ville')->required()->maxLength(120),
+                            TextInput::make('contact_name')->label('Contact')->maxLength(120),
+                            TextInput::make('contact_phone')->label('Téléphone')->maxLength(40),
+                            TextInput::make('opening_hours')->label('Horaires d’ouverture')->maxLength(191),
+                            Toggle::make('is_active')->label('Actif (visible sur la carte)'),
+                        ])
+                        ->action(function (CandidatureRelais $r, array $data) {
+                            $email = mb_strtolower(trim((string) ($data['compte_email'] ?? '')));
+                            unset($data['compte_email']);
+                            $data['manager_user_id'] = $email !== '' ? User::whereRaw('LOWER(email) = ?', [$email])->value('id') : null;
+                            $relais = RelayPoint::create($data);
+                            $r->update(['statut' => 'point_relais_cree', 'relay_point_id' => $relais->id,
+                                'notes' => trim(($r->notes ? $r->notes . "\n" : '') . now()->format('d/m/Y') . ' : point relais créé')]);
+                            Notification::make()->title('Point relais créé 🏪')->body($relais->name . ' — ' . $relais->city)->success()->send();
+                        }),
+                    Action::make('suivi')
+                        ->label('Suivi')
+                        ->icon('heroicon-o-arrow-path')
+                        ->color('gray')
+                        ->schema([
+                            Select::make('statut')->label('Où en est cette candidature ?')->options(CandidatureRelais::STATUTS)->required(),
+                            Textarea::make('notes')->label('Notes')->rows(3),
+                        ])
+                        ->fillForm(fn (CandidatureRelais $r) => ['statut' => $r->statut, 'notes' => $r->notes])
+                        ->action(fn (CandidatureRelais $r, array $data) => $r->update($data)),
+                    Action::make('ecrire')
+                        ->label('Écrire')
+                        ->icon('heroicon-o-envelope')
+                        ->color('gray')
+                        ->visible(fn (CandidatureRelais $r) => filled($r->email))
+                        ->url(fn (CandidatureRelais $r) => 'mailto:' . $r->email . '?subject=' . rawurlencode('Re: Point relais partenaire — ' . $r->commerce . ($r->ville ? ' (' . $r->ville . ')' : ''))),
+                    DeleteAction::make(),
+                ])->label('Plus')->tooltip('Plus d’actions'),
             ]);
     }
 

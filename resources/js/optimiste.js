@@ -299,6 +299,67 @@ function lireNombre(el) {
     return Number.isNaN(n) ? 0 : n;
 }
 
+function peindreBoutonFavori(b, favori, anime) {
+    const avant = estFavori(b);
+    if (b.id === 'favorite-toggle') b.dataset.favorited = favori ? '1' : '0';
+    else b.dataset.favori = favori ? '1' : '0';
+    b.setAttribute('aria-pressed', favori ? 'true' : 'false');
+    b.setAttribute('aria-label', favori ? 'Retirer des favoris' : 'Ajouter aux favoris');
+    if (anime) {
+        echanger(b, favori ? COEUR_PLEIN : COEUR_VIDE);
+    } else {
+        // Remise à jour silencieuse (page qui revient) : pas de fondu.
+        if (b._swpAnims) b._swpAnims.forEach((x) => x.cancel());
+        b._swpAnims = null;
+        b._swpCible = favori ? COEUR_PLEIN : COEUR_VIDE;
+        b.innerHTML = b._swpCible;
+    }
+    if (anime && favori && !avant && !mouvementReduit()) rebond(b);
+    if (anime && favori && !avant && typeof window.swpVibrer === 'function') window.swpVibrer('LIGHT');
+}
+
+/*
+ * MÉMOIRE DES CŒURS ENTRE LES PAGES.
+ *
+ * Le retour arrière réaffiche une copie de la page précédente, prise AVANT
+ * qu'on aille sur la fiche : un cœur mis sur la fiche n'y apparaissait pas
+ * (et inversement). On retient donc chaque changement (le temps de la
+ * session, 30 min) et on repeint les cœurs de toute page qui s'affiche.
+ */
+const CLE_MEMOIRE_FAVORIS = 'swp-favoris-memoire';
+const DUREE_MEMOIRE_FAVORIS = 30 * 60 * 1000;
+
+function lireMemoireFavoris() {
+    try { return JSON.parse(sessionStorage.getItem(CLE_MEMOIRE_FAVORIS) || '{}') || {}; } catch (e) { return {}; }
+}
+
+function memoriserFavori(url, favori) {
+    try {
+        const m = lireMemoireFavoris();
+        m[url] = { f: favori ? 1 : 0, t: Date.now() };
+        const cles = Object.keys(m);
+        if (cles.length > 200) {
+            cles.sort((x, y) => m[x].t - m[y].t).slice(0, cles.length - 200).forEach((c) => delete m[c]);
+        }
+        sessionStorage.setItem(CLE_MEMOIRE_FAVORIS, JSON.stringify(m));
+    } catch (e) { /* navigation privée : tant pis, rien ne casse */ }
+}
+
+function appliquerMemoireFavoris() {
+    const m = lireMemoireFavoris();
+    const maintenant = Date.now();
+    document.querySelectorAll('button[data-favori-url], #favorite-toggle[data-url]').forEach((b) => {
+        const url = b.id === 'favorite-toggle' ? b.dataset.url : b.dataset.favoriUrl;
+        const souvenir = m[url];
+        if (!souvenir || maintenant - souvenir.t > DUREE_MEMOIRE_FAVORIS) return;
+        if (estFavori(b) !== !!souvenir.f) peindreBoutonFavori(b, !!souvenir.f, false);
+    });
+}
+
+document.addEventListener('turbo:load', appliquerMemoireFavoris);
+document.addEventListener('turbo:render', appliquerMemoireFavoris);
+window.addEventListener('pageshow', appliquerMemoireFavoris);
+
 const favoris = creerBascule({
     url: (url) => url,
     lire: (url) => {
@@ -307,16 +368,8 @@ const favoris = creerBascule({
     },
     lireReponse: (data) => !!data.favorited,
     peindre(url, favori, { anime }) {
-        boutonsFavori(url).forEach((b) => {
-            const avant = estFavori(b);
-            if (b.id === 'favorite-toggle') b.dataset.favorited = favori ? '1' : '0';
-            else b.dataset.favori = favori ? '1' : '0';
-            b.setAttribute('aria-pressed', favori ? 'true' : 'false');
-            b.setAttribute('aria-label', favori ? 'Retirer des favoris' : 'Ajouter aux favoris');
-            echanger(b, favori ? COEUR_PLEIN : COEUR_VIDE);
-            if (anime && favori && !avant && !mouvementReduit()) rebond(b);
-            if (anime && favori && !avant && typeof window.swpVibrer === 'function') window.swpVibrer('LIGHT');
-        });
+        memoriserFavori(url, favori);
+        boutonsFavori(url).forEach((b) => peindreBoutonFavori(b, favori, anime));
     },
     compter(url, compteServeur, voulu, serveur) {
         // Compteur de la fiche annonce (« ❤️ 12 favoris »).

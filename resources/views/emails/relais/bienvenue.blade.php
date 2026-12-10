@@ -8,6 +8,7 @@
   <li>L'acheteur vient le chercher → il vous donne un code, vous le saisissez.</li>
   <li>{{ number_format((float) config('pricing.relay_merchant_fee', 1), 0, ',', ' ') }} € par colis remis, versés chaque mois.</li>
 </ul>
+<p>Dans votre espace relais, rubrique <strong>« Mes affiches à imprimer »</strong> : affiches vitrine, affichette comptoir, autocollants et flyers à votre nom, prêts à imprimer.</p>
 @if($c->compte_cree)
 <p style="font-size:14px;color:#6b7280;">Nous avons créé votre compte Swap'Îles avec l'adresse {{ $c->email }}. Une fois connecté, choisissez votre mot de passe depuis votre espace relais.</p>
 @endif

@@ -55,14 +55,16 @@
             .then(function () { bouton.innerHTML = texte; });
     });
 
-    // Aperçu A4 : mis à la largeur de l'écran.
+    // Aperçu d'un document (A4 par défaut) : mis à la largeur de son cadre.
     function ajuster() {
         document.querySelectorAll('[data-apercu-a4]').forEach(function (cadre) {
             var iframe = cadre.querySelector('iframe');
             if (!iframe) return;
-            var echelle = Math.min(1, cadre.clientWidth / 794);
+            var largeur = parseFloat(cadre.getAttribute('data-largeur')) || 794;
+            var hauteur = parseFloat(cadre.getAttribute('data-hauteur')) || 1123;
+            var echelle = Math.min(1, cadre.clientWidth / largeur);
             iframe.style.transform = 'scale(' + echelle + ')';
-            cadre.style.height = Math.ceil(1123 * echelle) + 'px';
+            cadre.style.height = Math.ceil(hauteur * echelle) + 'px';
         });
     }
     window.addEventListener('resize', ajuster);

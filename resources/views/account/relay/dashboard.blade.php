@@ -15,6 +15,16 @@
             <a href="{{ route('account.relay.password') }}" class="font-semibold text-teal-700 underline-offset-2 hover:underline">🔑 Choisir ou changer mon mot de passe</a>
         </p>
 
+        <a href="{{ route('account.relay.affiches') }}" data-lien-affiches
+           class="mt-4 flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm hover:border-teal-400">
+            <span class="text-2xl" aria-hidden="true">🖨️</span>
+            <span class="min-w-0 flex-1">
+                <span class="block font-bold text-gray-900">Mes affiches à imprimer</span>
+                <span class="block text-sm text-gray-500">Vitrine, comptoir, autocollants et flyers à votre nom, avec QR code.</span>
+            </span>
+            <span class="text-teal-700 font-bold" aria-hidden="true">→</span>
+        </a>
+
         @if(session('status'))
             <div class="mt-5 rounded-2xl bg-emerald-50 border border-emerald-100 p-4 text-sm font-semibold text-emerald-800">
                 {{ session('status') }}

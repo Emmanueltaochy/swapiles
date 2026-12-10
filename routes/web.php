@@ -444,6 +444,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:5,1')->name('account.relay.password');
     Route::get('/mon-relais/releve/{point}/{mois}', [\App\Http\Controllers\Account\RelayDashboardController::class, 'releve'])
         ->name('account.relay.releve');
+    Route::get('/mon-relais/affiches', [\App\Http\Controllers\Account\RelayAffichesController::class, 'index'])
+        ->name('account.relay.affiches');
+    Route::get('/mon-relais/affiches/{point}/{affiche}', [\App\Http\Controllers\Account\RelayAffichesController::class, 'show'])
+        ->middleware('throttle:30,1')->name('account.relay.affiche');
 });
 
 

@@ -37,6 +37,10 @@ class AppLienTest extends TestCase
             ->assertRedirect(route('home'));
 
         $this->assertSame('appli', DB::table('app_lien_clics')->value('plateforme'));
+
+        // Notification « mettez à jour » : même dans l'appli, on va au store.
+        $this->withHeader('User-Agent', self::IPHONE . ' SwapilesApp')->get('/app?src=push-maj&maj=1')
+            ->assertRedirect(config('deeplinks.stores.ios'));
         $this->assertSame('affiche-vitrine-a4', DB::table('app_lien_clics')->value('source'));
     }
 

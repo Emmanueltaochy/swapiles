@@ -21,7 +21,8 @@ class AppLienController extends Controller
     {
         // Déjà dans l'appli (le lien l'a ouverte : liens universels / App Links) :
         // on reste dedans, sur l'accueil, au lieu de renvoyer vers le store.
-        $dansAppli = \App\Support\ConnexionSociale::dansAppli($request);
+        // Sauf « ?maj=1 » (notification « mettez à jour ») : direction le store.
+        $dansAppli = \App\Support\ConnexionSociale::dansAppli($request) && ! $request->boolean('maj');
         $plateforme = $dansAppli ? 'appli' : ParrainageService::plateforme($request->userAgent());
         $source = Str::of((string) $request->query('src', ''))->lower()->replaceMatches('/[^a-z0-9_-]/', '')->limit(40, '')->value() ?: null;
 

@@ -173,4 +173,19 @@ class FicheTransactionTest extends TestCase
             ->assertSee('Parcours de la vente')
             ->assertSee('Déposé au point relais');
     }
+
+    public function test_un_achat_abandonne_n_affiche_pas_paiement_confirme(): void
+    {
+        $admin = $this->membre('cabinet@taochyconsulting.fr', 'Admin');
+        // Paiement commencé (identifiant Stripe) mais jamais payé, puis annulé.
+        $vente = $this->vente(['status' => 'cancelled', 'delivery_method' => 'hand_delivery']);
+
+        $this->actingAs($admin)->get('/admin/transactions/' . $vente->id)
+            ->assertOk()
+            ->assertDontSee('Paiement confirmé')
+            ->assertSee('jamais payé : achat abandonné avant le paiement');
+
+        $payee = $this->vente(['paid_at' => now()]);
+        $this->actingAs($admin)->get('/admin/transactions/' . $payee->id)->assertSee('Paiement confirmé');
+    }
 }

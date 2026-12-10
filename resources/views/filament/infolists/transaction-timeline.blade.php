@@ -1,7 +1,9 @@
 @php
     $t = $getRecord();
     $fmt = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d/m/Y à H:i') : null;
-    $paye = in_array($t->status, ['paid', 'completed'], true) || $t->stripe_payment_intent_id;
+    // Payé = paiement réellement encaissé (paid_at), pas seulement commencé :
+    // un paiement abandonné a aussi un identifiant Stripe.
+    $paye = filled($t->paid_at) || in_array($t->status, ['paid', 'completed', 'refunded'], true);
 
     $etapes = [];
     if ($t->estDeclaree()) {
@@ -15,7 +17,9 @@
         }
     } else {
         $etapes[] = ['🛒', 'Commande passée', $t->created_at, "Achat initié par l'acheteur"];
-        $etapes[] = ['💳', 'Paiement confirmé', $paye ? $t->created_at : null, 'Carte bancaire (Stripe)'];
+        $etapes[] = $paye || ! in_array($t->status, ['cancelled', 'pending'], true)
+            ? ['💳', 'Paiement confirmé', $paye ? ($t->paid_at ?? $t->created_at) : null, 'Carte bancaire (Stripe)']
+            : ['💳', 'Paiement', null, $t->status === 'pending' ? 'en attente : l’acheteur n’a pas encore payé' : 'jamais payé : achat abandonné avant le paiement'];
 
         if ($t->delivery_method === 'hand_delivery') {
             $etapes[] = ['🤝', 'Remise en main propre', $t->received_at ?? ($t->status === 'completed' ? $t->completed_at : null), $t->hand_delivery_location];

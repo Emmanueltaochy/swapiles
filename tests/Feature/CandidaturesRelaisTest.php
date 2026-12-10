@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\CandidaturesRelaisBoite;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Concerns\FormulaireRelais;
 use Tests\TestCase;
 
 /**
@@ -19,7 +20,7 @@ use Tests\TestCase;
  */
 class CandidaturesRelaisTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, FormulaireRelais;
 
     private function admin(): User
     {
@@ -34,18 +35,20 @@ class CandidaturesRelaisTest extends TestCase
 
     public function test_le_formulaire_enregistre_la_candidature_et_previent_emmanuel(): void
     {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->annuairesPublics();
         $admin = $this->admin();
-        $compte = User::create(['name' => 'Catherine', 'email' => 'hortensia@ex.com', 'password' => bcrypt('secret1234'), 'territoire' => 'Guadeloupe']);
+        $compte = User::create(['name' => 'Catherine', 'email' => 'jean@tabacduport.re', 'password' => bcrypt('secret1234'), 'territoire' => 'Guadeloupe']);
 
-        $this->post(route('relay.partner.contact'), $this->formulaire())->assertSessionHas('relay_contact_status');
-        $this->post(route('relay.partner.contact'), $this->formulaire()); // envoyé deux fois : pas de doublon
+        $this->post(route('relay.partner.contact'), $this->formulaireRelais())->assertSessionHas('relay_contact_status');
+        $this->post(route('relay.partner.contact'), $this->formulaireRelais()); // envoyé deux fois : pas de doublon
 
         $c = CandidatureRelais::sole();
-        $this->assertSame('Hortensia', $c->commerce);
-        $this->assertSame('Deshaies', $c->ville);
+        $this->assertSame('Tabac du Port', $c->commerce);
+        $this->assertSame('Saint-Paul', $c->ville);
         $this->assertSame($compte->id, $c->user_id);
-        $this->assertSame('Guadeloupe', $c->territoire);
-        $this->assertSame('nouvelle', $c->statut);
+        $this->assertSame('La Réunion', $c->territoire);
+        $this->assertSame('a_valider', $c->statut);
         $this->assertSame(1, Notification::where('user_id', $admin->id)->where('type', 'candidature_relais')->count());
     }
 

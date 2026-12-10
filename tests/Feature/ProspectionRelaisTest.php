@@ -13,12 +13,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\FormulaireRelais;
 use Tests\TestCase;
 
 /** Prospection des points relais : commerces OpenStreetMap, e-mail du site, mail de présentation. */
 class ProspectionRelaisTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, FormulaireRelais;
 
     private function fauxOpenStreetMap(): void
     {
@@ -173,9 +174,9 @@ class ProspectionRelaisTest extends TestCase
             '📄 Charte des points relais',
         ], collect($p->parcours)->pluck('e')->all());
 
-        $this->post(route('relay.partner.contact'), [
-            'business' => 'Tabac du Port', 'name' => 'Jean', 'city' => 'Saint-Pierre', 'phone' => '0692 00 00 00', 'email' => 'jean@autre.re',
-        ])->assertRedirect();
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->annuairesPublics();
+        $this->post(route('relay.partner.contact'), $this->formulaireRelais(['email' => 'jean@autre.re']))->assertRedirect()->assertSessionHasNoErrors();
         $p->refresh();
         $this->assertSame('interesse', $p->statut);
         $this->assertNotNull($p->formulaire_at);

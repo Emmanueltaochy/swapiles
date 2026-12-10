@@ -38,6 +38,27 @@ return [
     // La boîte contact@ est plafonnée à 1 000 e-mails/jour pour tout le site.
     'prospection_par_jour' => (int) env('RELAIS_PROSPECTION_PAR_JOUR', 40),
 
+    // CANDIDATURES : conditions vérifiées automatiquement (formulaire
+    // « Devenir point relais »). Emmanuel ne fait que valider le résumé.
+    'conditions' => [
+        // Ouvert au moins N jours par semaine…
+        'jours_min' => (int) env('RELAIS_JOURS_MIN', 5),
+        // …dont le samedi (les clients viennent après le travail ou le week-end).
+        'samedi_obligatoire' => (bool) env('RELAIS_SAMEDI_OBLIGATOIRE', true),
+        // …et au moins N heures d'ouverture par semaine.
+        'heures_min' => (float) env('RELAIS_HEURES_MIN', 25),
+        // Place pour au moins N colis.
+        'capacite_min' => (int) env('RELAIS_CAPACITE_MIN', 5),
+        // Un autre point relais à moins de N mètres : signalé (pas bloquant).
+        'distance_min_m' => (int) env('RELAIS_DISTANCE_MIN_M', 300),
+    ],
+
+    // Lien d'accès envoyé au commerçant validé (espace relais), en jours.
+    'acces_jours' => 14,
+
+    // Relance si la charte n'est pas acceptée N jours après la validation.
+    'relance_charte_jours' => 3,
+
     // TVA des DOM (taux normal). Guyane et Mayotte : TVA non applicable.
     'taux_tva' => ['La Réunion' => 8.5, 'Martinique' => 8.5, 'Guadeloupe' => 8.5],
 ];

@@ -78,6 +78,8 @@ class RelayDashboardController extends Controller
                 'siret' => isset($data['siret']) ? preg_replace('/\s+/', '', $data['siret']) : null,
             ], fn ($v) => filled($v)) + ['assujetti_tva' => (bool) ($data['assujetti_tva'] ?? false)])->save();
             $point->accepterCharte($user);
+            // Point relais validé par Emmanuel : il apparaît sur la carte maintenant.
+            \App\Support\ValidationRelais::activerApresCharte($point->fresh());
         }
 
         return back()->with('status', 'Merci ! La charte est acceptée : tu peux gérer tes colis.');

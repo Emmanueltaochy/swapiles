@@ -254,6 +254,9 @@ Route::post('/points-relais/decouvrir/suivi', [\App\Http\Controllers\Prospection
 Route::get('/points-relais/ne-plus-me-contacter/{jeton}', [\App\Http\Controllers\ProspectionRelaisController::class, 'desinscrire'])
     ->where('jeton', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('relais.prospection.desinscription');
 Route::view('/points-relais/charte', 'relay.charte')->name('relay.charte');
+// Lien d'accès du commerçant validé (e-mail de bienvenue) : connexion directe à son espace relais.
+Route::get('/points-relais/acces/{candidature}', [\App\Http\Controllers\RelayAccesController::class, 'ouvrir'])
+    ->middleware(['signed', 'throttle:20,1'])->name('relay.acces');
 // Liens des mails de prospection des organismes publics (agent directeur).
 Route::get('/collectivites/decouvrir/{jeton}', [\App\Http\Controllers\ProspectionRseController::class, 'clic'])
     ->where('jeton', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('rse.prospection.clic');
@@ -437,6 +440,8 @@ Route::middleware('auth')->group(function () {
         ->name('account.relay.return');
     Route::post('/mon-relais/charte', [\App\Http\Controllers\Account\RelayDashboardController::class, 'accepterCharte'])
         ->name('account.relay.charte');
+    Route::get('/mon-relais/mot-de-passe', [\App\Http\Controllers\RelayAccesController::class, 'motDePasse'])
+        ->middleware('throttle:5,1')->name('account.relay.password');
     Route::get('/mon-relais/releve/{point}/{mois}', [\App\Http\Controllers\Account\RelayDashboardController::class, 'releve'])
         ->name('account.relay.releve');
 });

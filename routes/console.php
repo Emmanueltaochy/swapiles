@@ -115,3 +115,6 @@ Schedule::call(fn () => \App\Support\AchatCarteLive::payerPaniersEnAttente())->e
 
 // Boutiques Shopify des pros : stock, prix et nouvelles annonces toutes les 15 minutes.
 Schedule::call(fn () => \App\Support\Shopify\ShopifyCatalogue::synchroniserTout())->everyFifteenMinutes()->name('shopify:synchro')->withoutOverlapping(30);
+
+// Points relais validés sans charte acceptée : rappel automatique au commerçant.
+Schedule::command('relais:relancer-chartes')->dailyAt('10:15')->withoutOverlapping();

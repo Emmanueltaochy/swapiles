@@ -8,6 +8,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\FormulaireRelais;
 use Tests\TestCase;
 
 /**
@@ -15,7 +16,7 @@ use Tests\TestCase;
  */
 class RelayPartnerPageTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, FormulaireRelais;
 
     public function test_la_page_est_accessible_publiquement(): void
     {
@@ -32,7 +33,7 @@ class RelayPartnerPageTest extends TestCase
         // Aucun colis remis : la bande de statistiques ne doit pas apparaître.
         $this->get(route('relay.partner'))
             ->assertOk()
-            ->assertDontSee('colis remis par nos partenaires', false);
+            ->assertDontSee('commerçants partenaires', false);
     }
 
     public function test_les_stats_apparaissent_au_dela_du_seuil(): void
@@ -59,35 +60,31 @@ class RelayPartnerPageTest extends TestCase
 
         $this->get(route('relay.partner'))
             ->assertOk()
-            ->assertSee('colis remis par nos partenaires', false);
+            ->assertSee('commerçants partenaires', false);
     }
 
     public function test_le_formulaire_de_contact_aboutit(): void
     {
         Mail::fake();
 
-        $this->post(route('relay.partner.contact'), [
-            'business' => 'Tao Bijoux',
-            'name' => 'Jean',
-            'city' => 'Saint-Paul',
-            'phone' => '0692000000',
-            'email' => 'jean@ex.com',
-            'hours' => 'Lun-Sam 9h-18h',
-            'message' => 'Je veux devenir relais',
-        ])->assertRedirect()->assertSessionHas('relay_contact_status')->assertSessionHasNoErrors();
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->annuairesPublics();
+
+        $this->post(route('relay.partner.contact'), $this->formulaireRelais())
+            ->assertRedirect()->assertSessionHas('relay_contact_status')->assertSessionHasNoErrors();
     }
 
     public function test_le_formulaire_valide_les_champs_obligatoires(): void
     {
-        $this->post(route('relay.partner.contact'), ['business' => 'X'])
-            ->assertSessionHasErrors(['name', 'city', 'phone', 'email']);
+        $this->post(route('relay.partner.contact'), ['commerce' => 'X'])
+            ->assertSessionHasErrors(['siret', 'adresse', 'code_postal', 'photo_devanture', 'photo_stockage', 'contact', 'telephone', 'email', 'charte']);
     }
 
     public function test_le_honeypot_bloque_les_bots(): void
     {
         // Champ piège rempli -> traité comme un bot : message de succès, pas d'erreur.
         $this->post(route('relay.partner.contact'), [
-            'business' => 'Spam', 'name' => 'Bot', 'city' => 'X', 'phone' => '0', 'email' => 'b@ex.com',
+            'commerce' => 'Spam', 'contact' => 'Bot', 'email' => 'b@ex.com',
             'website' => 'http://spam.example',
         ])->assertRedirect()->assertSessionHas('relay_contact_status')->assertSessionHasNoErrors();
     }

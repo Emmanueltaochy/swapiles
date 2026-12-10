@@ -11,6 +11,6 @@ class ListCandidaturesRelais extends ListRecords
 
     public function getSubheading(): ?string
     {
-        return 'Les commerçants qui veulent DEVENIR point relais (formulaire « Devenir point relais »). Appelez-les, puis « Créer le point relais ».';
+        return 'Les commerçants qui veulent DEVENIR point relais. Le site vérifie tout seul le SIRET, l’adresse, les horaires et les photos : ouvre le « Dossier », puis Valider, Demander une précision ou Refuser. Le reste est automatique.';
     }
 }

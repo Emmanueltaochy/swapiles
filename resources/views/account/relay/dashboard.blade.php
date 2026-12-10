@@ -11,10 +11,22 @@
         <p class="mt-2 text-gray-500">
             Gère les colis Swap'Îles : {{ $points->pluck('name')->implode(', ') }}
         </p>
+        <p class="mt-1 text-xs text-gray-400">
+            <a href="{{ route('account.relay.password') }}" class="font-semibold text-teal-700 underline-offset-2 hover:underline">🔑 Choisir ou changer mon mot de passe</a>
+        </p>
 
         @if(session('status'))
             <div class="mt-5 rounded-2xl bg-emerald-50 border border-emerald-100 p-4 text-sm font-semibold text-emerald-800">
                 {{ session('status') }}
+            </div>
+        @endif
+
+        {{-- Point relais validé mais pas encore sur la carte (charte à accepter). --}}
+        @php $enAttente = $points->where('is_active', false); @endphp
+        @if($enAttente->isNotEmpty())
+            <div class="mt-5 rounded-2xl bg-teal-50 border border-teal-100 p-4 text-sm text-teal-900">
+                🎉 <strong>Bienvenue !</strong> {{ $enAttente->pluck('name')->implode(', ') }} {{ $enAttente->count() > 1 ? 'sont validés' : 'est validé' }}.
+                Accepte la charte ci-dessous : ton commerce apparaîtra aussitôt sur la carte des points relais.
             </div>
         @endif
 

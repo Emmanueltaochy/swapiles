@@ -49,6 +49,9 @@ class CandidatureRelaisResource extends Resource
                 TextColumn::make('created_at')->label('Reçue le')->date('d/m/Y')->sortable(),
                 TextColumn::make('commerce')->label('Commerce')->weight('bold')->searchable()
                     ->description(fn (CandidatureRelais $r) => collect([$r->ville, $r->territoire])->filter()->implode(' · ')),
+                TextColumn::make('verdict')->label('Vérifications')->badge()->placeholder('—')
+                    ->formatStateUsing(fn (?string $state) => \App\Support\VerificationRelais::VERDICTS[$state] ?? $state)
+                    ->color(fn (?string $state) => match ($state) { 'conforme' => 'success', 'a_regarder' => 'warning', 'non_conforme' => 'danger', default => 'gray' }),
                 TextColumn::make('contact')->label('Contact')->searchable()->placeholder('—')
                     ->description(fn (CandidatureRelais $r) => $r->user_id ? 'A un compte Swap’Îles' : 'Pas encore de compte'),
                 TextColumn::make('telephone')->label('Téléphone')->placeholder('—')
@@ -59,21 +62,49 @@ class CandidatureRelaisResource extends Resource
                 TextColumn::make('statut')->label('Suivi')->badge()
                     ->formatStateUsing(fn (?string $state) => CandidatureRelais::STATUTS[$state] ?? $state)
                     ->color(fn (?string $state) => match ($state) {
-                        'nouvelle' => 'warning', 'contactee', 'infos_attendues' => 'info', 'point_relais_cree' => 'success', default => 'gray',
+                        'nouvelle', 'a_valider' => 'warning', 'contactee', 'infos_attendues', 'validee' => 'info', 'point_relais_cree' => 'success', 'refusee' => 'danger', default => 'gray',
                     }),
                 TextColumn::make('notes')->label('Notes')->placeholder('—')->limit(60)->wrap()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('statut')->label('Suivi')->options(CandidatureRelais::STATUTS),
+                SelectFilter::make('verdict')->label('Vérifications')->options(\App\Support\VerificationRelais::VERDICTS),
                 SelectFilter::make('territoire')->label('Île')->options(array_combine(DomTomGeo::territoires(), DomTomGeo::territoires())),
             ])
             ->recordActions([
+                Action::make('dossier')
+                    ->label('Dossier')
+                    ->icon('heroicon-o-document-magnifying-glass')
+                    ->color('primary')
+                    ->visible(fn (CandidatureRelais $r) => filled($r->siret))
+                    ->modalHeading(fn (CandidatureRelais $r) => 'Candidature : ' . $r->commerce)
+                    ->modalWidth('3xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Fermer')
+                    ->modalContent(fn (CandidatureRelais $r) => view('filament.candidatures-relais.dossier', ['c' => $r]))
+                    ->extraModalFooterActions(fn (CandidatureRelais $r) => [
+                        static::actionValider('dossierValider')->cancelParentActions(),
+                        static::actionPreciser('dossierPreciser')->cancelParentActions(),
+                        static::actionRefuser('dossierRefuser')->cancelParentActions(),
+                    ]),
+                static::actionValider('valider'),
+                static::actionPreciser('preciser'),
+                static::actionRefuser('refuser'),
+                Action::make('reverifier')
+                    ->label('Revérifier')
+                    ->icon('heroicon-o-arrow-path-rounded-square')
+                    ->color('gray')
+                    ->visible(fn (CandidatureRelais $r) => filled($r->siret) && in_array($r->statut, ['a_valider', 'infos_attendues'], true))
+                    ->action(function (CandidatureRelais $r) {
+                        \App\Support\VerificationRelais::verifier($r);
+                        Notification::make()->title('Vérifications relancées')->body(\App\Support\VerificationRelais::VERDICTS[$r->verdict] ?? '')->success()->send();
+                    }),
                 Action::make('creerRelais')
                     ->label('Créer le point relais')
                     ->icon('heroicon-o-map-pin')
                     ->color('success')
-                    ->visible(fn (CandidatureRelais $r) => ! $r->relay_point_id)
-                    ->modalDescription('Le point relais apparaît sur la carte dès qu’il est actif. À sa première connexion, le commerçant accepte la charte.')
+                    ->visible(fn (CandidatureRelais $r) => ! $r->relay_point_id && blank($r->siret))
+                    ->modalDescription('Ancienne demande (sans dossier complet). Le point relais apparaît sur la carte dès qu’il est actif. À sa première connexion, le commerçant accepte la charte.')
                     ->fillForm(fn (CandidatureRelais $r) => [
                         'name' => $r->commerce,
                         'compte_email' => $r->user?->email ?? $r->email,
@@ -131,9 +162,76 @@ class CandidatureRelaisResource extends Resource
             ]);
     }
 
+    /** Valider : point relais créé (caché), compte et lien d'accès envoyés au commerçant. */
+    protected static function actionValider(string $nom): Action
+    {
+        return Action::make($nom)
+            ->label('Valider')
+            ->icon('heroicon-o-check-badge')
+            ->color('success')
+            ->visible(fn (CandidatureRelais $r) => filled($r->siret) && in_array($r->statut, ['a_valider', 'infos_attendues'], true))
+            ->requiresConfirmation()
+            ->modalHeading(fn (CandidatureRelais $r) => 'Valider ' . $r->commerce . ' ?')
+            ->modalDescription(fn (CandidatureRelais $r) => ($r->verdict === 'non_conforme' ? '⚠️ Attention : une vérification n’est pas conforme. ' : '')
+                . 'Le commerçant reçoit un e-mail avec l’accès à son espace relais. Son commerce apparaîtra sur la carte dès qu’il aura accepté la charte, sans autre action de ta part.')
+            ->modalSubmitActionLabel('Oui, valider')
+            ->action(function (CandidatureRelais $r) {
+                $point = \App\Support\ValidationRelais::valider($r);
+                Notification::make()->title('Point relais validé 🎉')->body($point->name . ' : e-mail de bienvenue envoyé.')->success()->send();
+            });
+    }
+
+    /** Demander une précision : e-mail au commerçant, il répond directement. */
+    protected static function actionPreciser(string $nom): Action
+    {
+        return Action::make($nom)
+            ->label('Demander une précision')
+            ->icon('heroicon-o-chat-bubble-left-ellipsis')
+            ->color('warning')
+            ->visible(fn (CandidatureRelais $r) => filled($r->siret) && in_array($r->statut, ['a_valider', 'infos_attendues'], true))
+            ->fillForm(fn (CandidatureRelais $r) => ['message' => static::pointsARegarder($r, [null, false])])
+            ->schema([
+                Textarea::make('message')->label('Ce qu’il nous manque')->rows(5)->required()
+                    ->helperText('Prérempli avec les points à regarder : corrige ou complète avant d’envoyer.'),
+            ])
+            ->modalSubmitActionLabel('Envoyer la demande')
+            ->action(function (CandidatureRelais $r, array $data) {
+                \App\Support\ValidationRelais::preciser($r, $data['message']);
+                Notification::make()->title('Demande envoyée au commerçant')->success()->send();
+            });
+    }
+
+    /** Refuser : e-mail poli avec le motif (prérempli avec ce qui n'est pas conforme). */
+    protected static function actionRefuser(string $nom): Action
+    {
+        return Action::make($nom)
+            ->label('Refuser')
+            ->icon('heroicon-o-x-circle')
+            ->color('danger')
+            ->visible(fn (CandidatureRelais $r) => filled($r->siret) && in_array($r->statut, ['a_valider', 'infos_attendues'], true))
+            ->fillForm(fn (CandidatureRelais $r) => ['motif' => static::pointsARegarder($r, [false])])
+            ->schema([
+                Textarea::make('motif')->label('Motif (envoyé au commerçant)')->rows(4)->required(),
+            ])
+            ->modalSubmitActionLabel('Refuser et prévenir')
+            ->action(function (CandidatureRelais $r, array $data) {
+                \App\Support\ValidationRelais::refuser($r, $data['motif']);
+                Notification::make()->title('Candidature refusée, commerçant prévenu')->success()->send();
+            });
+    }
+
+    /** Les vérifications ❌ (et ⚠️) mises en phrases, pour préremplir les e-mails. */
+    protected static function pointsARegarder(CandidatureRelais $r, array $etats): string
+    {
+        return collect($r->verifications ?? [])
+            ->filter(fn ($v) => in_array($v['ok'], $etats, true))
+            ->map(fn ($v) => '• ' . $v['titre'] . ' : ' . $v['detail'])
+            ->implode("\n");
+    }
+
     public static function getNavigationBadge(): ?string
     {
-        $n = CandidatureRelais::where('statut', 'nouvelle')->count();
+        $n = CandidatureRelais::whereIn('statut', ['nouvelle', 'a_valider'])->count();
 
         return $n > 0 ? (string) $n : null;
     }

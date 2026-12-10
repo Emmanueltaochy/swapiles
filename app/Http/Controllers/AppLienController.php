@@ -19,11 +19,18 @@ class AppLienController extends Controller
 {
     public function __invoke(Request $request)
     {
-        $plateforme = ParrainageService::plateforme($request->userAgent());
+        // Déjà dans l'appli (le lien l'a ouverte : liens universels / App Links) :
+        // on reste dedans, sur l'accueil, au lieu de renvoyer vers le store.
+        $dansAppli = \App\Support\ConnexionSociale::dansAppli($request);
+        $plateforme = $dansAppli ? 'appli' : ParrainageService::plateforme($request->userAgent());
         $source = Str::of((string) $request->query('src', ''))->lower()->replaceMatches('/[^a-z0-9_-]/', '')->limit(40, '')->value() ?: null;
 
         if (! BotDetector::isBot($request->userAgent()) && Schema::hasTable('app_lien_clics')) {
             DB::table('app_lien_clics')->insert(['plateforme' => $plateforme, 'source' => $source, 'created_at' => now()]);
+        }
+
+        if ($dansAppli) {
+            return redirect()->route('home');
         }
 
         $utm = ['source' => $source ?: 'lien_app', 'medium' => 'lien_app', 'campaign' => null];

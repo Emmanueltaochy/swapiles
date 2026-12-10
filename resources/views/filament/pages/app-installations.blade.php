@@ -68,12 +68,13 @@
 
     <x-filament::section>
         <x-slot name="heading">🔗 Lien unique swapiles.com/app</x-slot>
-        <x-slot name="description">iPhone → App Store, Android → Google Play, ordinateur → page avec les deux boutons. À mettre en bio Instagram, sur les affiches, dans les messages.</x-slot>
+        <x-slot name="description">iPhone → App Store, Android → Google Play, ordinateur → page avec les deux boutons, appli déjà installée → l’appli s’ouvre. À mettre en bio Instagram, sur les affiches, dans les messages.</x-slot>
         @php $plat = $clics['par_plateforme']; @endphp
         <div class="ai-ligne"><span>Clics ces 30 derniers jours</span><span>{{ $n($clics['total']) }}</span></div>
         <div class="ai-ligne"><span>🍎 Envoyés vers l’App Store</span><span>{{ $n($plat['ios'] ?? 0) }}</span></div>
         <div class="ai-ligne"><span>🤖 Envoyés vers Google Play</span><span>{{ $n($plat['android'] ?? 0) }}</span></div>
         <div class="ai-ligne"><span>💻 Depuis un ordinateur</span><span>{{ $n($plat['web'] ?? 0) }}</span></div>
+        <div class="ai-ligne"><span>📱 Déjà dans l’appli (ouverte sur l’accueil)</span><span>{{ $n($plat['appli'] ?? 0) }}</span></div>
         @if(count($clics['par_source']) > 0)
             <div style="margin-top:.6rem;font-weight:700;font-size:.85rem;">D’où viennent les clics</div>
             @foreach($clics['par_source'] as $source => $nb)

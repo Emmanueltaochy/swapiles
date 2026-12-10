@@ -30,6 +30,16 @@ class AppLienTest extends TestCase
         $this->assertSame(2, DB::table('app_lien_clics')->where('source', 'insta')->count());
     }
 
+    public function test_dans_l_appli_on_reste_dans_l_appli(): void
+    {
+        // QR code scanné par quelqu'un qui a déjà l'appli : le lien ouvre l'appli.
+        $this->withHeader('User-Agent', self::IPHONE . ' SwapilesApp')->get('/app?src=affiche-vitrine-a4')
+            ->assertRedirect(route('home'));
+
+        $this->assertSame('appli', DB::table('app_lien_clics')->value('plateforme'));
+        $this->assertSame('affiche-vitrine-a4', DB::table('app_lien_clics')->value('source'));
+    }
+
     public function test_admin_voit_les_clics(): void
     {
         $admin = User::create(['name' => 'Admin', 'email' => 'cabinet@taochyconsulting.fr', 'password' => bcrypt('secret1234'), 'territoire' => 'La Réunion']);

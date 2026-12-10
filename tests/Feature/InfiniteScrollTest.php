@@ -173,4 +173,29 @@ class InfiniteScrollTest extends TestCase
         $js = file_get_contents(public_path('js/infinite-scroll.js'));
         $this->assertStringContainsString("grille.hasAttribute('data-auto-max')", $js);
     }
+
+    /**
+     * « Tous les territoires » (territoire vide) après avoir choisi une île sur
+     * l'accueil : la page suivante doit GARDER ce choix. Sinon elle retombait
+     * sur l'île du cookie (2 annonces de Guadeloupe puis « Aucune annonce »).
+     */
+    public function test_tous_les_territoires_reste_choisi_sur_la_page_suivante(): void
+    {
+        $this->annonces(60); // La Réunion
+
+        $premiere = $this->withCookie('swapiles_territoire', 'Guadeloupe')
+            ->get('/recherche?territoire=')
+            ->assertOk()
+            ->getContent();
+
+        $suivante = $this->pageSuivante($premiere);
+        $this->assertMatchesRegularExpression('/[?&]territoire=(&|$)/', $suivante, "La page suivante a perdu « Tous les territoires » : {$suivante}");
+
+        $page2 = $this->withCookie('swapiles_territoire', 'Guadeloupe')
+            ->get($suivante)
+            ->assertOk()
+            ->getContent();
+
+        $this->assertCount(12, $this->idsDeLaGrille($page2));
+    }
 }

@@ -596,7 +596,7 @@
                     </div>
                 @endif
 
-                <a href="{{ route('search') }}" class="mt-6 inline-flex rounded-xl bg-white border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Voir toutes les annonces</a>
+                <a href="{{ route('search', ['territoire' => '']) }}" class="mt-6 inline-flex rounded-xl bg-white border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Voir toutes les annonces</a>
             </div>
         @endforelse
     </div>

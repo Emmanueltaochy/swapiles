@@ -416,6 +416,14 @@ class HomeController extends Controller
 
         $listings = $query->paginate(48)->withQueryString();
 
+        // « Tous les territoires » = territoire VIDE. Laravel transforme la
+        // valeur vide en null et la retire des liens de page : la page 2
+        // retombait alors sur l'île du cookie (choisie sur l'accueil). On la
+        // remet explicitement dans les liens.
+        if ($request->has('territoire') && ! $hasTerritoire) {
+            $listings->appends('territoire', '');
+        }
+
         // Point 17 : journaliser une recherche textuelle SANS résultat (hors bots),
         // pour révéler la demande hors catalogue. Le terme est aussi passé à la
         // vue pour proposer une alerte e-mail.

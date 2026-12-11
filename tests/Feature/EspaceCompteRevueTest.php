@@ -100,11 +100,17 @@ class EspaceCompteRevueTest extends TestCase
 
         $this->get(route('account.dashboard'))->assertSee('Modifier la photo de profil');
 
+        // Petite version (240 px) fabriquée tout de suite et affichée à la place de l'original.
+        $vignette = \App\Support\Vignette::cheminVignette(substr($premiere, strlen('/storage/')), \App\Support\Vignette::AVATAR);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($vignette);
+        $this->get(route('account.dashboard'))->assertSee('/storage/' . $vignette, false);
+
         // Nouvelle photo : l'ancienne est effacée.
         $this->post(route('account.profile.photo'), [
             'avatar' => \Illuminate\Http\UploadedFile::fake()->image('moi2.jpg'),
         ]);
         \Illuminate\Support\Facades\Storage::disk('public')->assertMissing(substr($premiere, strlen('/storage/')));
+        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($vignette);
 
         // Pas une image : refusé, la photo ne change pas.
         $actuelle = $lea->fresh()->avatar;

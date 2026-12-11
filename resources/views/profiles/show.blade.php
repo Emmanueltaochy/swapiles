@@ -49,12 +49,13 @@
                     <button type="button" data-photo-agrandir
                             class="h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-2xl bg-teal-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-300"
                             aria-label="Agrandir la photo de {{ $user->name }}">
-                        <img src="{{ $user->avatar }}" alt="{{ $user->name }}" class="h-full w-full object-cover">
+                        <img src="{{ \App\Support\Vignette::avatar($user->avatar) }}" alt="{{ $user->name }}" class="h-full w-full object-cover">
                     </button>
 
                     <div data-photo-grande hidden role="dialog" aria-modal="true" aria-label="Photo de {{ $user->name }}"
                          class="fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-black/95 p-6">
-                        <img src="{{ $user->avatar }}" alt="{{ $user->name }}"
+                        {{-- Grande photo : chargée seulement à l'ouverture du zoom. --}}
+                        <img src="{{ $user->avatar }}" alt="{{ $user->name }}" loading="lazy"
                              class="max-h-[75vh] w-full max-w-sm rounded-3xl object-contain shadow-2xl">
                         <p class="mt-4 text-base font-bold text-white">{{ $user->name }}</p>
                         <button type="button" data-photo-fermer

@@ -2,12 +2,9 @@
 
 @section('title', 'Messages — Swap\'Îles')
 
-{{-- Page à scripts lourds (paiement, photos, messagerie) : toujours ouverte
-     par un rechargement complet, même si l'on y arrive sans recharger
-     (redirection). Voir resources/js/app.js. --}}
-@push('head')
-    <meta name="turbo-visit-control" content="reload">
-@endpush
+{{-- Liste des conversations : page légère, ouverte comme les autres onglets
+     (sans rechargement complet). Les conversations, elles, se rechargent
+     entièrement (scripts de messagerie) : voir resources/js/app.js. --}}
 
 @section('content')
 <section class="bg-gray-50 min-h-screen py-6 sm:py-8">

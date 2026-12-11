@@ -109,11 +109,23 @@ class TurboNavigationTest extends TestCase
     {
         $membre = $this->membre();
 
-        foreach ([route('account.listings.create'), route('account.messages.index')] as $url) {
-            $this->actingAs($membre)->get($url)
-                ->assertOk()
-                ->assertSee('<meta name="turbo-visit-control" content="reload">', false);
-        }
+        $this->actingAs($membre)->get(route('account.listings.create'))
+            ->assertOk()
+            ->assertSee('<meta name="turbo-visit-control" content="reload">', false);
+    }
+
+    public function test_la_liste_des_messages_s_ouvre_comme_un_onglet(): void
+    {
+        // Avant : rechargement complet à chaque ouverture (1,6 s mesurée sur
+        // mobile). La liste est légère : elle s'ouvre comme les autres onglets.
+        $this->actingAs($this->membre())->get(route('account.messages.index'))
+            ->assertOk()
+            ->assertDontSee('turbo-visit-control', false)
+            ->assertDontSee('<meta name="turbo-cache-control" content="no-preview">', false);
+
+        $js = file_get_contents(resource_path('js/app.js'));
+        $this->assertStringContainsString("'/messages/',", $js, 'Les conversations restent en rechargement complet.');
+        $this->assertStringNotContainsString("    '/messages',\n", $js);
     }
 
     public function test_la_recherche_peut_etre_rejouee_sans_erreur(): void

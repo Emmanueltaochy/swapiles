@@ -18,6 +18,9 @@ class Vignette
 {
     public const LARGEUR = 480;
 
+    /** Photos de profil : affichées en rond de 40 à 96 px, 240 px suffisent (écrans Retina). */
+    public const AVATAR = 240;
+
     private const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
     /** @var array<string,bool> */
@@ -46,6 +49,12 @@ class Vignette
     }
 
     /** « listings/12/photo.jpg » à partir de « https://…/storage/listings/12/photo.jpg?x ». */
+    /** Photo de profil en petite taille (l'original si la vignette n'est pas encore faite). */
+    public static function avatar(?string $url): ?string
+    {
+        return self::url($url, self::AVATAR);
+    }
+
     public static function cheminSource(?string $url): ?string
     {
         if (! $url || ($pos = strpos($url, '/storage/')) === false) {

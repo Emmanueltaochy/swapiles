@@ -77,11 +77,13 @@ class ProfileSettingsController extends Controller
         $ancienne = $user->avatar;
 
         $path = $request->file('avatar')->store('avatars', 'public');
+        \App\Support\Vignette::generer($path, \App\Support\Vignette::AVATAR);
         $user->forceFill(['avatar' => Storage::url($path)])->save();
 
         // L'ancienne photo, si elle venait d'ici, ne sert plus à rien.
         if (is_string($ancienne) && str_starts_with($ancienne, '/storage/avatars/')) {
-            Storage::disk('public')->delete(substr($ancienne, strlen('/storage/')));
+            $chemin = substr($ancienne, strlen('/storage/'));
+            Storage::disk('public')->delete([$chemin, \App\Support\Vignette::cheminVignette($chemin, \App\Support\Vignette::AVATAR)]);
         }
 
         return redirect()->route('account.dashboard')->with('status', 'Photo de profil mise à jour.');
@@ -140,6 +142,7 @@ class ProfileSettingsController extends Controller
 
         if ($request->hasFile('avatar')) {
             $path = $request->file('avatar')->store('avatars', 'public');
+            \App\Support\Vignette::generer($path, \App\Support\Vignette::AVATAR);
             $data['avatar'] = Storage::url($path);
         }
 

@@ -38,7 +38,7 @@
                         </span>
                         <span class="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center overflow-hidden rounded-full bg-teal-600 text-[10px] font-extrabold text-white ring-2 ring-white">
                             @if($vendeur->avatar)
-                                <img src="{{ $vendeur->avatar }}" alt="" class="h-full w-full object-cover" loading="lazy">
+                                <img src="{{ \App\Support\Vignette::avatar($vendeur->avatar) }}" alt="" class="h-full w-full object-cover" loading="lazy">
                             @else
                                 {{ mb_strtoupper(mb_substr($vendeur->name ?? '?', 0, 1)) }}
                             @endif

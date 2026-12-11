@@ -44,7 +44,7 @@ const RECHARGEMENT_COMPLET = [
     '/portefeuille/',
     '/deposer-une-annonce',
     '/mes-annonces/',
-    '/messages',
+    '/messages/', // conversations ; la liste « /messages » s'ouvre comme un onglet
     '/territoire/',
     '/transactions/',
     '/mon-compte/ventes/',

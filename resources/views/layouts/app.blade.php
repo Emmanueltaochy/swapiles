@@ -20,7 +20,7 @@
     {{-- Onglets principaux (accueil, produits, compte, favoris) : comme une appli,
          un onglet déjà visité réapparaît INSTANTANÉMENT (dernière version gardée en
          mémoire), puis se met à jour tout seul quelques instants après. --}}
-    @unless(request()->routeIs('home', 'search', 'account.dashboard', 'account.favorites.index', 'account.recommendations'))
+    @unless(request()->routeIs('home', 'search', 'account.dashboard', 'account.messages.index', 'account.favorites.index', 'account.recommendations'))
         <meta name="turbo-cache-control" content="no-preview">
     @endunless
 

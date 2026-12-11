@@ -154,9 +154,10 @@ class NavigationSpeedTest extends TestCase
     {
         $js = file_get_contents(resource_path('js/app.js'));
 
-        // La liste des messages les marque tous comme lus ; /territoire change
-        // d'île ; Stripe et le portefeuille créent des liens de paiement.
-        foreach (["'/messages'", "'/territoire/'", "'/stripe/'", "'/portefeuille/'", "'/checkout/'"] as $interdit) {
+        // Ouvrir une conversation marque ses messages comme lus (la liste, elle,
+        // ne marque plus rien) ; /territoire change d'île ; Stripe et le
+        // portefeuille créent des liens de paiement.
+        foreach (["'/messages/'", "'/territoire/'", "'/stripe/'", "'/portefeuille/'", "'/checkout/'"] as $interdit) {
             $this->assertStringContainsString($interdit, $js, "Adresse sensible non protégée : {$interdit}");
         }
 

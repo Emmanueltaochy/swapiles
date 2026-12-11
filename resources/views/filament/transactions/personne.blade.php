@@ -17,7 +17,7 @@
 @else
     <div style="display:flex;align-items:center;gap:.7rem;">
         <div style="width:2.6rem;height:2.6rem;border-radius:999px;background:rgba(13,148,136,.15);color:#0f766e;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;overflow:hidden;">
-            @if($membre->avatar)<img src="{{ $membre->avatar }}" alt="" style="width:100%;height:100%;object-fit:cover;">@else{{ mb_strtoupper(mb_substr($membre->name ?? '?', 0, 1)) }}@endif
+            @if($membre->avatar)<img src="{{ \App\Support\Vignette::avatar($membre->avatar) }}" alt="" style="width:100%;height:100%;object-fit:cover;">@else{{ mb_strtoupper(mb_substr($membre->name ?? '?', 0, 1)) }}@endif
         </div>
         <div style="min-width:0;">
             <a class="tx-lien" href="{{ \App\Filament\Resources\Users\UserResource::getUrl('view', ['record' => $membre]) }}">{{ $membre->name }}</a>

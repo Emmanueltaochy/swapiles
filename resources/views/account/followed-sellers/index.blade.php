@@ -22,7 +22,7 @@
                     <div class="flex items-center gap-4">
                         <div class="w-16 h-16 rounded-3xl bg-teal-100 flex items-center justify-center overflow-hidden text-2xl font-black text-teal-800">
                             @if($seller->avatar)
-                                <img src="{{ $seller->avatar }}" alt="{{ $seller->name }}" class="w-full h-full object-cover">
+                                <img src="{{ \App\Support\Vignette::avatar($seller->avatar) }}" alt="{{ $seller->name }}" class="w-full h-full object-cover">
                             @else
                                 {{ strtoupper(substr($seller->name, 0, 1)) }}
                             @endif

@@ -40,6 +40,20 @@ class GenererVignettes extends Command
             Vignette::generer($chemin) ? $faites++ : $echecs++;
         }
 
+        // Photos de profil envoyées sur le site : petite version de 240 px.
+        foreach (\App\Models\User::query()->select('id', 'avatar')->where('avatar', 'like', '%/storage/avatars/%')->lazyById(500) as $membre) {
+            $chemin = Vignette::cheminSource($membre->avatar);
+            if ($chemin === null || is_file(\Illuminate\Support\Facades\Storage::disk('public')->path(Vignette::cheminVignette($chemin, Vignette::AVATAR)))) {
+                continue;
+            }
+            $total++;
+            $manquantes++;
+            if ($this->option('compter') || microtime(true) > $fin) {
+                continue;
+            }
+            Vignette::generer($chemin, Vignette::AVATAR) ? $faites++ : $echecs++;
+        }
+
         if ($this->option('compter')) {
             $racine = \Illuminate\Support\Facades\Storage::disk('public')->path('');
             $this->line('Dossier des photos : ' . (is_writable($racine) ? 'inscriptible' : 'NON inscriptible') . ' | WebP : ' . (function_exists('imagewebp') ? 'oui' : 'NON')

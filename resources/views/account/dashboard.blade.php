@@ -61,7 +61,7 @@
                     <label for="photo-profil" class="relative block cursor-pointer" title="{{ $user->avatar ? 'Modifier la photo de profil' : 'Mettre une photo de profil' }}">
                         <span class="grid h-16 w-16 sm:h-20 sm:w-20 place-items-center overflow-hidden rounded-full bg-teal-100 text-2xl font-extrabold text-teal-800 ring-4 ring-white shadow">
                             @if($user->avatar)
-                                <img src="{{ $user->avatar }}" alt="Ma photo de profil" class="h-full w-full object-cover">
+                                <img src="{{ \App\Support\Vignette::avatar($user->avatar) }}" alt="Ma photo de profil" class="h-full w-full object-cover">
                             @else
                                 {{ mb_strtoupper(mb_substr($user->name ?? '?', 0, 1)) }}
                             @endif

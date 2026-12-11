@@ -833,7 +833,7 @@
                                 <a href="{{ route('profiles.show', $vendeur) }}" class="flex min-w-0 flex-1 items-center gap-3">
                                     <div class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-teal-100 text-lg font-bold text-teal-800">
                                         @if($vendeur->avatar)
-                                            <img loading="lazy" decoding="async" src="{{ $vendeur->avatar }}" alt="{{ $vendeur->name }}" class="h-full w-full object-cover">
+                                            <img loading="lazy" decoding="async" src="{{ \App\Support\Vignette::avatar($vendeur->avatar) }}" alt="{{ $vendeur->name }}" class="h-full w-full object-cover">
                                         @else
                                             {{ strtoupper(substr($vendeur->name, 0, 1)) }}
                                         @endif

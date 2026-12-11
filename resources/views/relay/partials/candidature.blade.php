@@ -105,7 +105,7 @@
                         @foreach(\App\Models\CandidatureRelais::JOURS as $cle => $jour)
                             <div class="rounded-2xl bg-gray-50 p-3" data-jour="{{ $cle }}">
                                 <p class="text-sm font-bold text-gray-800">{{ $jour }}</p>
-                                <div class="mt-2 grid grid-cols-2 gap-2">
+                                <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                                     <div class="flex items-center gap-1.5">
                                         <input type="time" step="900" name="horaires[{{ $cle }}][m1]" value="{{ old("horaires.$cle.m1") }}" aria-label="{{ $jour }} : ouverture matin" class="{{ $heure }}">
                                         <span class="text-gray-400">→</span>

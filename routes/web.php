@@ -498,6 +498,11 @@ Route::get('/mon-compte/transactions', [TransactionController::class, 'index'])-
 Route::get('/mon-compte/transactions/{transaction}', [TransactionDetailController::class, 'show'])->middleware('auth')->name('account.transactions.show');
 // Vendeurs professionnels : ventes du mois, bon de commande de chaque vente.
 Route::get('/mon-compte/ventes-pro', [\App\Http\Controllers\Account\ProController::class, 'ventes'])->middleware('auth')->name('account.pro.ventes');
+Route::middleware('auth')->group(function () {
+    Route::get('/mon-compte/vitrine-pro', [\App\Http\Controllers\Account\ProVitrineController::class, 'edit'])->name('account.pro.vitrine');
+    Route::put('/mon-compte/vitrine-pro', [\App\Http\Controllers\Account\ProVitrineController::class, 'update'])->middleware('throttle:20,1')->name('account.pro.vitrine.update');
+    Route::get('/mon-compte/statistiques', [\App\Http\Controllers\Account\ProStatistiquesController::class, 'index'])->name('account.pro.stats');
+});
 Route::get('/mon-compte/transactions/{transaction}/bon-de-commande', [\App\Http\Controllers\Account\ProController::class, 'bonDeCommande'])->middleware('auth')->name('transactions.bon-de-commande');
 // Espace pro : boutique Shopify (connexion, import du catalogue, commandes).
 Route::middleware('auth')->prefix('/mon-compte/shopify')->controller(\App\Http\Controllers\Account\ShopifyController::class)->group(function () {

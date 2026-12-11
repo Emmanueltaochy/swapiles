@@ -201,6 +201,14 @@
             </div>
         @endif
 
+        {{-- Vitrine des vendeurs pros : horaires, adresse, carte, contact. --}}
+        @if(\App\Support\ComptePro::estPro($user))
+            @include('partials.vitrine-pro', ['pro' => $user])
+            @if($isOwnProfile)
+                <p class="mt-2 text-right text-xs"><a href="{{ route('account.pro.vitrine') }}" class="font-semibold text-teal-700 hover:underline">✏️ Modifier ma vitrine</a></p>
+            @endif
+        @endif
+
         {{-- Stats --}}
         <div class="mt-6 grid grid-cols-4 gap-2 sm:gap-3">
             @foreach([

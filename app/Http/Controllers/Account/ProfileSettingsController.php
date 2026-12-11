@@ -73,18 +73,7 @@ class ProfileSettingsController extends Controller
             'avatar.max' => 'Photo trop lourde (5 Mo maximum).',
         ]);
 
-        $user = Auth::user();
-        $ancienne = $user->avatar;
-
-        $path = $request->file('avatar')->store('avatars', 'public');
-        \App\Support\Vignette::generer($path, \App\Support\Vignette::AVATAR);
-        $user->forceFill(['avatar' => Storage::url($path)])->save();
-
-        // L'ancienne photo, si elle venait d'ici, ne sert plus à rien.
-        if (is_string($ancienne) && str_starts_with($ancienne, '/storage/avatars/')) {
-            $chemin = substr($ancienne, strlen('/storage/'));
-            Storage::disk('public')->delete([$chemin, \App\Support\Vignette::cheminVignette($chemin, \App\Support\Vignette::AVATAR)]);
-        }
+        \App\Support\PhotoProfil::remplacer(Auth::user(), $request->file('avatar'));
 
         return redirect()->route('account.dashboard')->with('status', 'Photo de profil mise à jour.');
     }

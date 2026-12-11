@@ -14,7 +14,11 @@
         <p class="text-sm font-semibold text-teal-700">🏬 Espace professionnel</p>
         <h1 class="text-2xl font-extrabold text-gray-900">{{ $pro->pro_raison_sociale }}</h1>
         <p class="text-sm text-gray-500">SIRET {{ \App\Support\ComptePro::siret($pro->pro_siret) }} · commission Swap’Îles {{ str_replace('.', ',', round($taux * 100, 2)) }} %</p>
-        <a href="{{ route('account.pro.shopify') }}" class="mt-2 inline-flex min-h-11 items-center gap-1 rounded-xl bg-gray-100 px-3 text-sm font-semibold text-gray-800 hover:bg-gray-200">🛍️ Shopify : importer mes produits ›</a>
+        <div class="mt-3 flex flex-wrap gap-2">
+            <a href="{{ route('account.pro.vitrine') }}" class="inline-flex min-h-11 items-center gap-1 rounded-xl bg-teal-50 px-3 text-sm font-semibold text-teal-800 hover:bg-teal-100">🏪 Ma vitrine ›</a>
+            <a href="{{ route('account.pro.stats') }}" class="inline-flex min-h-11 items-center gap-1 rounded-xl bg-teal-50 px-3 text-sm font-semibold text-teal-800 hover:bg-teal-100">📊 Mes statistiques ›</a>
+            <a href="{{ route('account.pro.shopify') }}" class="inline-flex min-h-11 items-center gap-1 rounded-xl bg-gray-100 px-3 text-sm font-semibold text-gray-800 hover:bg-gray-200">🛍️ Shopify : importer mes produits ›</a>
+        </div>
     </div>
 
     @if(session('status'))

@@ -204,6 +204,8 @@ done || true
 # ---------------------------------------------------------------------------
 # 6d. DIAGNOSTIC DES LIVES (réglages présents ou non, jamais leur valeur)
 # ---------------------------------------------------------------------------
+echo "==> Chiffres clés (totaux anonymes)"
+$COMME_WEB timeout 120 php artisan chiffres:resume --journal 2>&1 | sed 's/^/    /' || true
 echo "==> Lives et enregistrement des replays"
 timeout 60 php artisan live:diagnostic 2>&1 | sed 's/^/    /' || true
 

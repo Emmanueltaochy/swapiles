@@ -153,7 +153,7 @@ class ProspectionRse
         return ($relance ? 'Re : ' : '') . match ($p->type) {
             'ccas' => 'Pouvoir d’achat à ' . $lieu . ' : s’équiper gratuitement ou à petit prix grâce au réemploi',
             'epci' => 'Réemploi et réduction des déchets sur votre territoire : une solution locale déjà en place',
-            default => 'Réemploi et pouvoir d’achat à ' . $lieu . ' : une solution locale, sans coût pour vous',
+            default => 'Réemploi et pouvoir d’achat à ' . $lieu . ' : une solution locale déjà utilisée par vos habitants',
         };
     }
 

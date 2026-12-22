@@ -27,9 +27,9 @@
                 @if($p->type === 'ccas')
                     <p>Pour les familles que vous accompagnez, c’est une façon concrète de <strong>s’équiper gratuitement ou à petit prix</strong> : vêtements d’enfants, puériculture, électroménager, meubles… donnés ou revendus par d’autres habitants, sans frais d’inscription.</p>
                 @elseif($p->type === 'epci')
-                    <p>Chaque objet revendu ou donné localement, c’est <strong>un objet de moins à collecter et à traiter</strong>. Swap’Îles fait vivre le réemploi sur votre territoire, et nous pouvons vous fournir des chiffres d’impact (objets réemployés, kilos et CO₂ évités) pour vos bilans.</p>
+                    <p>Chaque objet revendu ou donné localement, c’est <strong>un objet de moins à collecter et à traiter</strong>. Swap’Îles fait vivre le réemploi sur votre territoire, et nous pouvons vous fournir des chiffres d’impact (objets réemployés, kilos et CO₂ évités) pour vos bilans et votre programme local de prévention des déchets.</p>
                 @else
-                    <p>C’est un outil simple pour le <strong>pouvoir d’achat</strong> de vos habitants et pour la <strong>réduction des déchets</strong>, sans aucun coût pour {{ in_array($p->type, ['mairie']) ? 'la commune' : 'votre organisme' }}.</p>
+                    <p>C’est un outil simple pour le <strong>pouvoir d’achat</strong> de vos habitants et pour la <strong>réduction des déchets</strong>, déjà en place sur {{ $p->type === 'mairie' ? 'votre commune' : 'votre territoire' }} et gratuit pour les habitants.</p>
                 @endif
 
                 <p style="margin-bottom:6px;"><strong>Quelques pistes, selon vos besoins :</strong></p>
